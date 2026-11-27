@@ -548,7 +548,10 @@ const CSP = [
 /* The browser features a page may use. None of these pages ask for a
    camera, a microphone or the visitor's location; a script that arrived by
    some other route should not be able to either. */
-const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")';
+/* Patch 331: geolocation=(self) — the site's own pages may ask (counsellors'
+   check-in reads the location once, with the browser's own prompt); no
+   embedded page from anywhere else can. */
+const PERMISSIONS = 'camera=(), microphone=(), geolocation=(self), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")';
 
 /* A public page served is a visit, counted (server/traffic.js). The portal,
    the API and the page scripts are not visits. */
@@ -4367,7 +4370,7 @@ async function handleRequest(req, res) {
     if (segs.length === 1) {
       const name = segs[0];
       const PUBLIC_TOP = /\.(html|ico|png|svg|jpg|jpeg|webp|webmanifest|txt|xml)$/i;
-      const PUBLIC_FILES = ['fitpanel.js', 'sw.js', 'glovels-pay.js', 'staff-theme.css', 'staff-wording.js', 'staff-menu.js', 'staff-push.js'];
+      const PUBLIC_FILES = ['fitpanel.js', 'sw.js', 'glovels-pay.js', 'staff-theme.css', 'staff-wording.js', 'staff-menu.js', 'staff-push.js', 'staff-attend.js'];
       const hasExt = /\.[a-z0-9]+$/i.test(name);
       if (hasExt && !PUBLIC_TOP.test(name) && !PUBLIC_FILES.includes(name)) return notFound(res);
       if (!hasExt && /^(Dockerfile|LICENSE|Makefile|Procfile)$/i.test(name)) return notFound(res);

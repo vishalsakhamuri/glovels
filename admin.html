@@ -729,6 +729,14 @@ footer .logo-img,.flogo .logo-img{width:99px;height:44px}
 .conn-how ol{margin:8px 0 0;padding-left:18px}.conn-how li{margin:0 0 6px}
 .conn-copy{margin:0 0 10px}.conn-copy label{display:block;font:800 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
 .conn-copy div{display:flex;gap:6px}.conn-copy input{flex:1;min-width:0;padding:7px 9px;font:400 12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.att-t{width:100%;border-collapse:collapse;font-size:12.8px}
+.att-t th{text-align:left;font:800 10.6px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.att-t td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.att-t td small{display:block;color:var(--muted);font-size:11.4px;line-height:1.45}
+.att-t .off{color:#14603a;font-weight:700}.att-t .away{color:#8a5a00;font-weight:700}.att-t .unk{color:#6b7785;font-weight:700}.att-t .idle{color:#a3302a;font-weight:700}
+.att-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:0 0 14px}
+.att-sum div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.4px;line-height:1.55}
+.att-sum b{display:block;font-size:13.6px;color:var(--navy-900)}
 .conn .field{margin:0 0 12px}
 .conn-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12.4px}
 .ferr{margin:6px 0 0;font:600 12px/1.5 var(--sans);color:#a3302a}
@@ -1311,6 +1319,8 @@ select.assign.none:hover{border-color:#a5342b}
         Mobile app</button>
       <button class="otab" role="tab" data-o="stories" aria-selected="false">
         Success stories <span class="n" id="ssTabN">0</span></button>
+      <button class="otab" role="tab" data-o="attend" aria-selected="false">
+        Attendance</button>
       <button class="otab" role="tab" data-o="settings" aria-selected="false">
         Settings <span class="n" id="glTabN" hidden>0</span></button>
     </div>
@@ -1927,6 +1937,44 @@ select.assign.none:hover{border-color:#a5342b}
     <!-- Round 176 (go-live): the readiness card, the backups, and the QA
          clean-up. Everything an office would otherwise have to ask a
          developer for on launch day, in one place and in plain words. -->
+    <!-- Patch 331: counsellors' check-in, check-out, idle check-out, sign-ins. -->
+    <div class="opane" id="o-attend">
+    <div class="p-sec">
+      <div class="p-sec-head"><h2 id="attCard">Counsellors&rsquo; attendance</h2>
+        <input type="month" id="attMonth" style="margin-left:auto;padding:7px 10px;border:1.5px solid var(--line);border-radius:9px;font:600 13px var(--sans)"></div>
+      <p style="margin:0 0 12px;font-size:12.6px;line-height:1.65;color:var(--navy-800)">
+        Counsellors check in and out from the button at the bottom-left of every office screen. The location is read
+        once at each press (the phone or laptop asks them) and kept only as <b>at the office</b> or <b>how far away</b>.
+        Ten minutes without using the site checks them out automatically, at the last moment they used it, and the site asks them to check in again.</p>
+      <div id="attSum" class="att-sum"></div>
+      <div class="p-card" style="padding:0;overflow-x:auto">
+        <table class="att-t"><thead><tr><th>Date</th><th>Counsellor</th><th>Checked in</th><th>Checked out</th><th>Hours</th><th>Sign-ins</th></tr></thead>
+          <tbody id="attRows"><tr><td colspan="6">Loading&hellip;</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="p-sec">
+      <div class="p-sec-head"><h2>The office</h2></div>
+      <div class="p-card" id="attOffice">
+        <div class="field" style="max-width:360px"><label for="attOffName">Name</label><input id="attOffName" placeholder="Office (Madhapur)"></div>
+        <p id="attOffPlace" style="margin:8px 0;font-size:13px"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-primary btn-sm" id="attOffHere">Use where I am now as the office</button>
+          <label style="font-size:12.6px">Counts as the office within
+            <select id="attOffRadius" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px"><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></label>
+        </div>
+        <p id="attOffNet" style="margin:12px 0 8px;font-size:13px"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" id="attOffNetAdd">Add this network as the office</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="attOffNetClear">Forget the office networks</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="attOffSave">Save the name and distance</button>
+        </div>
+        <p style="margin:10px 0 0;font-size:11.8px;color:var(--muted);line-height:1.6">Press <b>Use where I am now</b> once while you are at the Madhapur office, and
+          <b>Add this network</b> while connected to the office Wi-Fi. A counsellor who does not share their location is then still marked at the office when they are on its Wi-Fi.</p>
+        <p id="attOffSaid" style="margin:8px 0 0;font:600 12.4px var(--sans)"></p>
+      </div>
+    </div>
+    </div>
+
     <div class="opane" id="o-settings">
     <div class="p-sec">
       <div class="p-sec-head"><h2>Go-live readiness</h2>
@@ -2907,6 +2955,7 @@ function showTab(which) {
   if (which === 'tasks' && typeof tkOpen === 'function') tkOpen();
   /* Patch 327: the marketing tags form moved here from Traffic. Before glOpen,
      which cannot run until its own line further down has been reached. */
+  if (which === 'attend') setTimeout(() => { paintAttend().catch(() => {}); }, 0);
   if (which === 'settings' && !gaPainted) { gaPainted = true; setTimeout(() => { paintGa().catch(() => {}); paintConn().catch(() => {}); }, 0); }
   if (which === 'settings' && typeof glOpen === 'function') glOpen();
   /* Where the tab bar is, not where the page happens to be scrolled. Switching
@@ -2924,7 +2973,7 @@ document.addEventListener('click', e => {
 /* A link that points at something on this screen opens the tab it is on.
    `admin.html#theMoney` used to scroll; a section inside a closed pane cannot
    be scrolled to, so it would have done nothing at all. */
-const TAB_OF = { mailCard: 'email', appCard: 'app', storiesCard: 'stories',
+const TAB_OF = { attCard: 'attend', mailCard: 'email', appCard: 'app', storiesCard: 'stories',
   gaCard: 'settings', connCard: 'settings', goliveCard: 'settings', backupCard: 'settings', qaCard: 'settings',
   funnelCard: 'tasks', tasksCard: 'tasks', qCard: 'tasks' };
 /* Patch 327: these moved off this screen; an old link or bookmark still lands. */
@@ -5069,6 +5118,66 @@ $$('.tr-range button').forEach(b => b.addEventListener('click', () => {
 
 /* Patch 267: every tag on one card. */
 const TAG_FIELDS = ['gaId', 'gtmId', 'adsId', 'adsLeadLabel', 'adsPurchaseLabel', 'pixelId', 'capiToken', 'clarityId'];
+/* ------------------------------------------------------------ attendance
+ * Patch 331: the counsellors' register and the office they check in at. */
+function attWhere(w) {
+  if (!w) return '';
+  const c = w.place === 'office' ? 'off' : w.place === 'away' ? 'away' : 'unk';
+  return '<span class="' + c + '">' + esc(w.place === 'office' ? 'Office' : w.place === 'away' ? 'Away' : 'Not known') + '</span> <small>' + esc(w.said || '') + '</small>';
+}
+const attT = iso => { try { return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }); } catch (e) { return ''; } };
+const attHrs = m => m ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : '—';
+async function paintAttend() {
+  const mi = $('#attMonth');
+  if (!mi.value) { const d = new Date(Date.now() + 5.5 * 3600000); mi.value = d.toISOString().slice(0, 7); }
+  const d = await api('GET', '/api/staff/attendance?month=' + encodeURIComponent(mi.value));
+  const by = {};
+  d.rows.forEach(r => { const x = by[r.staffId] || (by[r.staffId] = { name: r.name, days: 0, office: 0, mins: 0, idle: 0, phone: 0 }); x.days++; if (r.atOffice) x.office++; x.mins += r.minutes; x.idle += r.idleOuts || 0; if (r.devices.includes('Phone')) x.phone++; });
+  (d.counsellors || []).forEach(c => { if (!by[c.id]) by[c.id] = { name: c.name, days: 0, office: 0, mins: 0, idle: 0, phone: 0 }; });
+  $('#attSum').innerHTML = Object.values(by).sort((a, b) => a.name.localeCompare(b.name)).map(x =>
+    '<div><b>' + esc(x.name) + '</b>' + x.days + ' day' + (x.days === 1 ? '' : 's') + ' checked in · ' + x.office + ' at the office<br>' +
+    attHrs(x.mins) + ' in all' + (x.idle ? ' · <span style="color:#a3302a">' + x.idle + ' idle check-out' + (x.idle === 1 ? '' : 's') + '</span>' : '') +
+    (x.phone ? ' · phone on ' + x.phone + ' day' + (x.phone === 1 ? '' : 's') : '') + '</div>').join('') || '';
+  $('#attRows').innerHTML = d.rows.map(r => {
+    const ins = r.sessions.map(x => '<div>' + attT(x.in.at) + ' · ' + attWhere(x.in.where) + '<small>' + esc(x.in.device.label) + '</small></div>').join('');
+    const outs = r.sessions.map(x => x.out ? '<div>' + attT(x.out.at) + (x.out.auto === 'idle' ? ' · <span class="idle">idle</span><small>10 minutes without use</small>'
+      : ' · ' + attWhere(x.out.where) + '<small>' + esc(x.out.device.label) + '</small>') + '</div>' : '<div><span class="unk">still in</span></div>').join('');
+    const kinds = {}; r.logins.forEach(l => { kinds[l.device.kind] = (kinds[l.device.kind] || 0) + 1; });
+    const lg = r.logins.length ? r.logins.length + '<small>' + Object.keys(kinds).map(k => kinds[k] + ' ' + k.toLowerCase()).join(', ') +
+      (r.logins.some(l => l.where === 'office') ? ' · ' + r.logins.filter(l => l.where === 'office').length + ' from the office network' : '') + '</small>' : '—';
+    const dd = new Date(r.day + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return '<tr><td style="white-space:nowrap">' + esc(dd) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + (ins || '<span class="unk">did not check in</span>') + '</td><td>' + (r.sessions.length ? outs : '') + '</td><td>' + attHrs(r.minutes) + '</td><td>' + lg + '</td></tr>';
+  }).join('') || '<tr><td colspan="6">Nobody has checked in this month yet.</td></tr>';
+  attPaintOffice(d.office, d.yourIp);
+}
+function attPaintOffice(o, ip) {
+  $('#attOffName').value = o.name || '';
+  $('#attOffRadius').value = String(o.radius || 200);
+  $('#attOffPlace').innerHTML = o.lat != null ? '<b style="color:#14603a">Place set</b> — ' + o.lat.toFixed(5) + ', ' + o.lng.toFixed(5) + ' (within ' + o.radius + ' m counts as the office)'
+    : '<b style="color:#8a5a00">The office place is not set yet.</b> Press the button below while you are at the office.';
+  $('#attOffNet').innerHTML = (o.ips && o.ips.length ? '<b>Office network' + (o.ips.length > 1 ? 's' : '') + ':</b> ' + o.ips.map(esc).join(', ') : '<b>No office network yet.</b>') +
+    (ip ? ' <span style="color:var(--muted)">· you are on ' + esc(ip) + (o.ips && o.ips.includes(ip) ? ' (the office)' : '') + '</span>' : '');
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'attMonth') paintAttend().catch(() => {}); });
+document.addEventListener('click', async e => {
+  const said = $('#attOffSaid');
+  const put = async (body, ok) => {
+    try { const d = await api('PUT', '/api/staff/attendance/office', body); attPaintOffice(d.office, d.yourIp); said.textContent = ok; said.style.color = '#14603a'; }
+    catch (err) { said.textContent = err.message; said.style.color = '#a3302a'; }
+  };
+  if (e.target.closest('#attOffHere')) {
+    said.textContent = 'Reading where you are…'; said.style.color = '';
+    if (!navigator.geolocation) { said.textContent = 'This browser cannot share a location.'; return; }
+    navigator.geolocation.getCurrentPosition(p => put({ lat: p.coords.latitude, lng: p.coords.longitude, name: $('#attOffName').value, radius: Number($('#attOffRadius').value) },
+      'Saved — this is the office (accurate to about ' + Math.round(p.coords.accuracy) + ' m).'),
+      () => { said.textContent = 'The browser did not share the location. Allow it for this site and try again.'; said.style.color = '#a3302a'; },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    return;
+  }
+  if (e.target.closest('#attOffNetAdd')) return put({ addThisNetwork: true }, 'Saved — this network counts as the office.');
+  if (e.target.closest('#attOffNetClear')) return put({ ips: [] }, 'The office networks are forgotten.');
+  if (e.target.closest('#attOffSave')) return put({ name: $('#attOffName').value, radius: Number($('#attOffRadius').value) }, 'Saved.');
+});
 /* ------------------------------------------------------------ connections
  * Patch 328: WhatsApp and Instagram, typed here. GET shows what is set (the
  * secrets as their last four characters), PUT saves one side and asks Meta
@@ -6098,5 +6207,6 @@ if (location.protocol === 'file:') {
 <!-- /GLOVELS-PW-EYE -->
 <script src="/js/shrink.js?v=276" defer></script>
 <script src="/staff-menu.js?v=329" defer></script>
+<script src="/staff-attend.js?v=331" defer></script>
 </body>
 </html>

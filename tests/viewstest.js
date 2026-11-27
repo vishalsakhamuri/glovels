@@ -48,7 +48,7 @@ const S = Date.now();
     /* Patch 327: no counts here (Command centre and Students have them), and only the tabs that live nowhere else. */
     check('Organisation: the tabs show, the duplicate counts do not', !(await visible('#kTiles')) && await visible('.otabs'));
     const otabs = await p.$$eval('.otab', t => t.map(x => x.dataset.o));
-    check('Organisation: tabs are Tasks, Email, Mobile app, Success stories, Settings', otabs.join(',') === 'tasks,email,app,stories,settings', otabs.join(','));
+    check('Organisation: tabs are Tasks, Email, Mobile app, Success stories, Settings', otabs.join(',') === 'tasks,email,app,stories,attend,settings', otabs.join(','));
     check('Organisation: opens on Tasks', await visible('#o-tasks') && !(await visible('#o-students')));
     check('Organisation: the team is not on it', !(await visible('#teamBlock')));
     check('Organisation: the menu says Organisation', JSON.stringify(await on()) === '["Organisation"]', JSON.stringify(await on()));

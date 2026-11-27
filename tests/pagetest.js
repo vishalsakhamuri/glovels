@@ -73,7 +73,7 @@ const check = (n, p, note) => (p ? ok : bad).push(n + (note ? ' — ' + note : '
      their own screen, so Organisation keeps only what lives nowhere else. */
   const tabs = await page.$$eval('.otab', e => e.map(x => x.dataset.o));
   check('Organisation keeps only its own tabs',
-    tabs.join(',') === 'tasks,email,app,stories,settings', tabs.join(','));
+    tabs.join(',') === 'tasks,email,app,stories,attend,settings', tabs.join(','));
   check('only one is showing at a time',
     (await page.$$eval('.opane.active', e => e.length)) === 1);
 

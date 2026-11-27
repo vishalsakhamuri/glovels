@@ -47,6 +47,7 @@ const ALERTS = require('./alerts.js');
 const TASKS = require('./tasks.js');
 const DAYS = require('./days.js');
 const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
+const ATTEND = require('./attendance.js');
 const GRADES = require('./grades.js');
 const ISO_COUNTRIES = require('./countries.js');
 const APPS = require('./apps.js');
@@ -2240,6 +2241,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     /* Patch 282: a student signing in with a website chat open on this
        browser keeps it — it moves into their Messages. */
     if (s.role === 'student') carryChat(req, s);
+    /* Patch 331: a counsellor's sign-in is noted — when, which device, office network or not. */
+    if (s.role === 'counsellor') { try { ATTEND.login(db, s, { ua: req.headers['user-agent'], ip: clientIp(req) }); } catch (e) { /* only a note */ } }
     return json(res, 200, withToken(req, { user: publicStudent(s) }, token), { 'Set-Cookie': sessionCookie(token, days) });
   }, { open: true });
 
@@ -15557,6 +15560,54 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   }));
 
   /* -------------------------------------------------------- whatsapp hook */
+  /*
+   * Patch 331: COUNSELLORS' ATTENDANCE — check in, check out, idle check-out
+   * after ten minutes, and where and on what each was done. Counsellors only;
+   * administrators read the register on Organisation → Attendance. See
+   * server/attendance.js for what is kept and what is not.
+   */
+  route('GET', '/api/staff/attendance/me', staffOnly(async (req, res, s) => {
+    if (s.role !== 'counsellor') return json(res, 200, { counsellor: false });
+    try { ATTEND.sweep(db); } catch (e) { /* the state still reads */ }
+    const off = ATTEND.office(db);
+    return json(res, 200, { counsellor: true, today: ATTEND.today(db, s), idleMinutes: ATTEND.IDLE_MS / 60000,
+      office: { name: off.name, placeSet: off.lat != null } });
+  }));
+  route('POST', '/api/staff/attendance/check', staffOnly(async (req, res, s) => {
+    if (s.role !== 'counsellor') return json(res, 403, { error: 'Check-in is for counsellors.' });
+    const b = await readJson(req);
+    const loc = b.loc && typeof b.loc === 'object' ? { lat: b.loc.lat, lng: b.loc.lng, acc: b.loc.acc, denied: !!b.loc.denied } : null;
+    const r = ATTEND.check(db, s, String(b.action || ''), { ua: req.headers['user-agent'], ip: clientIp(req), loc });
+    if (r.status !== 200) return json(res, r.status, { error: r.error, today: ATTEND.today(db, s) });
+    return json(res, 200, { stamp: r.stamp, today: r.today });
+  }));
+  route('POST', '/api/staff/attendance/beat', staffOnly(async (req, res, s) => {
+    if (s.role !== 'counsellor') return json(res, 200, { open: false });
+    const b = await readJson(req);
+    return json(res, 200, ATTEND.beat(db, s, Number(b.usedAt) || Date.now()));
+  }));
+  route('GET', '/api/staff/attendance', staffOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    const q = url.parse(req.url, true).query || {};
+    const month = /^\d{4}-\d{2}$/.test(String(q.month || '')) ? String(q.month) : ATTEND.monthOf(Date.now());
+    try { ATTEND.sweep(db); } catch (e) { /* the register still reads */ }
+    let cs = [];
+    try { cs = (db.staffByRole('counsellor') || []).filter(c => (c.status || 'active') !== 'left'); } catch (e) { cs = []; }
+    return json(res, 200, Object.assign(ATTEND.register(db, month, cs), { yourIp: clientIp(req) }));
+  }));
+  route('GET', '/api/staff/attendance/office', staffOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    return json(res, 200, { office: ATTEND.office(db), yourIp: clientIp(req) });
+  }));
+  route('PUT', '/api/staff/attendance/office', staffOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    const r = ATTEND.setOffice(db, await readJson(req), s, clientIp(req));
+    if (r.status !== 200) return json(res, r.status, { error: r.error });
+    db.log(s.name, 'set the office for check-in', r.office.name + (r.office.lat != null ? ' · place set' : '') + ' · ' + r.office.ips.length + ' network(s)');
+    return json(res, 200, { office: r.office, yourIp: clientIp(req) });
+  }));
+  { const t = setInterval(() => { try { ATTEND.sweep(db); } catch (e) { /* next minute */ } }, 60000); if (t.unref) t.unref(); }
+
   /*
    * Patch 328: CONNECTIONS — WhatsApp and Instagram, typed on Organisation →
    * Settings (owner, 27 Nov: "where is it … all connections should go into

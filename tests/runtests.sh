@@ -360,6 +360,7 @@ node guiderebuildtest.js | tail -1 | sed 's/^/  guiderebuildtest.js /' | tee -a 
 node whatsappleadtest.js | tail -1 | sed 's/^/  whatsappleadtest.js /' | tee -a "$REPORT"
 node connectionstest.js | tail -1 | sed 's/^/  connectionstest.js  /' | tee -a "$REPORT"
 node stepexceptiontest.js | tail -1 | sed 's/^/  stepexceptiontest.js /' | tee -a "$REPORT"
+node attendancetest.js | tail -1 | sed 's/^/  attendancetest.js   /' | tee -a "$REPORT"
 # patch 308: Students is in the side menu of every staff screen — reads the pages, no server.
 node navstudentstest.js | tail -1 | sed 's/^/  navstudentstest.js  /' | tee -a "$REPORT"
 # patch 309: Finance — statements (PDF), matching, invoices, the year's books, two companies — own server (8311).
