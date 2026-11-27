@@ -39,6 +39,9 @@ const meta = http.createServer((req, res) => {
       igToken = 'IGAA-renewed-7777'; return ok({ access_token: igToken, token_type: 'bearer', expires_in: 5184000 });
     }
     if (req.method === 'GET' && /\/v25\.0\/IGSID555\?/.test(req.url)) return ok({ name: 'Rahul S', username: 'rahul.s', id: 'IGSID555' });
+    if (req.method === 'GET' && /^\/v21\.0\/MEDIA1(\?|$)/.test(req.url)) return ok({ url: 'http://localhost:' + META + '/files/MEDIA1', mime_type: 'image/jpeg', id: 'MEDIA1' });
+    if (req.method === 'GET' && req.url === '/files/MEDIA1') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7)])); }
+    if (req.method === 'POST' && /\/media$/.test(req.url)) return ok({ id: 'UPLOADED1' });
     if (req.method === 'POST') return ok({ messages: [{ id: 'wamid.out' }], message_id: 'mid.out' });
     no(404, {});
   });
@@ -173,6 +176,56 @@ const meta = http.createServer((req, res) => {
       check('Fast2SMS: a new address stops the old one', (await post(old, photo, { webhook_secret_key: 'S'.repeat(40) })).status === 403);
       check('Fast2SMS: a counsellor cannot change it', (await req('PUT', '/api/staff/connections', { side: 'fast2sms', turnOff: true }, kc)).status === 403);
       await req('PUT', '/api/staff/connections', { side: 'whatsapp', token: WA_TOKEN, phoneId: '1234567890123', appSecret: WA_SECRET, verify: 'glovels-wa' });
+    }
+
+    /* ------------------------------------------------------- patch 333: files, ads, follow-up, two numbers */
+    {
+      const adMsg = { object: 'whatsapp_business_account', entry: [{ id: 'WABA', changes: [{ field: 'messages', value: {
+        messaging_product: 'whatsapp', metadata: { phone_number_id: '1234567890123' }, contacts: [{ profile: { name: 'Ravi Teja' }, wa_id: '919877700011' }],
+        messages: [{ from: '919877700011', id: 'wamid.AD1', timestamp: String(Math.floor(Date.now() / 1000)), type: 'image',
+          image: { id: 'MEDIA1', mime_type: 'image/jpeg', caption: 'my B.Tech marks memo' },
+          referral: { source_url: 'https://fb.me/abc', source_id: '120200000', source_type: 'ad', headline: 'Study in Germany — free tuition', body: 'Talk to us', ctwa_clid: 'CLID123' } }] } }] }] };
+      check('333: a photo from an ad comes in', (await waHook(adMsg, WA_SECRET)) === 200);
+      await wait(900);
+      const ac = ((await req('GET', '/api/staff/chats')).body.chats || []).find(c => /9877700011/.test(String(c.phone || '')));
+      const full = ac ? (await req('GET', '/api/staff/chat/' + ac.id)).body.chat || {} : {};
+      const line = (full.messages || []).map(m => m.t).join(' ');
+      check('333: the photo itself is on the chat', /\[\[file:[a-z0-9]+-[a-f0-9]{12}\.jpg\|image\/jpeg\|/.test(line) && /marks memo/.test(line), line.slice(0, 200));
+      const fname = (/\[\[file:([^|\]]+)\|/.exec(line) || [])[1];
+      const fr = fname ? await fetch(B + '/api/staff/wa-file/' + fname, { headers: { cookie } }) : { status: 0 };
+      check('333: and opens for the office', fr.status === 200 && /image\/jpeg/.test(fr.headers.get('content-type') || ''), String(fr.status));
+      check('333: but not for a student', fname ? (await fetch(B + '/api/staff/wa-file/' + fname, { headers: { cookie: await login('student@glovels.com') } })).status === 403 : false);
+      const al = ((await req('GET', '/api/staff/leads')).body.leads || []).find(l => /9877700011/.test(String(l.phone || '').replace(/\D/g, '')));
+      check('333: the lead says it came from the Meta ad', al && /Meta ad: Study in Germany/.test(al.campaign || '') && /Came from a Meta ad/.test(al.note || ''), JSON.stringify(al || {}).slice(0, 240));
+      check('333: the chat is on the direct number, can take files', full.via === 'cloud' && full.canFile === true && full.waWindow === true, JSON.stringify({ via: full.via, canFile: full.canFile, w: full.waWindow }));
+      /* a file from the office */
+      seen.length = 0;
+      const fd = new FormData();
+      fd.append('file', new Blob([Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300, 32), Buffer.from('\n%%EOF')])], { type: 'application/pdf' }), 'Glovels-Germany-checklist.pdf');
+      fd.append('caption', 'Your checklist');
+      const sf = await fetch(B + '/api/staff/chat/' + ac.id + '/file', { method: 'POST', headers: { cookie }, body: fd });
+      const sfb = await sf.json().catch(() => ({}));
+      const upl = seen.find(x => x.method === 'POST' && /\/media$/.test(x.url));
+      const msgOut = seen.find(x => x.method === 'POST' && /\/messages$/.test(x.url) && /"type":"document"/.test(x.body));
+      check('333: the office can send a document; it goes up to Meta and out as a document', sf.status === 200 && upl && msgOut && /UPLOADED1/.test(msgOut.body) && /Glovels-Germany-checklist\.pdf/.test(msgOut.body), sf.status + ' ' + JSON.stringify(sfb).slice(0, 160));
+      check('333: and it shows on the chat', /Glovels-Germany-checklist\.pdf/.test(((sfb.chat || {}).messages || []).map(m => m.t).join(' ')));
+      /* follow-up */
+      let fu = await req('POST', '/api/staff/chat/' + ac.id + '/followup', {});
+      check('333: no follow-up without the template name set', fu.status === 409, String(fu.status));
+      await req('PUT', '/api/staff/connections', { side: 'whatsapp', followup: 'glovels_follow_up', followupLang: 'en' });
+      seen.length = 0;
+      fu = await req('POST', '/api/staff/chat/' + ac.id + '/followup', {});
+      const tpl = seen.find(x => x.method === 'POST' && /"type":"template"/.test(x.body));
+      check('333: the follow-up goes as the approved template with their first name', fu.status === 200 && tpl && /glovels_follow_up/.test(tpl.body) && /"text":"Ravi"/.test(tpl.body), fu.status + ' ' + (tpl && tpl.body).slice(0, 200));
+      /* two numbers: a Fast2SMS chat is answered through Fast2SMS even with the direct number connected */
+      const fc2 = ((await req('GET', '/api/staff/chats')).body.chats || []).find(c => /9855501234/.test(String(c.phone || '')));
+      if (fc2) {
+        await req('PUT', '/api/staff/connections', { side: 'fast2sms', apiKey: 'F2SAPIKEY123456' });
+        seen.length = 0;
+        const r3 = await req('POST', '/api/staff/chat/' + fc2.id + '/reply', { body: 'Answering on the app number' });
+        check('333: a chat from the app number is answered on the app number (Fast2SMS), not the direct one',
+          seen.some(x => /whatsapp-session/.test(x.url)) && !seen.some(x => /\/v21\.0\/1234567890123\/messages/.test(x.url)), r3.status + ' ' + seen.map(x => x.url).join(' '));
+      }
     }
 
     /* ------------------------------------------------------- a restart keeps it */

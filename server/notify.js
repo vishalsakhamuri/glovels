@@ -83,6 +83,48 @@ function get(url, token) {
   });
 }
 
+/* Patch 333: bytes with the token (a photo or document a student sent), and
+   a file sent up to Meta (multipart) to be sent on. */
+function getBytes(url, token, limit) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname) ? http : https).request({
+      hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: 'GET',
+      headers: { Authorization: 'Bearer ' + token, 'User-Agent': 'Glovels/1.0' }, timeout: 15000,
+    }, res => {
+      if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); return reject(new Error('media ' + res.statusCode)); }
+      const parts = []; let n = 0;
+      res.on('data', c => { n += c.length; if (n > (limit || 16 * 1024 * 1024)) { req.destroy(new Error('media too large')); return; } parts.push(c); });
+      res.on('end', () => resolve({ data: Buffer.concat(parts), mime: String(res.headers['content-type'] || '') }));
+    });
+    req.on('timeout', () => req.destroy(new Error('media timed out')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+function postFile(url, token, fields, file) {
+  return new Promise((resolve, reject) => {
+    const b = '----glovels' + crypto.randomBytes(8).toString('hex');
+    const head = Object.keys(fields).map(k => '--' + b + '\r\nContent-Disposition: form-data; name="' + k + '"\r\n\r\n' + fields[k] + '\r\n').join('');
+    const fileHead = '--' + b + '\r\nContent-Disposition: form-data; name="file"; filename="' + String(file.name || 'file').replace(/["\r\n]/g, '') + '"\r\nContent-Type: ' + (file.mime || 'application/octet-stream') + '\r\n\r\n';
+    const body = Buffer.concat([Buffer.from(head + fileHead), file.data, Buffer.from('\r\n--' + b + '--\r\n')]);
+    const u = new URL(url);
+    const req = (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname) ? http : https).request({
+      hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: 'POST', timeout: 30000,
+      headers: { 'Content-Type': 'multipart/form-data; boundary=' + b, 'Content-Length': body.length, Authorization: 'Bearer ' + token },
+    }, res => {
+      let out = ''; res.on('data', c => { out += c; });
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) { try { return resolve(JSON.parse(out || '{}')); } catch (e) { return resolve({}); } }
+        reject(new Error('WhatsApp API ' + res.statusCode + ': ' + out.slice(0, 300)));
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('WhatsApp API timed out')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 /** Meta wants digits only, with country code and no plus. */
 const waNumber = phone => String(phone || '').replace(/\D+/g, '').replace(/^0+/, '');
 
@@ -161,10 +203,58 @@ function open({ mail, config, siteUrl, log = console }) {
     return out;
   }
 
+  const graph = () => String(cfg.WHATSAPP_GRAPH || 'https://graph.facebook.com').replace(/\/+$/, '') + '/v21.0';
+  /** Patch 333: a photo, document or voice note a student sent: { data, mime }. */
+  async function fetchMedia(id) {
+    if (!waReady || !id) throw new Error('not connected');
+    const meta = await get(graph() + '/' + encodeURIComponent(id), cfg.WHATSAPP_TOKEN);
+    if (!meta || !meta.url) throw new Error('no media address');
+    const got = await getBytes(meta.url, cfg.WHATSAPP_TOKEN);
+    return { data: got.data, mime: String(meta.mime_type || got.mime || 'application/octet-stream') };
+  }
+  /** Patch 333: send a file: uploaded to Meta, then sent as image / document / audio / video. */
+  async function whatsappFile(to, file, caption) {
+    if (!waReady) return { ok: false, skipped: 'whatsapp not configured' };
+    const num = waNumber(to);
+    if (!num) return { ok: false, skipped: 'no phone number' };
+    try {
+      const up = await postFile(graph() + '/' + cfg.WHATSAPP_PHONE_ID + '/media', cfg.WHATSAPP_TOKEN,
+        { messaging_product: 'whatsapp', type: file.mime || 'application/octet-stream' }, file);
+      if (!up.id) throw new Error('Meta gave no media id');
+      const kind = /^image\/(jpe?g|png)$/i.test(file.mime) ? 'image' : /^audio\//i.test(file.mime) ? 'audio' : /^video\/(mp4|3gpp)$/i.test(file.mime) ? 'video' : 'document';
+      const obj = { id: up.id };
+      if (kind !== 'audio' && caption) obj.caption = String(caption).slice(0, 1000);
+      if (kind === 'document') obj.filename = String(file.name || 'document').slice(0, 120);
+      await post(api, cfg.WHATSAPP_TOKEN, { messaging_product: 'whatsapp', to: num, type: kind, [kind]: obj });
+      return { ok: true, kind };
+    } catch (e) {
+      log.error('  whatsapp file ✗ ' + num + ' ' + e.message);
+      return { ok: false, error: e.message };
+    }
+  }
+  /** Patch 333: the approved follow-up message, for after the 24-hour window. */
+  async function whatsappNamedTemplate(to, name, lang, params) {
+    if (!waReady) return { ok: false, skipped: 'whatsapp not configured' };
+    const num = waNumber(to);
+    if (!num || !name) return { ok: false, skipped: 'no number or no template' };
+    try {
+      const t = { name: String(name), language: { code: String(lang || 'en') } };
+      if (params && params.length) t.components = [{ type: 'body', parameters: params.map(x => ({ type: 'text', text: String(x) })) }];
+      await post(api, cfg.WHATSAPP_TOKEN, { messaging_product: 'whatsapp', to: num, type: 'template', template: t });
+      return { ok: true };
+    } catch (e) {
+      log.error('  whatsapp follow-up ✗ ' + num + ' ' + e.message);
+      return { ok: false, error: e.message };
+    }
+  }
+
   return {
     notify,
     whatsappText,
     whatsappTemplate,
+    fetchMedia,
+    whatsappFile,
+    whatsappNamedTemplate,
     get whatsappReady() { return waReady; },
     get webhookReady() { return !!appSecret; },
     /** Patch 327: lay the admin panel's values over the file's; an empty one falls back to it. */
@@ -242,10 +332,18 @@ function open({ mail, config, siteUrl, log = console }) {
           const v = c.value || {};
           const names = {};
           (v.contacts || []).forEach(k => { if (k && k.wa_id) names[String(k.wa_id)] = String((k.profile || {}).name || ''); });
+          const numberId = String((v.metadata || {}).phone_number_id || '');
           (v.messages || []).forEach(m => {
             const text = what(m);
             if (!text || !m.from) return;
-            out.push({ id: String(m.id || ''), from: String(m.from), name: names[String(m.from)] || '', text, at: m.timestamp, echo: false });
+            /* Patch 333: the file itself (fetched afterwards with the token), and
+               the ad the chat started from (Meta adds it to the first message). */
+            const mk = ['image', 'document', 'audio', 'video', 'sticker'].find(k => m.type === k && m[k] && m[k].id);
+            const media = mk ? { id: String(m[mk].id), mime: String(m[mk].mime_type || ''), filename: String(m[mk].filename || ''), kind: mk } : null;
+            const r = m.referral || null;
+            const referral = r ? { headline: String(r.headline || '').slice(0, 200), body: String(r.body || '').slice(0, 300), url: String(r.source_url || '').slice(0, 300),
+              sourceId: String(r.source_id || ''), sourceType: String(r.source_type || ''), clickId: String(r.ctwa_clid || '') } : null;
+            out.push({ id: String(m.id || ''), from: String(m.from), name: names[String(m.from)] || '', text, at: m.timestamp, echo: false, media, referral, numberId, via: 'cloud' });
           });
           (v.message_echoes || []).forEach(m => {
             const text = what(m);

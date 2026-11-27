@@ -1126,6 +1126,9 @@ select.assign.none:hover{border-color:#a5342b}
       .wc-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#00a884;color:#fff;display:grid;place-items:center;cursor:pointer}
       .wc-send:hover{background:#008f72}
       .wc-send svg{width:22px;height:22px}
+.wc-attach{font-size:20px;align-self:center}
+      .wc-closed{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f1d9a6;font-size:12.6px;line-height:1.5;color:#6b4a00}
+      .wc-closed .btn{margin-left:6px}
       .wc-note{margin:8px 2px 0;font-size:11.6px;color:var(--muted);line-height:1.5}
       .wc-chan{display:inline-block;font:700 10.6px/1 var(--sans);padding:3px 7px;border-radius:99px;vertical-align:1px}
       .wc-chan.wa{background:#dcf8c6;color:#075e54}.wc-chan.ig{background:#fde7f3;color:#a0236b}.wc-chan.web{background:#e8eef7;color:#1e3a5f}
@@ -1990,6 +1993,22 @@ const chanTag = c => c.channel === 'whatsapp' ? '<span class="wc-chan wa">WhatsA
   : c.channel === 'instagram' ? '<span class="wc-chan ig">Instagram</span>' : '<span class="wc-chan web">Website</span>';
 const timeOnly = iso => { try { return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
 let chatShown = null;
+/* Patch 333: a line can carry a file — [[file:<name>|<mime>|<original>]] —
+   shown as the picture, a player, or a link to open it. */
+function msgBody(t) {
+  let s0 = String(t || '');
+  if (/\[\[file:/.test(s0)) s0 = s0.replace(/^\[(photo|image|document|audio|voice note|video|sticker|file)\]\s*/i, '');
+  const parts = s0.split(/(\[\[file:[a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6}\|[^|\]]*\|[^\]]*\]\])/);
+  return parts.map(p => {
+    const f = /^\[\[file:([a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6})\|([^|\]]*)\|([^\]]*)\]\]$/.exec(p);
+    if (!f) return esc(p).replace(/\n/g, '<br>');
+    const href = '/api/staff/wa-file/' + f[1];
+    if (/^image\//.test(f[2])) return '<a class="wc-file" href="' + href + '" target="_blank" rel="noopener"><img src="' + href + '" alt="' + esc(f[3] || 'photo') + '" loading="lazy" style="display:block;max-width:240px;max-height:240px;border-radius:8px;margin:4px 0"></a>';
+    if (/^audio\//.test(f[2])) return '<audio controls preload="none" src="' + href + '" style="display:block;max-width:240px;margin:4px 0"></audio>';
+    if (/^video\//.test(f[2])) return '<video controls preload="none" src="' + href + '" style="display:block;max-width:240px;border-radius:8px;margin:4px 0"></video>';
+    return '<a class="wc-file" href="' + href + '" target="_blank" rel="noopener" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;margin:4px 0;border-radius:8px;background:rgba(0,0,0,.05);color:inherit;font-weight:700;text-decoration:none">\ud83d\udcc4 ' + esc(f[3] || 'document') + '</a>';
+  }).join('');
+}
 
 function paintChat(c) {
   let lastDay = '';
@@ -2006,7 +2025,7 @@ function paintChat(c) {
     lastDay = day || lastDay;
     /* Who in the office wrote it, on the office's side — several people answer the same chat. */
     return sep + '<div class="wc-bub ' + (m.who === 'them' ? 'staff' : 'visitor') + '">' +
-      (m.who === 'them' && m.name ? '<span class="wc-by">' + esc(m.name) + '</span>' : '') + esc(m.t) +
+      (m.who === 'them' && m.name ? '<span class="wc-by">' + esc(m.name) + '</span>' : '') + msgBody(m.t) +
       '<small title="' + esc(fullWhen(m.at)) + '">' + esc(timeOnly(m.at)) + '</small></div>';
   };
 
@@ -2035,7 +2054,13 @@ function paintChat(c) {
           '</div></div>' +
       '</div>' +
       '<div id="chatThread">' + c.messages.map(bubble).join('') + '</div>' +
+      /* Patch 333: after 24 hours of silence a WhatsApp chat on the direct
+         number takes only the approved follow-up message. */
+      (c.channel === 'whatsapp' && c.waWindow === false
+        ? '<div class="wc-closed">More than 24 hours since their last message \u2014 WhatsApp allows only an approved message now.' +
+            (c.canFollowUp ? ' <button type="button" class="btn btn-primary btn-sm" data-followup>Send the follow-up message</button>' : c.via === 'f2' ? ' Write to them from the WhatsApp app.' : ' Call them, or set the follow-up message on Settings \u2192 Connections.') + '</div>' : '') +
       '<form id="chatForm">' +
+        (c.canFile ? '<label class="wc-ib wc-attach" title="Send a photo or document" aria-label="Send a file">\ud83d\udcce<input type="file" id="chatFile" hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.mp4,.mp3,.ogg,.m4a"></label>' : '') +
         '<textarea id="chatBox" rows="1" placeholder="' + (touch ? 'Message' : 'Message — Enter to send, Shift+Enter for a new line') + '"></textarea>' +
         '<button type="submit" class="wc-send" aria-label="Send">' + ICONS.send + '</button>' +
       '</form>' +
@@ -2050,6 +2075,32 @@ function paintChat(c) {
   th.scrollTop = th.scrollHeight;
   if (hadFocus || !touch) box.focus();
 }
+
+/* Patch 333: a file, and the follow-up message. */
+document.addEventListener('change', async e => {
+  if (!e.target || e.target.id !== 'chatFile') return;
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f || !openId) return;
+  if (f.size > 15 * 1024 * 1024) { toast('That file is over 15 MB.'); return; }
+  const fd = new FormData(); fd.append('file', f, f.name);
+  const cap = ($('#chatBox') || {}).value || ''; if (cap.trim()) fd.append('caption', cap.trim());
+  toast('Sending ' + f.name + '\u2026');
+  try {
+    const r = await fetch('/api/staff/chat/' + openId + '/file', { method: 'POST', credentials: 'same-origin', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'That did not go through.');
+    if ($('#chatBox')) $('#chatBox').value = '';
+    paintChat(d.chat); toast('Sent.');
+  } catch (err) { toast(err.message); }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-followup]');
+  if (!b || !openId) return;
+  b.disabled = true;
+  try { const d = await api('POST', '/api/staff/chat/' + openId + '/followup', {}); paintChat(d.chat); toast('Follow-up sent.'); }
+  catch (err) { toast(err.message); b.disabled = false; }
+});
 
 /* The box grows with what is typed, up to a few lines, like a messenger's. */
 function growBox(el) {

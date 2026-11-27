@@ -4324,6 +4324,15 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     messages: db.chatMessages(c.id).map(m => ({
       who: m.sender, t: m.body, name: m.who, at: m.created_at,
     })),
+    /* Patch 333: which WhatsApp number this chat came in on (the direct one or
+       the app number through Fast2SMS), and what the screen may offer. */
+    ...(String(c.token || '').indexOf('wa:') === 0 ? (() => {
+      const via = waViaOf(c.id);
+      const lastIn = (db.chatMessages(c.id).filter(m => m.sender === 'me').slice(-1)[0] || {}).created_at || '';
+      const open24 = !!lastIn && Date.now() - Date.parse(lastIn) < 24 * 3600 * 1000;
+      const direct = via === 'cloud' && !!(notify && notify.whatsappReady);
+      return { via, waWindow: open24, canFile: direct, canFollowUp: direct && !!waFollowUp().name };
+    })() : {}),
   });
 
   /* Where a signed-in student's chat goes: their real thread, not a guest one. */
@@ -12029,7 +12038,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           status: c.status, at: c.created_at, lastAt: c.last_at,
           page: c.page, messages: msgs.length, channel: isWaChat(c) ? 'whatsapp' : isIgChat(c) ? 'instagram' : 'site',
           unseen: unseen[c.id] || 0,
-          preview: last ? last.body.slice(0, 90) : '',
+          preview: last ? String(last.body).replace(/\[\[file:[^\]]*\|([^|\]]*)\]\]/g, (x, n) => '\ud83d\udcce ' + (n || 'file')).slice(0, 90) : '',
           lastFrom: last ? last.sender : '',
         };
       }),
@@ -13102,6 +13111,54 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return json(res, 200, { chat: chatShape(c) });
   }));
 
+  /* Patch 333: a file from the office on the direct WhatsApp number. */
+  route('POST', /^\/api\/staff\/chat\/(\d+)\/file$/, caseworkOnly(async (req, res, s, m) => {
+    const c = db.chatById(Number(m[1]));
+    if (!c) return json(res, 404, { error: 'No such chat' });
+    if (!isWaChat(c) || waViaOf(c.id) !== 'cloud' || !notify.whatsappReady) return json(res, 409, { error: 'Files can be sent from here only on the WhatsApp number connected directly. Send this one from the WhatsApp app.' });
+    const parsed = await oneFile(req, res);
+    if (!parsed) return true;
+    const f = parsed.file;
+    if (f.data.length > 15 * 1024 * 1024) return json(res, 413, { error: 'That file is over 15 MB.' });
+    const ext0 = path.extname(String(f.filename || '')).toLowerCase();
+    const mime = Object.keys(WA_EXT).find(k => WA_EXT[k] === ext0) || (ext0 === '.jpeg' ? 'image/jpeg' : 'application/octet-stream');
+    const caption = String((parsed.fields || {}).caption || '').slice(0, 1000);
+    const sent = await notify.whatsappFile(c.phone, { name: f.filename, mime, data: f.data }, caption);
+    if (!sent.ok) return json(res, 502, { error: 'WhatsApp did not take this file (' + String(sent.error || '').slice(0, 160) + '). Files can be sent only within 24 hours of their last message.' });
+    const n = waKeepFile(f.data, mime, f.filename);
+    db.addChatMessage(c.id, 'them', ((caption ? caption + '\n' : '') + waFileMark(n, mime, f.filename)).slice(0, 2000), s.name);
+    live.toAllStaff('chat', { id: c.id, kind: 'replied', at: new Date().toISOString() });
+    db.log(s.name, 'sent a file on WhatsApp', c.name + ' \u00b7 ' + f.filename);
+    return json(res, 200, { chat: chatShape(db.chatById(c.id)) });
+  }));
+  /* Patch 333: after 24 hours of silence only an approved message may go. */
+  route('POST', /^\/api\/staff\/chat\/(\d+)\/followup$/, caseworkOnly(async (req, res, s, m) => {
+    const c = db.chatById(Number(m[1]));
+    if (!c) return json(res, 404, { error: 'No such chat' });
+    const fu = waFollowUp();
+    if (!isWaChat(c) || waViaOf(c.id) !== 'cloud' || !notify.whatsappReady) return json(res, 409, { error: 'The follow-up goes only on the WhatsApp number connected directly.' });
+    if (!fu.name) return json(res, 409, { error: 'No follow-up message is set. Add the approved template name on Organisation \u2192 Settings \u2192 Connections.' });
+    const first = String(c.name || '').replace(/^\+?\d[\d\s]+$/, '').split(' ')[0] || 'there';
+    const sent = await notify.whatsappNamedTemplate(c.phone, fu.name, fu.lang, (await readJson(req)).noName ? [] : [first]);
+    if (!sent.ok) return json(res, 502, { error: 'WhatsApp did not take the follow-up (' + String(sent.error || '').slice(0, 200) + ').' });
+    db.addChatMessage(c.id, 'them', '[Follow-up sent \u2014 approved message \u201c' + fu.name + '\u201d]', s.name);
+    live.toAllStaff('chat', { id: c.id, kind: 'replied', at: new Date().toISOString() });
+    db.log(s.name, 'sent a WhatsApp follow-up', c.name);
+    return json(res, 200, { chat: chatShape(db.chatById(c.id)) });
+  }));
+  /* Patch 333: the files on WhatsApp chats, for the office only. */
+  route('GET', /^\/api\/staff\/wa-file\/([a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6})$/, caseworkOnly(async (req, res, s, m) => {
+    const fp = path.join(waFileDir, m[1]);
+    if (!fs.existsSync(fp)) return json(res, 404, { error: 'That file is not here' });
+    const ext = path.extname(fp).toLowerCase();
+    const type = Object.keys(WA_EXT).find(k => WA_EXT[k] === ext) || 'application/octet-stream';
+    const safe = /^(image\/(jpeg|png|webp)|application\/pdf|audio\/|video\/)/.test(type);
+    res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': (safe ? 'inline' : 'attachment') + '; filename="' + m[1] + '"',
+      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" });
+    fs.createReadStream(fp).pipe(res);
+    return true;
+  }));
+
   route('POST', /^\/api\/staff\/chat\/(\d+)\/reply$/, caseworkOnly(async (req, res, s, m) => {
     const c = db.chatById(Number(m[1]));
     if (!c) return json(res, 404, { error: 'No such chat' });
@@ -13116,7 +13173,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const sent = instagram ? await instagram.send(String(c.token).slice(3), body.slice(0, 1000)) : { ok: false, error: 'not connected' };
       if (!sent || !sent.ok) return json(res, 502, { error: 'Instagram did not take this reply' + (sent && sent.error ? ' (' + String(sent.error).slice(0, 160) + ')' : '') + '. Instagram only allows a reply within 24 hours of their last message; after that, answer from the Instagram app.' });
     }
-    if (isWaChat(c) && !notify.whatsappReady) {
+    if (isWaChat(c) && (waViaOf(c.id) === 'f2' || !notify.whatsappReady)) {
       /* Patch 332: the number is on Fast2SMS — through its API when the key is on the card. */
       const f2 = f2Cfg();
       if (!f2.apiKey || !f2.numberId) return json(res, 503, { error: 'Replies from the website are not switched on for WhatsApp. Answer from the WhatsApp app — this conversation is already on the lead.' });
@@ -13124,7 +13181,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (!sent.ok) return json(res, 502, { error: 'Fast2SMS did not take this reply (' + String(sent.error || '').slice(0, 160) + '). WhatsApp allows a free reply only within 24 hours of their last message; otherwise answer from the WhatsApp app.' });
     } else if (isWaChat(c)) {
       const sent = await notify.whatsappText(c.phone, body);
-      if (!sent || !sent.ok) return json(res, 502, { error: 'WhatsApp did not take this reply' + (sent && sent.error ? ' (' + String(sent.error).slice(0, 160) + ')' : '') + '. WhatsApp only allows a free reply within 24 hours of their last message; after that, reply from the WhatsApp app or call them.' });
+      if (!sent || !sent.ok) return json(res, 502, { followUp: !!waFollowUp().name, error: 'WhatsApp did not take this reply' + (sent && sent.error ? ' (' + String(sent.error).slice(0, 160) + ')' : '') + '. WhatsApp only allows a free reply within 24 hours of their last message' + (waFollowUp().name ? '; after that, send the approved follow-up message.' : '; after that, call them.') });
     }
     const msg = db.addChatMessage(c.id, 'them', body, s.name);
     if (!isWaChat(c) && !isIgChat(c)) {
@@ -15629,7 +15686,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    * week after it was last renewed, so it never runs out.
    */
   const CONN_KEYS = {
-    wa: { token: 'WHATSAPP_TOKEN', phoneId: 'WHATSAPP_PHONE_ID', appSecret: 'WHATSAPP_APP_SECRET', verify: 'WHATSAPP_VERIFY_TOKEN' },
+    wa: { token: 'WHATSAPP_TOKEN', phoneId: 'WHATSAPP_PHONE_ID', appSecret: 'WHATSAPP_APP_SECRET', verify: 'WHATSAPP_VERIFY_TOKEN', followup: 'WHATSAPP_FOLLOWUP_TEMPLATE', followupLang: 'WHATSAPP_FOLLOWUP_LANG' },
     ig: { token: 'INSTAGRAM_TOKEN', accountId: 'INSTAGRAM_ACCOUNT_ID', appSecret: 'INSTAGRAM_APP_SECRET', verify: 'INSTAGRAM_VERIFY_TOKEN' },
   };
   const CONN_SECRET = { token: true, appSecret: true };
@@ -15667,6 +15724,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         token: last4(wa.token), phoneId: wa.phoneId || '', appSecret: last4(wa.appSecret), verify: wa.verify || 'glovels',
         from: wa.from || {}, webhook: base + '/api/whatsapp/webhook',
         number: (saved.wa && saved.wa.number) || '', name: (saved.wa && saved.wa.name) || '',
+        followup: waFollowUp().name, followupLang: waFollowUp().lang,
         checkOk: saved.wa ? saved.wa.checkOk : undefined, checkSaid: (saved.wa && saved.wa.checkSaid) || '', checkAt: (saved.wa && saved.wa.checkAt) || null,
         lastIn: seen.waIn || null, lastBad: seen.waBad || null, lastHello: seen.waHello || null,
       },
@@ -15825,6 +15883,39 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    * the screen is the whole conversation.
    */
   const waSeen = new Set();
+  /* Patch 333: which of the two WhatsApp numbers a chat belongs to:
+     'cloud' (the number connected directly — +91 78393 99999) or 'f2' (the
+     WhatsApp Business app number through Fast2SMS — +91 70933 14089). A
+     reply goes back out the way the last message came in. */
+  function waViaOf(chatId) {
+    let v = null; try { v = db.content('waVia'); } catch (e) { v = null; }
+    return (v && v[String(chatId)]) || ((notify && notify.whatsappReady) ? 'cloud' : 'f2');
+  }
+  function setWaVia(chatId, via) {
+    let v = null; try { v = db.content('waVia'); } catch (e) { v = null; }
+    v = v && typeof v === 'object' ? v : {};
+    if (v[String(chatId)] === via) return;
+    v[String(chatId)] = via; db.setContent('waVia', v, 'system');
+  }
+  /* The approved follow-up message (WhatsApp Manager → message templates). */
+  function waFollowUp() {
+    const w = (connSaved().wa || {});
+    return { name: String(w.followup || process.env.WHATSAPP_FOLLOWUP_TEMPLATE || '').trim(), lang: String(w.followupLang || process.env.WHATSAPP_FOLLOWUP_LANG || 'en').trim() };
+  }
+  /* A photo, document or voice note from a student on the direct number:
+     fetched from Meta with the token and kept with the chat's files. */
+  const waFileDir = path.join(uploadDir, 'whatsapp');
+  const WA_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/pdf': '.pdf', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/aac': '.aac', 'video/mp4': '.mp4', 'video/3gpp': '.3gp',
+    'application/msword': '.doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx', 'application/vnd.ms-excel': '.xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx', 'text/plain': '.txt' };
+  function waKeepFile(data, mime, original) {
+    fs.mkdirSync(waFileDir, { recursive: true });
+    const ext = WA_EXT[String(mime).split(';')[0].trim().toLowerCase()] || (path.extname(String(original || '')).slice(0, 8).replace(/[^.a-z0-9]/gi, '') || '.bin');
+    const name = Date.now().toString(36) + '-' + crypto.randomBytes(6).toString('hex') + ext;
+    fs.writeFileSync(path.join(waFileDir, name), data);
+    return name;
+  }
+  /* The marker a chat line carries for a file: [[file:<name>|<mime>|<original>]]. */
+  const waFileMark = (name, mime, original) => '[[file:' + name + '|' + String(mime || '').split(';')[0] + '|' + String(original || '').replace(/[|\]\[]/g, ' ').slice(0, 80) + ']]';
   const waToken = num => 'wa:' + String(num || '').replace(/\D+/g, '');
   const isWaChat = c => !!c && String(c.token || '').indexOf('wa:') === 0;
   function waInbound(m) {
@@ -15842,6 +15933,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     }
     /* last time a message from them came in: the 24-hour window for replies starts again */
     waLastIn.set(c.id, Date.now());
+    if (m.via) { try { setWaVia(c.id, m.via); } catch (e) { /* the default stands */ } }
     /* duplicates that came after a restart: the same words from them a moment ago */
     const prev = db.chatMessages(c.id).slice(-1)[0];
     if (prev && prev.sender === 'me' && prev.body === m.text.slice(0, 2000) && Date.now() - Date.parse(prev.created_at) < 10 * 60000) return;
@@ -15853,10 +15945,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     try { lead = leadForChat(c); } catch (e) { lead = null; }
     if (!lead) {
       try {
+        /* Patch 333: a chat started from a Meta ad says so, with the ad's headline. */
+        const ad = m.referral;
         lead = db.fileEnquiry({
           name: m.name || pretty, phone: pretty, email: '', destination: '', consent: 'whatsapp',
-          sourcePage: 'WhatsApp', source: 'whatsapp', campaign: '', referrer: '',
-          note: ('WhatsApp: \u201c' + m.text + '\u201d').slice(0, 2000),
+          sourcePage: ad ? 'Meta ad \u2192 WhatsApp' : 'WhatsApp', source: 'whatsapp',
+          campaign: ad ? ('Meta ad' + (ad.headline ? ': ' + ad.headline : '')).slice(0, 120) : '', referrer: ad && ad.url ? ad.url : '',
+          note: ((ad ? 'Came from a Meta ad' + (ad.headline ? ' \u201c' + ad.headline + '\u201d' : '') + (ad.url ? ' (' + ad.url + ')' : '') + '. ' : '') + 'WhatsApp: \u201c' + m.text + '\u201d').slice(0, 2000),
         });
       } catch (e) { lead = null; }
       if (lead && lead.id) { try { db.setChatLead(c.id, lead.id); } catch (e) { /* found by number anyway */ } }
@@ -15969,6 +16064,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if ((m.numberId && m.numberId !== cfg.numberId) || (m.display && m.display !== cfg.display)) {
         try { const all = connSaved(); all.f2 = Object.assign({}, all.f2 || {}, m.numberId ? { numberId: m.numberId } : {}, m.display ? { display: m.display } : {}); db.setContent('connections', all, 'system'); } catch (e) { /* next one */ }
       }
+      m.via = 'f2';
       try { waInbound(m); } catch (e) { console.log('  fast2sms ✗ could not file a message from ' + String(m.from).slice(-4) + ': ' + ((e && e.message) || e)); }
     });
     /* Anything else Fast2SMS sends (delivery reports) is accepted and ignored. */
@@ -15997,7 +16093,18 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const staff = m.echo ? null : db.staffByRole('counsellor').concat(db.staffByRole('admin'))
         .find(c => String(c.phone || '').replace(/\D+/g, '').endsWith(String(m.from).slice(-10)));
       /* Anybody else is a WhatsApp chat — and, the first time, a lead. */
-      if (!staff) { try { waInbound(m); } catch (e) { console.log('  whatsapp ✗ could not file a message from ' + String(m.from).slice(-4) + ': ' + ((e && e.message) || e)); } return; }
+      if (!staff) {
+        const file = () => { try { waInbound(m); } catch (e) { console.log('  whatsapp ✗ could not file a message from ' + String(m.from).slice(-4) + ': ' + ((e && e.message) || e)); } };
+        /* Patch 333: the file itself, fetched now; if Meta is slow the line
+           still goes in, saying what it was. */
+        if (m.media && notify.fetchMedia) {
+          Promise.race([notify.fetchMedia(m.media.id), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 12000))])
+            .then(got => { const n = waKeepFile(got.data, got.mime || m.media.mime, m.media.filename); m.text = m.text + '\n' + waFileMark(n, got.mime || m.media.mime, m.media.filename || m.media.kind); })
+            .catch(() => { /* the placeholder stands */ })
+            .then(file);
+        } else file();
+        return;
+      }
       const mine = db.staffStudents(staff);
       const newest = mine
         .map(st => ({ st, last: db.lastMessage(st.id) }))

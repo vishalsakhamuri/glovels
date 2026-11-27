@@ -2037,6 +2037,13 @@ select.assign.none:hover{border-color:#a5342b}
           <div class="field"><label for="cwaPhone">Phone number ID</label><input id="cwaPhone" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="e.g. 1234567890123456"></div>
           <div class="field"><label for="cwaSecret">App secret</label><input id="cwaSecret" type="password" autocomplete="off" spellcheck="false"></div>
           <div class="field"><label for="cwaVerify">Verify token (any word you choose)</label><input id="cwaVerify" autocomplete="off" spellcheck="false" placeholder="glovels"></div>
+          <!-- Patch 333: the approved message for after 24 hours of silence. -->
+          <div class="field"><label for="cwaFollow">Follow-up message (approved template name)</label><input id="cwaFollow" autocomplete="off" spellcheck="false" placeholder="glovels_follow_up"></div>
+          <div class="field"><label for="cwaFollowLang">Its language code</label><input id="cwaFollowLang" autocomplete="off" spellcheck="false" placeholder="en"></div>
+          <details class="conn-how"><summary>How to make the follow-up message</summary>
+            <ol><li>WhatsApp Manager &rarr; <b>Message templates</b> &rarr; Create template, category <b>Utility</b>, name <b>glovels_follow_up</b>, language <b>English</b>.</li>
+              <li>Body, for example: <i>Hi {{1}}, this is Glovels following up on your study-abroad enquiry. Reply here and your counsellor will pick it up.</i> &mdash; {{1}} is filled with their first name.</li>
+              <li>Once Meta approves it (usually minutes to a day), type its name above and save. Chats quiet for more than 24 hours then show <b>Send the follow-up message</b>.</li></ol></details>
           <p class="ferr" id="cwaErr" hidden></p>
           <div class="conn-act"><button type="button" class="btn btn-primary btn-sm" data-csave="whatsapp">Save and check</button><span id="cwaSaid"></span></div>
         </div>
@@ -5272,6 +5279,7 @@ function connPaintSide(pre, d, isWa) {
   fill(pre + 'Secret', d.appSecret, d.from && d.from.appSecret);
   $('#' + pre + (isWa ? 'Phone' : 'Account')).value = isWa ? d.phoneId : d.accountId;
   $('#' + pre + 'Verify').value = d.from && d.from.verify === 'panel' ? d.verify : '';
+  if (isWa) { $('#cwaFollow').value = d.followup || ''; $('#cwaFollowLang').value = d.followupLang && d.followupLang !== 'en' ? d.followupLang : ''; }
   if (!isWa) $('#cigRenew').hidden = !d.token || !(d.from && d.from.token === 'panel');
 }
 async function paintConn() {
@@ -5297,7 +5305,8 @@ document.addEventListener('click', async e => {
   if (!sv) return;
   const wa = sv.dataset.csave === 'whatsapp', pre = wa ? 'cwa' : 'cig';
   const body = wa
-    ? { side: 'whatsapp', token: $('#cwaToken').value, phoneId: $('#cwaPhone').value, appSecret: $('#cwaSecret').value, verify: $('#cwaVerify').value }
+    ? { side: 'whatsapp', token: $('#cwaToken').value, phoneId: $('#cwaPhone').value, appSecret: $('#cwaSecret').value, verify: $('#cwaVerify').value,
+        followup: $('#cwaFollow').value, followupLang: $('#cwaFollowLang').value }
     : { side: 'instagram', token: $('#cigToken').value, accountId: $('#cigAccount').value, appSecret: $('#cigSecret').value, verify: $('#cigVerify').value };
   const err = $('#' + pre + 'Err'), said = $('#' + pre + 'Said');
   err.hidden = true; said.textContent = 'Saving and asking Meta…'; sv.disabled = true;
