@@ -639,6 +639,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
      every receipt against it: the bank line, its day and account, or cash. */
   function openInvoice(id) {
     var ov = $('#ov'), box = $('#ovBox'); box.innerHTML = '<p class="muted">Opening\u2026</p>'; ov.hidden = false; ov.scrollTop = 0;
+    if (window.glvScreen) glvScreen(function () { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; }); /* Patch 334 */
     api('/api/staff/finance/invoice/' + id + '?company=' + CO).then(function (d) {
       var i = d.invoice, st = { paid: ['checked', 'Paid'], part: ['stale', 'Part paid'], unpaid: ['pending', 'Unpaid'], overdue: ['flagged', 'Overdue'], cancelled: ['skip', 'Cancelled'] }[i.state] || ['pending', i.state];
       var nl = function (v) { return esc(v).replace(/\n/g, '<br>'); };
@@ -659,7 +660,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
           : '<p class="muted" style="margin:0">Nothing received on it yet. Match a bank line to it on the Bank tab' + (i.orderRef ? '' : ', or mark it paid in cash on the Invoices tab') + '.</p>');
     }).catch(function (e) { box.innerHTML = '<div class="note bad">' + esc(e.message) + '</div><button type="button" class="btn" data-ovclose="1">Close</button>'; });
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#ov').hidden) { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#ov').hidden) { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; if (window.glvScreenDone) glvScreenDone(); } });
   var sendBill = function (file, fields) {
     if (!file) return Promise.resolve();
     if (file.size > 10 * 1024 * 1024) { toast('That file is over 10 MB.', true); return Promise.resolve(); }
@@ -741,7 +742,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = t.dataset.order ? 'Take off? The payment stays on ' + t.dataset.order + ' until refunded there' : 'Sure?'; return; }
       return api('/api/staff/finance/line/' + ids[0] + '/match/' + ids[1] + '?company=' + CO, { method: 'DELETE' }).then(function () { toast('Taken off.'); return loadBooks().then(loadLines); }).catch(function (er) { toast(er.message, true); });
     }
-    if (t.dataset.ovclose) { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; return; }
+    if (t.dataset.ovclose) { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; if (window.glvScreenDone) glvScreenDone(); return; }
     if (t.dataset.iview) return openInvoice(t.dataset.iview);
     if (t.dataset.rmkind) {
       if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Remove this name?'; return; }

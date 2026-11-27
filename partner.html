@@ -2850,6 +2850,7 @@ async function openStudent(id) {
     OPEN = await api('GET', '/api/partner/student/' + id);
   } catch (e) { return toast(e.message); }
   TAB = 'details';
+  if (window.glvScreen) glvScreen(closeStudent); /* Patch 334 */
   $('#listView').hidden = true;
   $('#oneView').hidden = false;
   /* The heading follows you in. A page still titled "Your students" while one
@@ -2865,6 +2866,7 @@ function closeStudent() {
   $('#oneView').hidden = true;
   $('#listView').hidden = false;
   setTitle('Your students', 'Every student on your books, and where each one has got to.');
+  if (window.glvScreenDone) glvScreenDone();
 }
 
 function setTitle(h, sub) {

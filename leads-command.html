@@ -626,6 +626,7 @@ body.open .drawer{transform:none}
     $('#dTitle').textContent = title; $('#dSub').textContent = sub;
     $('#dList').innerHTML = rows.length ? rows.map(function (q) { return card(q, { queue: queue }); }).join('') : '<div class="empty"><b>Nothing here</b>No lead matches.</div>';
     document.body.classList.add('open'); $('#drawer').focus();
+    if (window.glvScreen) glvScreen(function () { document.body.classList.remove('open'); OPEN = null; }); /* Patch 334 */
   }
   function openPerson(cid, view) {
     var c = (DATA.board || []).find(function (x) { return Number(x.id) === Number(cid); });
@@ -659,7 +660,7 @@ body.open .drawer{transform:none}
       return openList('New today', rows.length + ' open leads that arrived today', rows, false);
     }
   }
-  function closeDrawer() { document.body.classList.remove('open'); OPEN = null; }
+  function closeDrawer() { document.body.classList.remove('open'); OPEN = null; if (window.glvScreenDone) glvScreenDone(); }
   $('#dx').onclick = closeDrawer; $('#scrim').onclick = closeDrawer;
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
 

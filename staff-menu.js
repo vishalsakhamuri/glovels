@@ -10,16 +10,29 @@
  * Menu button. Pressing it opens the full list; choosing a screen goes there.
  * The page intro paragraph under the title is hidden on a phone too.
  *
+ * Patch 334 (owner, 27 Nov: "in mobile when I open a chat or go into a screen
+ * I am unable to click back … there is no back button, I need to again click
+ * menu"). The bar now starts with a Back arrow. Inside a page, opening a
+ * student file, a lead, an invoice or a list marks a step in the phone's
+ * history (window.glvScreen), so the arrow — and the phone's own back
+ * gesture — closes it and puts you back where you were in the list. With no
+ * step open, the arrow goes to the screen you came from, or to the first
+ * screen in the menu.
+ *
  * Works with both menus the office screens use (.p-side with .p-nav, and
  * aside.rail with nav.nav). Laptops and tablets wider than 860px are untouched.
  */
 (function () {
   if (window.__glvMenu) return; window.__glvMenu = true;
-  var css = '.glv-mm-bar{display:none}.glv-mm-shade{display:none}'
+  var css = '.glv-mm-bar{display:none}.glv-mm-shade{display:none}.glv-mm-back{display:none}'
     + '@media (max-width:860px){'
     + '.glv-mm{position:sticky!important;top:0;z-index:900;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;padding:8px 12px!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;box-shadow:0 2px 10px rgba(11,30,49,.18)}'
     + '.glv-mm > *{display:none!important}'
     + '.glv-mm > .glv-mm-logo{display:block!important;flex:none;margin:0!important}'
+    + '.glv-mm > .glv-mm-back{display:inline-flex!important;flex:none;align-items:center;justify-content:center;width:40px;height:40px;margin:0 -2px 0 -4px!important;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;padding:0}'
+    + '.glv-mm > .glv-mm-back[hidden]{display:none!important}'
+    + '.glv-mm-back svg{width:22px;height:22px}'
+    + '.glv-mm.glv-mm-open > .glv-mm-back{display:none!important}'
     + '.glv-mm > .glv-mm-logo img{max-height:34px!important;width:auto!important;height:auto!important}'
     + '.glv-mm > .glv-mm-bar{display:flex!important;flex:1;min-width:0;align-items:center;gap:8px;justify-content:flex-end}'
     + '.glv-mm-here{flex:1;min-width:0;color:#fff;font:700 14.5px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}'
@@ -32,6 +45,31 @@
     + '.glv-mm-shade{display:block;position:fixed;inset:0;background:rgba(11,30,49,.35);z-index:899}'
     + '.p-top > div > p, .p-top > p, .p-top > div > h1, .p-top > h1{display:none}'
     + '}';
+  var phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches); };
+  /* One step inside a page: a file, a lead, an invoice, a list. */
+  var stepClose = null, stepY = 0, refreshBack = function () {};
+  window.glvScreen = function (close) {
+    if (!phone()) return;
+    if (!stepClose) stepY = window.scrollY || 0;
+    stepClose = typeof close === 'function' ? close : function () {};
+    try { if (!(history.state && history.state.glvScreen)) history.pushState({ glvScreen: 1 }, ''); } catch (e) { /* fine without it */ }
+    refreshBack();
+  };
+  /* The page closed the step itself (its own X or Close): drop the history step too. */
+  window.glvScreenDone = function () {
+    if (!stepClose) return;
+    stepClose = null;
+    try { if (history.state && history.state.glvScreen) history.back(); } catch (e) { /* fine */ }
+    refreshBack();
+  };
+  window.addEventListener('popstate', function () {
+    if (stepClose && !(history.state && history.state.glvScreen)) {
+      var f = stepClose, y = stepY; stepClose = null;
+      try { f(); } catch (e) { /* the page's own close */ }
+      setTimeout(function () { window.scrollTo(0, y); }, 40);
+    }
+    refreshBack();
+  });
   function init() {
     if (!window.matchMedia) return;
     var side = document.querySelector('aside.p-side, aside.rail');
@@ -51,6 +89,23 @@
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>';
     bar.querySelector('.glv-mm-here').textContent = here;
     side.insertBefore(bar, (side.querySelector('.glv-mm-logo') || side.firstChild).nextSibling);
+    /* Back */
+    var home = nav.querySelector('a[href]');
+    var homeHref = home ? home.getAttribute('href') : '/';
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'glv-mm-back'; back.setAttribute('aria-label', 'Back');
+    back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+    side.insertBefore(back, side.firstChild);
+    var sameRef = function () { var r = document.referrer || ''; return r.indexOf(location.origin + '/') === 0 && r.split('#')[0] !== location.href.split('#')[0]; };
+    var onHome = function () { try { return new URL(homeHref, location.href).pathname.replace(/\.html$/, '') === location.pathname.replace(/\.html$/, ''); } catch (e) { return false; } };
+    var inStep = function () { var h = history.state; return !!(h && (h.glvScreen || h.drawer || h.wcChat)); };
+    refreshBack = function () { back.hidden = !(inStep() || stepClose || sameRef() || !onHome()); };
+    back.addEventListener('click', function () {
+      if (inStep() || stepClose) { history.back(); return; }
+      if (sameRef() && history.length > 1) { history.back(); return; }
+      location.href = homeHref;
+    });
+    refreshBack();
     side.classList.add('glv-mm');
     var btn = bar.querySelector('.glv-mm-btn'), shade = null;
     function setOpen(open) {

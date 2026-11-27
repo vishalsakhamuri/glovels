@@ -3838,6 +3838,8 @@ function tkcTimeline(r) {
 }
 
 async function open(id) {
+  /* Patch 334: on a phone the file is a step — Back returns to the list. */
+  if (window.glvScreen) glvScreen();
   openId = id;
   paintCase();
   $('#pane').innerHTML = '<div class="p-card"><p style="margin:0;color:var(--muted)">Opening…</p></div>';
