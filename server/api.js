@@ -7177,6 +7177,23 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         pingThread(id);
       }
       if (moved || noted) live.toStudent(id, 'apps', {});
+      /* Patch 330: an offer recorded on an application whose decision letter
+         is already on it — that letter goes to the visa file as the offer. */
+      if (outcomeChanged && APPS.hadOffer(outcome)) {
+        try {
+          const letters = db.docsInKey(id, 'app:' + progId + ':decision') || [];
+          const hasOffer = db.docsInKey(id, 'visa-offer').some(d => String(d.status) === 'ok');
+          const last = letters[letters.length - 1];
+          if (last && !hasOffer) {
+            const dir = path.join(uploadDir, String(id));
+            const ext = (path.extname(String(last.stored_name || '')) || '').slice(0, 10).replace(/[^.a-z0-9]/gi, '');
+            const copy = 'visa-offer-' + Date.now() + ext;
+            fs.copyFileSync(path.join(dir, last.stored_name), path.join(dir, copy));
+            const v = db.addDocument(id, 'visa-offer', last.filename || 'offer letter', copy, Number(last.bytes || 0), 'staff');
+            if (v) db.setFileState(id, v.id, 'ok');
+          }
+        } catch (e) { /* the application keeps its letter either way */ }
+      }
       const after = db.getApplications(id).find(a => String(a.prog_id) === progId) || {};
       return json(res, 200, { apps: stateFor(st).apps, moved, noted, told: !!tell,
         warning, updatedAt: String(after.updated_at || '') });
@@ -7396,6 +7413,23 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       /* Patch 177 (item 4): THIS row only — the other files in the slot keep
          their own states. */
       if (added && (ours || perApp || spare)) db.setFileState(id, added.id, 'ok');
+      /* Patch 330 (owner, 27 Nov: "give option to upload offer letter").
+         The decision letter on an application that has an offer IS the offer
+         letter the visa file starts with — so it is filed there too, verified
+         (the office uploaded the university's own letter), and the visa
+         checklist and the status panel move on without a second upload. */
+      if (added && perApp && perApp[2] === 'decision') {
+        try {
+          const app = (db.getApplications(id) || []).find(a => String(a.prog_id) === perApp[1]);
+          const hasOffer = db.docsInKey(id, 'visa-offer').some(d => String(d.status) === 'ok');
+          if (app && APPS.hadOffer(app.outcome) && !hasOffer) {
+            const copy = 'visa-offer-' + Date.now() + ext;
+            fs.writeFileSync(path.join(dir, copy), parsed.file.data);
+            const v = db.addDocument(id, 'visa-offer', parsed.file.filename, copy, parsed.file.data.length, 'staff');
+            if (v) db.setFileState(id, v.id, 'ok');
+          }
+        } catch (e) { /* the application copy stands on its own */ }
+      }
       /* Patch 172 (N17-02): REPLACE one file — `replaces=<fileId>` takes that
          file out of the slot (kept, logged) once the new one is in. */
       const replacesId = Number(parsed.fields.replaces || 0);
@@ -11067,23 +11101,26 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         try { why = TASKS.doneBlock(db, db.studentById(t.student_id), t); } catch (e) { why = ''; }
         /* Patch 286: "exceptional approval, with some comment" — a documents
            step may be closed without every required document when the person
-           closing it writes why. Kept on the file with their name, the time
-           and the documents that were missing; written to the audit log. */
-        if (why && b.exception != null && TASKS.DOC_EXC_STEPS.includes(String(t.task_key))) {
+           closing it writes why. Patch 330: and so may EVERY step — one whose
+           evidence is not on the file, or one still locked behind an earlier
+           step. Kept on the file with their name, the time and what was
+           stopping it; written to the audit log. */
+        let lock = '';
+        if (!why && b.exception != null) { try { lock = TASKS.lockReasonOf(db, db.studentById(t.student_id), t); } catch (e) { lock = ''; } }
+        if ((why || lock) && b.exception != null) {
           const st0 = db.studentById(t.student_id);
-          const ex = TASKS.setDocException(db, st0, String(t.task_key), b.exception, s);
+          const ex = TASKS.setDocException(db, st0, String(t.task_key), b.exception, s, why || lock);
           if (ex.status !== 200) return json(res, ex.status, { error: ex.error });
           db.log(s.name, 'exceptional approval', (st0 || {}).name + ' — ' + t.title + ' — without: '
             + ex.exception.missing.join(', ') + ' — “' + ex.exception.note + '”');
           why = '';
-        } else if (b.exception != null && !TASKS.DOC_EXC_STEPS.includes(String(t.task_key))) {
-          return json(res, 422, { error: 'Exceptional approval is only for the two document steps.' });
+        } else if (b.exception != null) {
+          return json(res, 409, { error: 'Nothing is stopping this step — tick it as usual.' });
         }
-        if (why) return json(res, 409, { error: why, locked: true,
-          canException: TASKS.DOC_EXC_STEPS.includes(String(t.task_key)) });
+        if (why) return json(res, 409, { error: why, locked: true, canException: true });
       }
       /* Reopening a step that was closed by exception withdraws the approval. */
-      if (want !== 'done' && String(t.status) === 'done' && TASKS.DOC_EXC_STEPS.includes(String(t.task_key))) {
+      if (want !== 'done' && String(t.status) === 'done') {
         try {
           if (TASKS.clearDocException(db, db.studentById(t.student_id), String(t.task_key), s)) {
             db.log(s.name, 'withdrew an exceptional approval', (db.studentById(t.student_id) || {}).name + ' — ' + t.title);

@@ -77,9 +77,12 @@ const login = async (email) => {
     check('so is a reason of a few letters', short.status === 422 && /reason/i.test(short.body.error || ''), short.status + ' ' + short.body.error);
     const stu = await put(pt.id, { status: 'done', exception: 'I do not need these documents at all' }, { Cookie: student });
     check('a student cannot approve their own file', stu.status === 401 || stu.status === 403, String(stu.status));
-    const other = (await tasksOf()).find(t => !['profile', 'appdocs'].includes(t.key) && t.status !== 'done' && !t.derived);
-    const wrong = other ? await put(other.id, { status: 'done', exception: 'This step should not need anything more' }) : { status: 422, body: {} };
-    check('a step that is not about documents has no such door', wrong.status === 422 || wrong.status === 409, (other && other.key) + ' ' + wrong.status);
+    /* Patch 330: every step that is stopped can be approved by exception; one
+       that is not stopped by anything has no such door. */
+    const tl0 = ((await fileOf()).timeline.steps || []);
+    const other = tl0.find(t => t.state !== 'done' && t.state !== 'locked' && !t.block);
+    const wrong = other ? await put(other.id, { status: 'done', exception: 'This step should not need anything more' }) : { status: 409, body: {} };
+    check('a step that nothing is stopping has no such door', wrong.status === 409, (other && other.key) + ' ' + wrong.status);
     check('none of that changed the file', Object.keys((await fileOf()).docException || {}).length === 0);
 
     /* ---- the counsellor approves, with a reason ---- */
@@ -122,8 +125,9 @@ const login = async (email) => {
     await p.click('.tab[data-t="tasks"]'); await p.waitForTimeout(500);
     const btn = await p.$('#t-tasks [data-task-exc="' + pt.id + '"]');
     check('the documents step offers "exceptional approval"', !!btn, (await p.textContent('#t-tasks')).slice(0, 200));
-    check('only the document steps do', (await p.$$('#t-tasks [data-task-exc]')).length >= 1
-      && (await p.$$eval('#t-tasks [data-task-exc]', a => a.every(b => /documents/i.test(b.closest('li').textContent)))));
+    /* Patch 330: every step that cannot be ticked offers it, not only the documents steps. */
+    check('every step that cannot be ticked offers it, and no other', (await p.$$('#t-tasks [data-task-exc]')).length >= 1
+      && (await p.$$eval('#t-tasks [data-task-exc]', a => a.every(b => /Can’t be ticked yet|Unlocks after/i.test(b.closest('li').textContent)))));
     if (btn) {
       await btn.click(); await p.waitForTimeout(300);
       check('it asks for the reason under the step', !!(await p.$('#t-tasks .excrow textarea')));

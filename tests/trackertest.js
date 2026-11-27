@@ -287,9 +287,12 @@ const pdf = n => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(n, 0x41)
     'and NOT in the document checklist — ' + Object.keys(st.docs || {}).join(','));
   const office = await (await admin.request.get(BASE + '/api/staff/students')).json();
   const after = (office.students || []).find(x => x.email === email);
-  ok(after && after.docsTotal === 0,
-    'so the office still counts nought documents for a student who has sent '
-    + 'none — ' + (after && after.docsTotal));
+  /* Patch 330: an offer letter on an application that has an offer is ALSO
+     filed in the visa file as the offer letter — the one document it counts. */
+  const hasOffer = ['offer', 'enrolled'].includes(String((st.apps[progs[1].id] || {}).outcome || ''));
+  ok(after && after.docsTotal === (hasOffer ? 1 : 0) && (!hasOffer || Object.keys(st.docs || {}).includes('visa-offer')),
+    'so the office counts no application file as a document (only the offer letter, in the visa file) — '
+    + (after && after.docsTotal) + ' ' + Object.keys(st.docs || {}).join(','));
 
   /* The student can open them. */
   const fid = bag.proof.files[0].id;

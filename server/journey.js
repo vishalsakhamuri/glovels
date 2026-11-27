@@ -321,7 +321,8 @@ const REQUIRED = [
   ['degree', 'Semester-wise marksheets'], ['consol', 'Consolidated grade card'],
   ['english', 'English test scorecard'], ['cv', 'Academic CV'],
   ['sop', 'Statement of Purpose'], ['lor', 'Recommendation letters'],
-  ['finance', 'Financial documents'],
+  /* Patch 330 (owner, 27 Nov): "Financial documents — not required, only
+     required for visa." The visa file asks for the funds itself (visa-funds). */
 ];
 /* The Documents screen's words, so both screens say the same thing. */
 const WORD = { none: 'Not uploaded', wait: 'In review', rescan: 'Send a scanned copy', ok: 'Accepted' };

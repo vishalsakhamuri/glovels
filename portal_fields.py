@@ -601,7 +601,7 @@ const DOCS = [
    note:'All of them in ONE file: courses, workshops, publications, prizes, '
       + 'volunteering. One upload per certificate is not read as a stronger file, '
       + 'it is read as an unsorted one.'},
-  {id:'finance',  name:'Financial documents',   need:1, blocks:'Visa, blocked account'},
+  {id:'finance',  name:'Financial documents (if available)', need:0, blocks:'Visa only \u2014 not needed for the applications'},
   {id:'photo',    name:'Passport photograph (if available)', need:0,
    blocks:'Visa appointment',
    note:'Recent, white background, no glasses. Your counsellor will tell you the '

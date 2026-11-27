@@ -857,7 +857,7 @@ const rssTimer = setInterval(() => { rssPeak = Math.max(rssPeak, rssMb()); }, 20
       if (!x.ok) check('accept ' + key + ': ' + s.name, false, x.status + ' ' + J(x.body).slice(0, 160));
     }
     const R = (await req(c.who, 'GET', '/api/staff/student/' + s.id)).body.readiness || {};
-    check('8 of 10 required verified before the SOP and LORs: ' + s.name, R.ok === 8 && R.of === 10, J({ ok: R.ok, of: R.of }));
+    check('7 of 9 required verified before the SOP and LORs (Financial documents are for the visa — patch 330): ' + s.name, R.ok === 7 && R.of === 9, J({ ok: R.ok, of: R.of }));
     /* The replaced file keeps its history: the first passport reads 'replaced' when a second was accepted. */
     if (s.i % 3 === 0) {
       const states = ((await req(c.who, 'GET', '/api/staff/student/' + s.id + '/documents')).body.docs || []).filter(x => x.key === 'passport').map(f => f.status);
@@ -931,7 +931,7 @@ const rssTimer = setInterval(() => { rssPeak = Math.max(rssPeak, rssMb()); }, 20
     const c = C[s.counsellor];
     /* Locks first: nothing is done yet beyond the welcome call. */
     if (s.i % 10 === 0) {
-      await expectLock(s, /^Profile completed/, '"Profile completed" at 8 of 10');
+      await expectLock(s, /^Profile completed/, '"Profile completed" at 7 of 9');
       await expectLock(s, /^Application documents/, '"Application documents assembled" with SOP/LOR missing');
       await expectLock(s, /^Offer letter/, '"Offer letter received" with no offer');
       await expectLock(s, /^Visa application filed/, '"Visa application filed" with the visa file empty');
@@ -944,7 +944,7 @@ const rssTimer = setInterval(() => { rssPeak = Math.max(rssPeak, rssMb()); }, 20
     x = await staffUpload(s, 'sop', 'sop-final.pdf'); check('SOP delivered: ' + s.name, x.ok && x.body.status === 'ok', x.status + ' ' + J(x.body).slice(0, 120));
     x = await staffUpload(s, 'lor', 'lor-signed.pdf'); check('LOR delivered: ' + s.name, x.ok && x.body.status === 'ok', x.status);
     x = await tick(s, /^Profile completed/);
-    check('STAGE profile and documents complete (10 of 10): ' + s.name, x.ok, x.status + ' ' + J(x.body).slice(0, 160));
+    check('STAGE profile and documents complete (9 of 9): ' + s.name, x.ok, x.status + ' ' + J(x.body).slice(0, 160));
     x = await tick(s, /^Application documents/);
     check('STAGE application documents assembled: ' + s.name, x.ok, x.status + ' ' + J(x.body).slice(0, 160));
     /* Applications filed, per university. */

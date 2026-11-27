@@ -1841,7 +1841,7 @@ const DOCS = [
    note:'All of them in ONE file: courses, workshops, publications, prizes, '
       + 'volunteering. One upload per certificate is not read as a stronger file, '
       + 'it is read as an unsorted one.'},
-  {id:'finance',  name:'Financial documents',   need:1, blocks:'Visa, blocked account'},
+  {id:'finance',  name:'Financial documents (if available)', need:0, blocks:'Visa only \u2014 not needed for the applications'},
   {id:'photo',    name:'Passport photograph (if available)', need:0,
    blocks:'Visa appointment',
    note:'Recent, white background, no glasses. Your counsellor will tell you the '
@@ -2136,6 +2136,36 @@ function docTitle(key, said) {
   const t = (hit && hit.name) || said || key;
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+/* Patch 330: the checklists — every slot with where it stands and an Upload. */
+function slotChecklists(rows) {
+  const slot = {};
+  (rows || []).forEach(d => { if (!(d.key in slot)) slot[d.key] = d.slot || d.status; });
+  const L = { ok: ['ok', 'Verified'], wait: ['wait', 'In review'], rescan: ['rescan', 'Scan asked'], bad: ['bad', 'Rejected'] };
+  const row = d => {
+    const st = slot[d.id];
+    const pill = st ? (L[st] || ['wait', st]) : ['none', d.need ? 'Missing — required' : 'Not uploaded'];
+    return '<li style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)">' +
+      '<span style="flex:1;min-width:180px;font:600 12.8px/1.4 var(--sans);color:var(--navy-900)">' + esc(d.name) +
+        (d.blocks ? '<small style="display:block;font-weight:400;color:var(--muted);font-size:11.4px">' + esc(d.blocks) + '</small>' : '') + '</span>' +
+      '<span class="st ' + pill[0] + '" style="text-transform:none;letter-spacing:0">' + esc(pill[1]) + '</span>' +
+      '<label class="btn btn-ghost btn-sm" style="cursor:pointer">' + (st ? 'Add another' : 'Upload') +
+        '<input type="file" data-slotup="' + esc(d.id) + '" hidden></label>' +
+    '</li>';
+  };
+  const missing = DOCS.filter(d => !slot[d.id] && !d.ours);
+  const visaOn = VISA_DOCS.filter(d => slot[d.id] === 'ok').length;
+  const visaNeed = VISA_DOCS.filter(d => d.need).length;
+  return '<div class="slotlists" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:18px;margin-top:16px">' +
+    '<div><b style="display:block;font:700 13px/1.3 var(--sans);margin-bottom:4px">Still missing for the application' +
+      ' <span style="font-weight:600;color:var(--muted)">' + missing.length + '</span></b>' +
+      (missing.length ? '<ul style="list-style:none;margin:0;padding:0">' + missing.map(row).join('') + '</ul>'
+        : '<p style="margin:6px 0 0;font-size:12.4px;color:var(--muted)">Every application document has been uploaded.</p>') + '</div>' +
+    '<div id="visaDocsList"><b style="display:block;font:700 13px/1.3 var(--sans);margin-bottom:4px">Visa documents' +
+      ' <span style="font-weight:600;color:var(--muted)">' + visaOn + ' verified · ' + visaNeed + ' required</span></b>' +
+      '<ul style="list-style:none;margin:0;padding:0">' + VISA_DOCS.map(row).join('') + '</ul></div>' +
+    '<p id="slotSaid" style="grid-column:1/-1;margin:0;font:600 12.2px/1.4 var(--sans);color:var(--muted)"></p>' +
+  '</div>';
+}
 /* Patch 291: the status panel at the top of a student's file. */
 function standHtml(S) {
   if (!S || !S.stages) return '';
@@ -2423,12 +2453,15 @@ function uniRow(p) {
       /* The two files. `data-appfile` carries the kind; the row's own id says
          which application, so the key is built in one place rather than
          spelled out in the markup twice. */
+      /* Patch 330 (owner, 27 Nov: "give option to upload offer letter").
+         The button said "Decision"; with an offer recorded it says what it is
+         for, and the offer letter also lands in the visa file. */
       '<button type="button" class="btn btn-ghost btn-sm" data-appfile="proof" ' +
         'data-app="' + esc(p.id) + '" title="Screenshot or PDF of the submitted application">' +
-        'Submission' + appFileMark(p.id, 'proof') + '</button>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-appfile="decision" ' +
-        'data-app="' + esc(p.id) + '" title="The letter the university sent back">' +
-        'Decision' + appFileMark(p.id, 'decision') + '</button>' +
+        '\u2191 Upload submission proof' + appFileMark(p.id, 'proof') + '</button>' +
+      '<button type="button" class="btn ' + (hadOffer(a.outcome) ? 'btn-primary' : 'btn-ghost') + ' btn-sm" data-appfile="decision" ' +
+        'data-app="' + esc(p.id) + '" title="The letter the university sent back \u2014 an offer letter also goes to the visa file">' +
+        (hadOffer(a.outcome) ? '\u2191 Upload offer letter' : '\u2191 Upload decision letter') + appFileMark(p.id, 'decision') + '</button>' +
     '</div>' +
     /* Round 178 (BUG-092): the latest change on this application, and its
        whole dated history one click away. */
@@ -2707,6 +2740,13 @@ function paintRecord(r) {
           '<div><h3 style="font-size:14.5px;margin-bottom:10px">Documents</h3>' +
             /* Patch 172 (N17-02): grouped by document — see docGroups. */
             '<ul class="doclist docgrid" id="docs" style="grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px;align-items:start">' + ((DOCSIG = docSig(r.docs)), docGroups(r.docs)) + '</ul>' +
+            /* Patch 330 (owner, 27 Nov: "there is no visa documents to add";
+               "counsellor cannot add the visa documents"). They could — but
+               only from the bottom of a long list under "Send finished work".
+               Every slot is now on the file as a checklist, each with its own
+               Upload: what is still missing for the application, and the whole
+               visa file with where each document stands. */
+            slotChecklists(r.docs) +
             /*
              * Finished work, handed back.
              *
@@ -3488,6 +3528,12 @@ document.addEventListener('change', async e => {
 });
 
 document.addEventListener('change', e => {
+  if (e.target && e.target.dataset && e.target.dataset.slotup) {
+    const f = e.target.files && e.target.files[0];
+    if (f) deliverWork(f, e.target.dataset.slotup, $('#slotSaid'));
+    e.target.value = '';
+    return;
+  }
   if (e.target && e.target.id === 'delivFile') {
     const f = e.target.files && e.target.files[0];
     if (f) deliverWork(f);
@@ -3585,7 +3631,9 @@ async function sendAppFile(id, kind, f) {
     const d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || 'That did not go through.');
     toast(kind === 'proof' ? 'Submission confirmation is on the application.'
-                           : 'Decision letter is on the application.');
+                           : hadOffer(((CASE && CASE.apps && CASE.apps[id]) || {}).outcome)
+                             ? 'Offer letter is on the application and in the visa file.'
+                             : 'Decision letter is on the application.');
     await refreshCase();
   } catch (err) {
     toast(err.message || 'That did not go through.', 'bad');
@@ -3615,9 +3663,9 @@ function ping() {
  * Documents screen shows named slots, so work sent that way was invisible on
  * both screens.
  */
-async function deliverWork(f) {
-  const said = $('#delivSaid');
-  const key = $('#delivKey') ? $('#delivKey').value : '';
+async function deliverWork(f, forKey, saidEl) {
+  const said = saidEl || $('#delivSaid');
+  const key = forKey || ($('#delivKey') ? $('#delivKey').value : '');
   if (!key || !f) return;
   if (f.size > 10 * 1024 * 1024) { said.textContent = 'That file is over 10 MB.'; return; }
   said.textContent = 'Sending ' + f.name + '\u2026';
@@ -3742,6 +3790,9 @@ function tkcStep(x) {
   } else if (x.state === 'locked') {
     sub = '<small class="why">' + esc(x.lockReason) + '</small>' +
       (x.due ? '<small>Planned for ' + esc(dueDay(x.due)) + '</small>' : '');
+    /* Patch 330: "every step needs an exceptional approval" — a locked step
+       too (an offer that came outside the portal, a visa handled elsewhere). */
+    if (x.canException) ctl = '<button type="button" class="lnk" data-task-exc="' + x.id + '">exceptional approval</button>';
   } else {
     sub = '<small' + (x.overdue ? ' class="bad"' : '') + '>' + esc(tkcDist(x)) + '</small>' +
       (x.basis === 'deadline' ? '<small>Dated back from the university deadline</small>' : '') +
@@ -3751,8 +3802,8 @@ function tkcStep(x) {
     ctl = '<button type="button" class="lnk" data-task-done="' + x.id + '"' +
       (x.block ? ' disabled aria-disabled="true"' : '') + '>done</button>' +
       ' · <button type="button" class="lnk" data-task-stuck="' + x.id + '">stuck</button>' +
-      /* Patch 286: a documents step can be moved forward with a written reason. */
-      (x.block && x.canException ? ' · <button type="button" class="lnk" data-task-exc="' + x.id + '">exceptional approval</button>' : '');
+      /* Patch 286 / 330: a step that cannot be ticked can be moved forward with a written reason. */
+      (x.canException ? ' · <button type="button" class="lnk" data-task-exc="' + x.id + '">exceptional approval</button>' : '');
   }
   return '<li class="' + x.state + (x.current && x.overdue ? ' over' : '') + '" data-step="' + x.id + '">' +
     '<div class="tlrow"><b>' + esc(x.title) + (x.current ? '<span class="tag">Now</span>' : '') + '</b>' +
@@ -4259,9 +4310,9 @@ document.addEventListener('click', async e => {
     if (nx && nx.classList.contains('excrow')) { const i0 = nx.querySelector('textarea'); if (i0) i0.focus(); return; }
     li.insertAdjacentHTML('afterend', '<li class="excrow stuckrow"><div style="background:#fdf8ea;border:1px solid #ecd9a8;padding:10px 12px;border-radius:9px">' +
       '<label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">' +
-        'Exceptional approval: why can this move forward without the missing documents? ' +
+        'Exceptional approval: why can this step move forward without what it is waiting for? ' +
         'Your name, the time and this reason are kept on the file.</label>' +
-      '<textarea rows="2" maxlength="600" class="excnote" placeholder="For example: English test not needed, medium-of-instruction letter accepted by the university" ' +
+      '<textarea rows="2" maxlength="600" class="excnote" placeholder="For example: offer received directly from the university by email; English test not needed, MOI letter accepted" ' +
         'style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 9px;margin-bottom:8px"></textarea>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button type="button" class="btn btn-primary btn-sm" data-exc-save="' + xo.dataset.taskExc + '">Approve and move forward</button>' +

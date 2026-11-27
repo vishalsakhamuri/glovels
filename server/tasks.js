@@ -964,13 +964,20 @@ function visaOf(db, sid) {
  * door: a consulate does not take a reason in place of a document.
  */
 const DOC_EXC_KEY = sid => 'docexception:' + Number(sid);
+/* The two steps that wait on DOCUMENTS: their exception records which ones. */
 const DOC_EXC_STEPS = ['profile', 'appdocs'];
+/* Patch 330 (owner, 27 Nov: "every step needs an exceptional approval").
+   Any step that cannot be ticked — because what it needs is not on the file,
+   or because it is waiting on an earlier step — can be moved forward with a
+   written reason by a named person. For the documents steps the record lists
+   the documents that were missing; for every other step, what was stopping it. */
+const EXC_ANY = key => !!String(key || '').trim();
 const DOC_EXC_MIN = 10;
 function docExceptionOf(db, sid) {
   let v = null;
   try { v = db.content(DOC_EXC_KEY(sid)); } catch (e) { v = null; }
   const out = {};
-  DOC_EXC_STEPS.forEach(k => {
+  Object.keys(v && typeof v === 'object' ? v : {}).forEach(k => {
     const x = v && typeof v === 'object' ? v[k] : null;
     if (x && typeof x === 'object' && String(x.note || '').trim()) {
       out[k] = { note: String(x.note), by: String(x.by || ''), byId: Number(x.byId) || 0,
@@ -986,25 +993,26 @@ function docsShortFor(db, sid, key) {
   const docs = (R && R.docs) || [];
   return docs.filter(d => d.status !== 'ok' && (key === 'appdocs' ? APPDOC_KEYS.includes(d.key) : true));
 }
-/** Returns { status, error?, exception? }. `who` is the signed-in member of staff. */
-function setDocException(db, student, key, note, who) {
+/** Returns { status, error?, exception? }. `who` is the signed-in member of staff;
+    `stopping` is the sentence saying why the step could not be ticked. */
+function setDocException(db, student, key, note, who, stopping) {
   const st = typeof student === 'object' ? student : db.studentById(Number(student));
   if (!st) return { status: 404, error: 'No such student' };
-  if (!DOC_EXC_STEPS.includes(String(key))) {
-    return { status: 422, error: 'Exceptional approval is only for the two document steps.' };
-  }
+  if (!EXC_ANY(key)) return { status: 422, error: 'Say which step.' };
   const said = String(note == null ? '' : note).replace(/\s+/g, ' ').trim().slice(0, 600);
   if (said.length < DOC_EXC_MIN) {
     return { status: 422, error: 'Write the reason for the exceptional approval (at least ' + DOC_EXC_MIN
       + ' characters) — which documents are not needed, or why the file can move on without them.' };
   }
-  const short = docsShortFor(db, st.id, key);
-  if (!short.length) return { status: 409, error: 'Nothing is missing for this step — tick it as usual.' };
+  const isDocStep = DOC_EXC_STEPS.includes(String(key));
+  const short = isDocStep ? docsShortFor(db, st.id, key) : [];
+  const stop = String(stopping || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (isDocStep ? !short.length && !stop : !stop) return { status: 409, error: 'Nothing is stopping this step — tick it as usual.' };
   let all = null;
   try { all = db.content(DOC_EXC_KEY(st.id)); } catch (e) { all = null; }
   all = all && typeof all === 'object' ? Object.assign({}, all) : {};
   all[key] = { note: said, by: String((who && who.name) || ''), byId: Number(who && who.id) || 0,
-    at: new Date().toISOString(), missing: short.map(d => d.name) };
+    at: new Date().toISOString(), missing: short.length ? short.map(d => d.name) : [stop] };
   db.setContent(DOC_EXC_KEY(st.id), all, String((who && who.name) || ''));
   return { status: 200, exception: docExceptionOf(db, st.id)[key] };
 }
@@ -1065,16 +1073,18 @@ function evidenceGap(F, key) {
       return F.docs.ok >= F.docs.of || (F.docException && F.docException.profile) ? ''
         : F.docs.ok + ' of ' + F.docs.of + ' required documents verified' + docsMissingSaid(F.docs);
     case 'shortlist':
-      return F.listed || F.submitted ? '' : 'Nothing is on the shortlist yet';
+      return F.listed || F.submitted || EXCD(F, 'shortlist') ? '' : 'Nothing is on the shortlist yet';
     case 'applying':
-      return F.submitted ? '' : 'No application is marked Submitted yet';
+      return F.submitted || EXCD(F, 'submit') ? '' : 'No application is marked Submitted yet';
     case 'offers':
-      return F.offers ? '' : 'No offer recorded yet';
+      return F.offers || EXCD(F, 'offer') ? '' : 'No offer recorded yet';
     case 'visa':
-      return visaGap(F.visa);
+      return EXCD(F, 'visadecision') ? '' : visaGap(F.visa);
     default: return '';
   }
 }
+/* Patch 330: a step moved forward by exceptional approval. */
+function EXCD(F, key) { return !!(F && F.docException && F.docException[key]); }
 function visaGap(v) {
   if (v.decision === 'granted') return '';
   if (v.decision === 'refused') return 'The visa was refused — the visa steps are open again';
@@ -1103,7 +1113,7 @@ function doneBlock(db, student, t) {
   const key = String(t.task_key || t.key || '');
   const J = JOURNEY_();
   /* Patch 286: approved by exception — the step may be ticked as it stands. */
-  if (DOC_EXC_STEPS.includes(key) && docExceptionOf(db, st.id)[key]) return '';
+  if (docExceptionOf(db, st.id)[key]) return '';
   if (key === 'profile') {
     const R = J.readiness(db, st.id);
     if (R.ok < R.of) {
@@ -1525,7 +1535,7 @@ function derivedBlock(db, st, r, cache) {
   const J = JOURNEY_();
   const c = cache || {};
   const readiness = () => (c.R = c.R || J.readiness(db, st.id));
-  if (DOC_EXC_STEPS.includes(key) && docExceptionOf(db, st.id)[key]) return '';
+  if (docExceptionOf(db, st.id)[key]) return '';
   if (key === 'profile') {
     const R = readiness();
     if (R.ok < R.of) return (R.of - R.ok) + ' of ' + R.of + ' required documents are still missing';
@@ -1673,6 +1683,16 @@ const UNLOCK = {
 
 const ORDER_AT = new Map(TEMPLATES.map(t => [t.key, t.order]));
 
+/** Patch 330: why a step is still locked behind an earlier one, or ''. */
+function lockReasonOf(db, student, t) {
+  const st = typeof student === 'object' ? student : db.studentById(Number(student));
+  if (!st || !t) return '';
+  let tl = null;
+  try { tl = timeline(db, st); } catch (e) { tl = null; }
+  const hit = tl && (tl.steps || []).find(x => Number(x.id) === Number(t.id));
+  return hit ? String(hit.lockReason || '') : '';
+}
+
 function timeline(db, student, now, effRows) {
   const T = now ? new Date(now).getTime() : Date.now();
   const st = typeof student === 'object' ? student : db.studentById(Number(student));
@@ -1709,6 +1729,14 @@ function timeline(db, student, now, effRows) {
 
   let EXC = {};
   try { EXC = docExceptionOf(db, st.id); } catch (e) { EXC = {}; }
+  /* Patch 330: a step moved forward by exception opens what waits on it —
+     an offer approved by exception unlocks the visa steps, a visa decision
+     approved by exception unlocks pre-departure. */
+  if (F) {
+    if (EXC.submit && !F.submitted) F.submitted = 1;
+    if (EXC.offer && !F.offers) F.offers = 1;
+    if (EXC.visadecision && F.visa && F.visa.decision !== 'granted') F.visa = Object.assign({}, F.visa, { decision: 'granted', byException: true });
+  }
   const steps = sorted.map(t => {
     const isDone = String(t.status) === 'done';
     const rule = UNLOCK[String(t.task_key)];
@@ -1730,8 +1758,8 @@ function timeline(db, student, now, effRows) {
       lockReason, block, waitingOn: t.waitingOn || '',
       /* Patch 286: this step can be closed by exceptional approval (it waits
          on documents), and the approval it was closed with, if any. */
-      canException: !!block && DOC_EXC_STEPS.includes(String(t.task_key)),
-      exception: DOC_EXC_STEPS.includes(String(t.task_key)) ? (EXC[String(t.task_key)] || null) : null,
+      canException: !isDone && !!(block || lockReason),
+      exception: EXC[String(t.task_key)] || null,
       ownerId: owner, owner: name(owner),
     };
   });
@@ -1785,5 +1813,5 @@ module.exports = {
   /* N17-01 / N17-05 */
   visaOf, setVisa, doneBlock, factsOf, VISA_DECISIONS,
   /* Patch 286 */
-  docExceptionOf, setDocException, clearDocException, docsShortFor, DOC_EXC_STEPS,
+  docExceptionOf, setDocException, clearDocException, docsShortFor, DOC_EXC_STEPS, EXC_ANY, lockReasonOf,
 };

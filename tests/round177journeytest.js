@@ -101,14 +101,14 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
   r = await app(A.sid, P1.id, { stage: 3, outcome: '' });
   ok('3: an application can be moved to stage 3 with no documents (the counsellor records reality)', r.ok, r.status + ' ' + J(r.body).slice(0, 200));
   ok('3: …but the save carries a warning naming the documents gap',
-    /0 of 10 required documents/.test(r.body.warning || '') && /Profile completed/.test(r.body.warning || ''), J(r.body.warning));
+    /0 of 9 required documents/.test(r.body.warning || '') && /Profile completed/.test(r.body.warning || ''), J(r.body.warning));
   let ts = await tasksOf(A.sid);
   const byT = re => ts.find(t => re.test(t.title)) || {};
   const prof = byT(/^Profile completed/), sop = byT(/^Statement of Purpose/), lor = byT(/^Letters of Rec/),
     appdocs = byT(/^Application documents/), offer = byT(/^Offer letter/), welcome = byT(/^Welcome call/), sl = byT(/^Shortlist confirmed/);
-  ok('3: "Profile completed and documents collected" is NOT done at 0 of 10', prof.status !== 'done' && !prof.derived, J(prof));
+  ok('3: "Profile completed and documents collected" is NOT done at 0 of 9', prof.status !== 'done' && !prof.derived, J(prof));
   ok('3: …and says the applications are ahead of the file',
-    /^Applications are at .* but 10 of 10 required documents are still missing/.test(prof.waitingOn || ''), J(prof.waitingOn));
+    /^Applications are at .* but 9 of 9 required documents are still missing/.test(prof.waitingOn || ''), J(prof.waitingOn));
   ok('3: the SOP step is not finished with nothing in its slot', sop.status !== 'done' && /Statement of Purpose/.test(sop.waitingOn || ''), J(sop));
   ok('3: the LOR step is not finished with nothing in its slot', lor.status !== 'done' && /Recommendation/.test(lor.waitingOn || ''), J(lor));
   ok('3: "Application documents assembled" is not done with the slots empty', appdocs.status !== 'done' && /application document/.test(appdocs.waitingOn || ''), J(appdocs));
@@ -116,7 +116,7 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
   ok('3: "Shortlist confirmed" reads done — three programmes are on the list', sl.status === 'done' && sl.derived, J(sl));
   let p = await phase(A.sid);
   ok('3: the phase stays at Profile and documents', p.key === 'profile', J(p));
-  ok('3: …and says what it is waiting on', /0 of 10 required documents/.test(p.waitingOn || ''), J(p.waitingOn));
+  ok('3: …and says what it is waiting on', /0 of 9 required documents/.test(p.waitingOn || ''), J(p.waitingOn));
 
   r = await app(A.sid, P1.id, { stage: 4, outcome: 'offer' });
   ok('3: an offer at Decision saves', r.ok, r.status + ' ' + J(r.body).slice(0, 160));
@@ -124,7 +124,7 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
   const offer2 = byT(/^Offer letter/);
   ok('3: "Offer letter received" is done — an offer IS on the file', offer2.status === 'done' && offer2.derived, J(offer2));
   p = await phase(A.sid);
-  ok('3: with an offer and 0 of 10 documents the phase is still Profile and documents, not Visa', p.key === 'profile', J(p));
+  ok('3: with an offer and 0 of 9 documents the phase is still Profile and documents, not Visa', p.key === 'profile', J(p));
   r = await app(A.sid, P1.id, { stage: 4, outcome: 'offer' });
   ok('3: saving the same stage again carries no warning (it did not move)', r.ok && !r.body.warning, J(r.body.warning));
 
@@ -188,7 +188,7 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
   ok('9: the Applying stage is NOT done', stage('applying').state !== 'done', J(stage('applying')));
   ok('9: the Offers stage is NOT done', stage('offers').state !== 'done', J(stage('offers')));
   ok('9: the step is Profile and documents', Jy.label === 'Profile and documents' && Jy.step === 2, J({ label: Jy.label, step: Jy.step }));
-  ok('9: the Profile stage detail says 0 of 10 documents', /0 of 10 documents/.test(stage('profile').detail || ''), stage('profile').detail);
+  ok('9: the Profile stage detail says 0 of 9 documents', /0 of 9 documents/.test(stage('profile').detail || ''), stage('profile').detail);
   ok('9: the "still needed" box has the ten documents to ask for', (st.todo && (st.todo.documentsMissing || []).length) >= 10, J(st.todo && st.todo.documentsMissing));
   ok('9: the next step is the documents', Jy.next && Jy.next.key === 'profile', J(Jy.next));
 

@@ -90,13 +90,13 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
       .every(w => titles.includes(w)), titles);
   const prof = ts.find(t => /Profile completed/.test(t.title));
   ok('N17-01 the documents step carries the reason it cannot be ticked yet',
-    prof && prof.lock && /0 of 10/.test(prof.lock), J(prof));
+    prof && prof.lock && /0 of 9/.test(prof.lock), J(prof));
 
   r = (await tick(lead, /Welcome call/))[0];
   ok('N17-01 the welcome call ticks', r && r.ok, r && r.status);
   r = (await tick(lead, /Profile completed/))[0];
   ok('N17-01 "documents collected" is refused at 0 of 10 documents, with a clear message',
-    r && r.status === 409 && /0 of 10/.test(r.body.error || ''), r && (r.status + ' ' + J(r.body)));
+    r && r.status === 409 && /0 of 9/.test(r.body.error || ''), r && (r.status + ' ' + J(r.body)));
   let p = await phase(lead);
   ok('N17-01 after both onboarding ticks the student is NOT departed',
     p.key !== 'departed' && !p.finished, J(p));
@@ -315,7 +315,7 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
       const btn = row.querySelector('[data-task-done]');
       return { disabled: !!(btn && btn.disabled), text: row.textContent };
     });
-    ok('N17-01 UI: the documents step’s "done" is disabled with the reason', lockUi && lockUi.disabled && /0 of 10/.test(lockUi.text), J(lockUi));
+    ok('N17-01 UI: the documents step’s "done" is disabled with the reason', lockUi && lockUi.disabled && /0 of 9/.test(lockUi.text), J(lockUi));
     const visaUi = await cp.$('#visaDecision');
     ok('N17-05 UI: the Tasks tab has the visa decision and travel date controls', !!visaUi);
 
