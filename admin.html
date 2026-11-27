@@ -1993,6 +1993,33 @@ select.assign.none:hover{border-color:#a5342b}
         <b>Website chat</b>, and the first message from somebody new becomes a lead in <b>Leads</b>.
         Paste what Meta gives you below. Secrets are kept on the server and shown here only as the last four characters.</p>
       <div class="conn-grid">
+        <!-- Patch 332: the business number stays in the WhatsApp Business app; Fast2SMS copies each message here. -->
+        <div class="p-card conn" id="connF2" style="grid-column:1/-1">
+          <div class="conn-h"><h3>WhatsApp Business app number (through Fast2SMS)</h3><span class="st" id="cf2St">checking&hellip;</span></div>
+          <p class="conn-who" id="cf2Who"></p>
+          <ul class="conn-seen" id="cf2Seen"></ul>
+          <p style="margin:0 0 10px;font-size:12.6px;line-height:1.65;color:var(--navy-800)">For <b>+91 70933 14089</b>: the team keeps using WhatsApp as now
+            (assigned chats, labels, ads); every message a student sends is also copied here, and someone new becomes a lead.</p>
+          <details class="conn-how" open><summary>How to connect it</summary>
+            <ol>
+              <li>Press <b>Turn on</b> below. It makes the private address for Fast2SMS.</li>
+              <li>On <a href="https://www.fast2sms.com" target="_blank" rel="noopener">fast2sms.com</a>: open WhatsApp and connect <b>+91 70933 14089</b> with the <b>coexistence</b> option (the QR code is scanned with the phone that has the WhatsApp Business app). Do not delete the number from the app.</li>
+              <li>In Fast2SMS &rarr; <b>Webhooks</b> &rarr; add a WhatsApp webhook: event <b>received</b> (or All), the <b>address</b> below, and the <b>payload template</b> below.</li>
+              <li>Optional but better: in Fast2SMS's old panel &rarr; Dev API, turn on webhook signing and paste its <b>webhook secret key</b> here.</li>
+              <li>Send a WhatsApp to the number from another phone. Within seconds it shows here as &ldquo;Last message in&rdquo;, in Website chat and in Leads.</li>
+            </ol></details>
+          <div id="cf2Off"><button type="button" class="btn btn-primary btn-sm" data-f2="on">Turn on</button></div>
+          <div id="cf2On" hidden>
+            <div class="conn-copy"><label>Address for Fast2SMS (keep it private)</label><div><input readonly id="cf2Hook"><button type="button" class="btn btn-ghost btn-sm" data-ccopy="cf2Hook">Copy</button></div></div>
+            <div class="conn-copy"><label>Payload template</label><div><input readonly id="cf2Tpl"><button type="button" class="btn btn-ghost btn-sm" data-ccopy="cf2Tpl">Copy</button></div></div>
+            <div class="field"><label for="cf2Secret">Fast2SMS webhook secret key (optional)</label><input id="cf2Secret" type="password" autocomplete="off" spellcheck="false" placeholder="paste it here"></div>
+            <div class="field"><label for="cf2Api">Fast2SMS API key (optional &mdash; only to reply from the website)</label><input id="cf2Api" type="password" autocomplete="off" spellcheck="false" placeholder="paste it here"></div>
+            <p class="ferr" id="cf2Err" hidden></p>
+            <div class="conn-act"><button type="button" class="btn btn-primary btn-sm" data-f2="save">Save</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-f2="newkey">Make a new address</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-f2="off">Turn off</button><span id="cf2Said"></span></div>
+          </div>
+        </div>
         <div class="p-card conn" id="connWa">
           <div class="conn-h"><h3>WhatsApp</h3><span class="st" id="cwaSt">checking&hellip;</span></div>
           <p class="conn-who" id="cwaWho"></p>
@@ -5118,6 +5145,39 @@ $$('.tr-range button').forEach(b => b.addEventListener('click', () => {
 
 /* Patch 267: every tag on one card. */
 const TAG_FIELDS = ['gaId', 'gtmId', 'adsId', 'adsLeadLabel', 'adsPurchaseLabel', 'pixelId', 'capiToken', 'clarityId'];
+/* Patch 332: the Fast2SMS side of the card. */
+function connPaintF2(f) {
+  if (!f) return;
+  const ok = f.on && !!f.lastIn;
+  $('#cf2St').className = 'st ' + (ok ? 'ok' : 'wait');
+  $('#cf2St').textContent = !f.on ? 'off' : ok ? 'connected' : 'waiting for the first message';
+  $('#cf2Who').textContent = f.display ? f.display : '';
+  const seen = [];
+  if (f.on) seen.push(f.lastIn ? 'Last message in: <b>' + connAgo(f.lastIn) + '</b>' : 'No message has come in yet');
+  if (f.lastBad && (!f.lastIn || f.lastBad.at > f.lastIn.at)) seen.push('<span class="bad">' + esc(f.lastBad.detail) + ' (' + connAgo(f.lastBad) + ')</span>');
+  if (f.on) seen.push(f.apiKey ? 'Replies typed on the website go out through Fast2SMS.' : 'Replies are typed in the WhatsApp app (no API key here).');
+  $('#cf2Seen').innerHTML = seen.map(x => '<li>' + x + '</li>').join('');
+  $('#cf2Off').hidden = !!f.on; $('#cf2On').hidden = !f.on;
+  $('#cf2Hook').value = f.webhook || ''; $('#cf2Tpl').value = f.template || '';
+  $('#cf2Secret').value = ''; $('#cf2Secret').placeholder = f.secret || 'paste it here';
+  $('#cf2Api').value = ''; $('#cf2Api').placeholder = f.apiKey || 'paste it here';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-f2]');
+  if (!b) return;
+  const what = b.dataset.f2;
+  if (what === 'off' && !confirm('Turn off? Fast2SMS will be refused until it is turned on again with a new address.')) return;
+  if (what === 'newkey' && !confirm('Make a new address? The old one stops working, and the new one must be pasted into Fast2SMS.')) return;
+  const body = { side: 'fast2sms' };
+  if (what === 'on') body.turnOn = true;
+  if (what === 'off') body.turnOff = true;
+  if (what === 'newkey') body.newKey = true;
+  if (what === 'save') { body.secret = $('#cf2Secret').value; body.apiKey = $('#cf2Api').value; }
+  $('#cf2Err').hidden = true; b.disabled = true;
+  try { const d = await api('PUT', '/api/staff/connections', body); connPaintF2(d.fast2sms); $('#cf2Said').textContent = what === 'save' ? 'Saved.' : ''; }
+  catch (err) { $('#cf2Err').textContent = err.message; $('#cf2Err').hidden = false; }
+  b.disabled = false;
+});
 /* ------------------------------------------------------------ attendance
  * Patch 331: the counsellors' register and the office they check in at. */
 function attWhere(w) {
@@ -5219,6 +5279,7 @@ async function paintConn() {
     const d = await api('GET', '/api/staff/connections');
     connPaintSide('cwa', d.whatsapp, true);
     connPaintSide('cig', d.instagram, false);
+    connPaintF2(d.fast2sms);
   } catch (e) { $('#cwaSt').textContent = 'could not read'; $('#cigSt').textContent = 'could not read'; }
 }
 document.addEventListener('click', async e => {

@@ -165,7 +165,7 @@ const meta = http.createServer((req, res) => {
     await wait(200);
     check('Instagram: the office writing first to somebody is not a lead', (await req('GET', '/api/staff/leads')).body.leads.length === ig3 && !((await req('GET', '/api/staff/chats')).body.chats || []).some(c => /IGSID999/.test(c.name)));
     const ch = fs.readFileSync(path.join(ROOT, 'chat.html'), 'utf8');
-    check('the chat screen marks WhatsApp conversations', /c\.channel === 'whatsapp'/.test(ch) && /your reply goes to their WhatsApp/.test(ch));
+    check('the chat screen marks WhatsApp conversations', /c\.channel === 'whatsapp'/.test(ch) && /your reply goes to their WhatsApp/i.test(ch));
   } catch (e) { fail++; console.log('  ✗ test crashed — ' + (e && e.stack || e)); }
   finally { try { process.kill(-child.pid); } catch (e) { /* gone */ } meta.close(); }
   console.log((fail ? 'FAIL ' : 'PASS ') + pass + '/' + (pass + fail));

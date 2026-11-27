@@ -48,6 +48,7 @@ const TASKS = require('./tasks.js');
 const DAYS = require('./days.js');
 const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 const ATTEND = require('./attendance.js');
+const F2S = require('./fast2sms.js');
 const GRADES = require('./grades.js');
 const ISO_COUNTRIES = require('./countries.js');
 const APPS = require('./apps.js');
@@ -13115,8 +13116,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const sent = instagram ? await instagram.send(String(c.token).slice(3), body.slice(0, 1000)) : { ok: false, error: 'not connected' };
       if (!sent || !sent.ok) return json(res, 502, { error: 'Instagram did not take this reply' + (sent && sent.error ? ' (' + String(sent.error).slice(0, 160) + ')' : '') + '. Instagram only allows a reply within 24 hours of their last message; after that, answer from the Instagram app.' });
     }
-    if (isWaChat(c)) {
-      if (!notify.whatsappReady) return json(res, 503, { error: 'WhatsApp sending is not connected on this server yet (WHATSAPP_TOKEN and WHATSAPP_PHONE_ID). Reply from the WhatsApp app for now.' });
+    if (isWaChat(c) && !notify.whatsappReady) {
+      /* Patch 332: the number is on Fast2SMS — through its API when the key is on the card. */
+      const f2 = f2Cfg();
+      if (!f2.apiKey || !f2.numberId) return json(res, 503, { error: 'Replies from the website are not switched on for WhatsApp. Answer from the WhatsApp app — this conversation is already on the lead.' });
+      const sent = await F2S.send(f2, c.phone, body);
+      if (!sent.ok) return json(res, 502, { error: 'Fast2SMS did not take this reply (' + String(sent.error || '').slice(0, 160) + '). WhatsApp allows a free reply only within 24 hours of their last message; otherwise answer from the WhatsApp app.' });
+    } else if (isWaChat(c)) {
       const sent = await notify.whatsappText(c.phone, body);
       if (!sent || !sent.ok) return json(res, 502, { error: 'WhatsApp did not take this reply' + (sent && sent.error ? ' (' + String(sent.error).slice(0, 160) + ')' : '') + '. WhatsApp only allows a free reply within 24 hours of their last message; after that, reply from the WhatsApp app or call them.' });
     }
@@ -15672,6 +15678,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         username: igSaved.username || '', expiresAt: igSaved.expiresAt || null, renewedAt: igSaved.renewedAt || null, renewError: igSaved.renewError || '',
         lastIn: seen.igIn || null, lastBad: seen.igBad || null, lastHello: seen.igHello || null,
       },
+      fast2sms: (() => {
+        const f = saved.f2 || {};
+        return { on: !!f.urlKey, webhook: f.urlKey ? base + '/api/whatsapp/fast2sms?k=' + f.urlKey : '', template: F2S.TEMPLATE,
+          secret: last4(f.secret), apiKey: last4(f.apiKey), numberId: f.numberId || '', display: f.display || '',
+          lastIn: seen.f2In || null, lastBad: seen.f2Bad || null };
+      })(),
       by: saved.by || '', at: saved.at || null,
     };
   }
@@ -15682,6 +15694,24 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   route('PUT', '/api/staff/connections', caseworkOnly(async (req, res, s) => {
     if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
     const b = await readJson(req);
+    if (b.side === 'fast2sms') {
+      const all = connSaved();
+      const f = Object.assign({}, all.f2 || {});
+      if (b.turnOn || b.newKey) f.urlKey = F2S.newKey();
+      if (b.turnOff) { delete f.urlKey; }
+      for (const k of ['secret', 'apiKey']) {
+        if (b[k] === undefined) continue;
+        const v = String(b[k] == null ? '' : b[k]).trim();
+        if (!v || /^\u2022+/.test(v)) continue;
+        if (v.toLowerCase() === 'remove') { delete f[k]; continue; }
+        if (/\s/.test(v)) return json(res, 422, { error: 'There is a space in what was pasted. Paste it again without spaces.' });
+        f[k] = v.slice(0, 200);
+      }
+      all.f2 = f; all.by = s.name || s.email; all.at = new Date().toISOString();
+      db.setContent('connections', all, s.name || s.email);
+      db.log(s.name || s.email, 'Fast2SMS connection saved', f.urlKey ? 'on' : 'off');
+      return json(res, 200, connShown(req));
+    }
     const side = b.side === 'instagram' ? 'ig' : b.side === 'whatsapp' ? 'wa' : '';
     if (!side) return json(res, 400, { error: 'Say which: whatsapp or instagram.' });
     const saved = connSaved();
@@ -15908,6 +15938,41 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       try { await igInbound(m); } catch (e) { console.log('  instagram \u2717 could not file a message: ' + ((e && e.message) || e)); }
     }
     return json(res, 200, { ok: true });
+  }, { open: true });
+
+  /* Patch 332: WhatsApp through Fast2SMS (coexistence) — the business number
+     stays in the WhatsApp Business app; Fast2SMS posts each received message
+     here. See server/fast2sms.js. */
+  const f2Cfg = () => {
+    const c = connSaved().f2 || {};
+    return { urlKey: String(c.urlKey || ''), secret: String(c.secret || ''), apiKey: String(c.apiKey || ''),
+      numberId: String(c.numberId || ''), display: String(c.display || ''), host: process.env.FAST2SMS_HOST || '' };
+  };
+  route('POST', '/api/whatsapp/fast2sms', async (req, res) => {
+    const raw = await readRaw(req);
+    const cfg = f2Cfg();
+    const k = String((url.parse(req.url, true).query || {}).k || '');
+    if (!cfg.urlKey || !F2S.same(k, cfg.urlKey)) {
+      connSeen('f2Bad', 'a post came with the wrong address key');
+      return json(res, 403, { error: 'Not this address.' });
+    }
+    if (cfg.secret && !F2S.same(req.headers['webhook_secret_key'] || req.headers['webhook-secret-key'], cfg.secret)) {
+      connSeen('f2Bad', 'the webhook secret key did not match \u2014 check it on the card');
+      db.log('system', 'Fast2SMS webhook refused', 'secret key did not match');
+      return json(res, 403, { error: 'Secret did not match.' });
+    }
+    const msgs = F2S.parse(F2S.readBody(raw, req.headers['content-type']));
+    if (msgs.length) connSeen('f2In', 'a message came in');
+    msgs.forEach(m => {
+      if (m.id) { if (waSeen.has(m.id)) return; waSeen.add(m.id); if (waSeen.size > 5000) waSeen.delete(waSeen.values().next().value); }
+      /* the number Fast2SMS sends from, learned the first time */
+      if ((m.numberId && m.numberId !== cfg.numberId) || (m.display && m.display !== cfg.display)) {
+        try { const all = connSaved(); all.f2 = Object.assign({}, all.f2 || {}, m.numberId ? { numberId: m.numberId } : {}, m.display ? { display: m.display } : {}); db.setContent('connections', all, 'system'); } catch (e) { /* next one */ }
+      }
+      try { waInbound(m); } catch (e) { console.log('  fast2sms ✗ could not file a message from ' + String(m.from).slice(-4) + ': ' + ((e && e.message) || e)); }
+    });
+    /* Anything else Fast2SMS sends (delivery reports) is accepted and ignored. */
+    return json(res, 200, { ok: true, filed: msgs.length });
   }, { open: true });
 
   route('POST', '/api/whatsapp/webhook', async (req, res) => {

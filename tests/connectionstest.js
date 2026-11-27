@@ -48,7 +48,7 @@ const meta = http.createServer((req, res) => {
   const dir = '/tmp/db-conn-' + PORT;
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_DIR: dir, FX_AUTO: 'off', GEO_AUTO: 'off', GUARD: 'off', BOTGATE: 'off',
-    WHATSAPP_GRAPH: 'http://localhost:' + META, INSTAGRAM_GRAPH: 'http://localhost:' + META });
+    WHATSAPP_GRAPH: 'http://localhost:' + META, INSTAGRAM_GRAPH: 'http://localhost:' + META, FAST2SMS_HOST: 'http://localhost:' + META });
   ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'INSTAGRAM_TOKEN', 'INSTAGRAM_ACCOUNT_ID', 'INSTAGRAM_APP_SECRET', 'INSTAGRAM_VERIFY_TOKEN'].forEach(k => { delete env[k]; });
   const start = () => spawn(process.execPath, ['serve.js'], { cwd: ROOT, detached: true, stdio: 'ignore', env });
   let child = start();
@@ -131,6 +131,49 @@ const meta = http.createServer((req, res) => {
     await req('POST', '/api/staff/chat/' + ((await req('GET', '/api/staff/chats')).body.chats || []).find(c => c.channel === 'instagram').id + '/reply', { body: 'Public universities charge no tuition, yes.' });
     const igOut = seen.find(x => x.method === 'POST' && /\/messages/.test(x.url));
     check('and replies go out with the renewed token', igOut && igOut.auth === 'Bearer IGAA-renewed-7777', igOut && igOut.auth);
+
+    /* ------------------------------------------------------- Fast2SMS (patch 332) */
+    {
+      await req('PUT', '/api/staff/connections', { side: 'whatsapp', token: 'remove', phoneId: '', appSecret: 'remove' });
+      let f = await req('PUT', '/api/staff/connections', { side: 'fast2sms', turnOn: true });
+      const hook = f.body.fast2sms && f.body.fast2sms.webhook;
+      check('Fast2SMS: turning on gives a private address and the template', f.status === 200 && /\/api\/whatsapp\/fast2sms\?k=[0-9a-f]{40}$/.test(hook || '') && /\{\{body\}\}/.test(f.body.fast2sms.template), hook);
+      const path0 = hook.replace(/^https?:\/\/[^/]+/, '');
+      const post = (p0, body, headers) => fetch(B + p0, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, headers || {}), body: typeof body === 'string' ? body : JSON.stringify(body) });
+      check('Fast2SMS: a post to the address without the key is refused', (await post('/api/whatsapp/fast2sms', { webhook_type: 'incoming_message', from: '919811100000', body: 'x' })).status === 403);
+      check('Fast2SMS: and with a wrong key', (await post('/api/whatsapp/fast2sms?k=' + 'a'.repeat(40), { webhook_type: 'incoming_message', from: '919811100000', body: 'x' })).status === 403);
+      /* the template as Fast2SMS fills it — with a quote in the message, so not valid JSON */
+      const filled = f.body.fast2sms.template.replace('{{webhook_type}}', 'incoming_message').replace('{{from}}', '919855501234').replace('{{message_type}}', 'text')
+        .replace('{{body}}', 'Hi, I saw your "Study in Germany" ad. Masters in CS?').replace('{{caption}}', '').replace('{{media_url}}', '').replace('{{message_id}}', 'wamid.F2S1')
+        .replace('{{phone_number_id}}', '555000111').replace('{{display_phone_number}}', '+91 70933 14089').replace('{{timestamp}}', String(Math.floor(Date.now() / 1000)));
+      check('Fast2SMS: a message comes in through the address', (await post(path0, filled)).status === 200);
+      check('Fast2SMS: the same message again is filed once', (await post(path0, filled)).status === 200);
+      await wait(300);
+      const fl = ((await req('GET', '/api/staff/leads')).body.leads || []).filter(l => /9855501234/.test(String(l.phone || '').replace(/\D/g, '')));
+      check('Fast2SMS: it becomes one WhatsApp lead, with the words', fl.length === 1 && fl[0].source === 'whatsapp' && /Study in Germany/.test(fl[0].note || ''), JSON.stringify(fl).slice(0, 220));
+      const fc = ((await req('GET', '/api/staff/chats')).body.chats || []).find(c => /9855501234/.test(String(c.phone || '')));
+      check('Fast2SMS: and a WhatsApp conversation', fc && fc.channel === 'whatsapp');
+      const photo = { webhook_type: 'incoming_message', from: '919855501234', message_type: 'image', body: '', caption: 'my marksheet', media_url: 'https://example.com/m.jpg', message_id: 'wamid.F2S2' };
+      check('Fast2SMS: a photo comes in with its caption and link', (await post(path0, photo)).status === 200);
+      await wait(200);
+      g = await req('GET', '/api/staff/connections');
+      check('Fast2SMS: the card says the last message came in and learns the number', !!g.body.fast2sms.lastIn && g.body.fast2sms.numberId === '555000111' && /70933/.test(g.body.fast2sms.display), JSON.stringify(g.body.fast2sms).slice(0, 220));
+      let r2 = await req('POST', '/api/staff/chat/' + fc.id + '/reply', { body: 'Hello' });
+      check('Fast2SMS: without an API key, the website says to reply from the WhatsApp app', r2.status === 503 && /WhatsApp app/.test(r2.body.error || ''), r2.status + ' ' + r2.body.error);
+      f = await req('PUT', '/api/staff/connections', { side: 'fast2sms', secret: 'S'.repeat(40), apiKey: 'F2SAPIKEY123456' });
+      check('Fast2SMS: the keys are kept and shown masked', f.status === 200 && f.body.fast2sms.secret === '••••SSSS' && !f.text.includes('F2SAPIKEY123456'));
+      check('Fast2SMS: with the secret set, a post without the header is refused', (await post(path0, Object.assign({}, photo, { message_id: 'wamid.F2S3' }))).status === 403);
+      check('Fast2SMS: and with it, accepted', (await post(path0, Object.assign({}, photo, { message_id: 'wamid.F2S4' }), { webhook_secret_key: 'S'.repeat(40) })).status === 200);
+      seen.length = 0;
+      r2 = await req('POST', '/api/staff/chat/' + fc.id + '/reply', { body: 'Yes, MS in CS is possible. When can we call?' });
+      const sentF2 = seen.find(x => x.method === 'POST' && /\/dev\/whatsapp-session\?phone_number_id=555000111&to=919855501234/.test(x.url));
+      check('Fast2SMS: with the API key, a website reply goes out through Fast2SMS', r2.status === 200 && sentF2 && sentF2.auth === 'F2SAPIKEY123456' && /When can we call/.test(sentF2.body), r2.status + ' ' + JSON.stringify(sentF2 || {}).slice(0, 200));
+      const old = path0;
+      f = await req('PUT', '/api/staff/connections', { side: 'fast2sms', newKey: true });
+      check('Fast2SMS: a new address stops the old one', (await post(old, photo, { webhook_secret_key: 'S'.repeat(40) })).status === 403);
+      check('Fast2SMS: a counsellor cannot change it', (await req('PUT', '/api/staff/connections', { side: 'fast2sms', turnOff: true }, kc)).status === 403);
+      await req('PUT', '/api/staff/connections', { side: 'whatsapp', token: WA_TOKEN, phoneId: '1234567890123', appSecret: WA_SECRET, verify: 'glovels-wa' });
+    }
 
     /* ------------------------------------------------------- a restart keeps it */
     try { process.kill(-child.pid); } catch (e) { /* gone */ }
