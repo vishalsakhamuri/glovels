@@ -16,7 +16,7 @@
   if (window.__glvAttend) return; window.__glvAttend = true;
   var ME = null, IDLE = 10, lastUse = Date.now(), lastBeat = 0, busy = false;
   var css = ''
-    + '.glv-at{position:fixed;left:14px;bottom:14px;z-index:950;display:flex;align-items:center;gap:8px;background:#0e2238;color:#fff;border-radius:999px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px rgba(11,30,49,.28);font:600 12.6px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;max-width:calc(100vw - 28px)}'
+    + '.glv-at{position:fixed;left:14px;bottom:14px;z-index:35;display:flex;align-items:center;gap:8px;background:#0e2238;color:#fff;border-radius:999px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px rgba(11,30,49,.28);font:600 12.6px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;max-width:calc(100vw - 28px)}'
     + '.glv-at .dot{width:9px;height:9px;border-radius:50%;background:#9aa7b6;flex:none}'
     + '.glv-at.on .dot{background:#2bd47f;box-shadow:0 0 0 3px rgba(43,212,127,.25)}'
     + '.glv-at .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'

@@ -366,6 +366,12 @@ node navstudentstest.js | tail -1 | sed 's/^/  navstudentstest.js  /' | tee -a "
 # patch 309: Finance — statements (PDF), matching, invoices, the year's books, two companies — own server (8311).
 node financetest.js | tail -1 | sed 's/^/  financetest.js      /' | tee -a "$REPORT"
 
+# patches 334–339: phone Back arrow; Leads date filter and Sort; the SLA switch; notifications in the bell; Students close/reopen/delete.
+run phonebacktest.js    8099
+run leadsortdatetest.js 8099
+run bellpushtest.js     8099
+node slaswitchtest.js | tail -1 | sed 's/^/  slaswitchtest.js   /' | tee -a "$REPORT"
+node stucloseddeletetest.js | tail -1 | sed 's/^/  stucloseddeletetest.js /' | tee -a "$REPORT"
 node catalogueviewtest.js | tail -1 | sed 's/^/  catalogueviewtest.js /' | tee -a "$REPORT"
 echo "" | tee -a "$REPORT"
 echo "$PASS suite(s) green, $FAIL red" | tee -a "$REPORT"

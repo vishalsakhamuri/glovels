@@ -54,7 +54,7 @@ const monday = plus(today, -((wd + 6) % 7));
     (o.calls ? Array.from({ length: o.calls }) : []).forEach((_, i) =>
       db.prepare(`INSERT INTO lead_notes (lead_id, who, kind, body, created_at) VALUES (?, 'Test', 'call', 'Rang', ?)`).run(ids[key], at));
   };
-  add('today', ist(today, '10:00'), { name: 'Zara Today', source: 'whatsapp', owner: A, calls: 2, next: plus(today, 3) });
+  add('today', ist(today, '23:58'),   /* the newest, whatever the hour */ { name: 'Zara Today', source: 'whatsapp', owner: A, calls: 2, next: plus(today, 3) });
   add('midnight', ist(today, '00:20'), { name: 'Aarav Midnight', source: 'website', owner: B });   // still yesterday in UTC
   add('yday', ist(plus(today, -1), '23:50'), { name: 'Bina Yesterday', source: 'whatsapp', owner: A, next: plus(today, -1) });
   add('monday', ist(monday, '09:05'), { name: 'Chetan Monday', source: 'facebook', owner: A, calls: 5 });

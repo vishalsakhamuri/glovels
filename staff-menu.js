@@ -44,6 +44,10 @@
     + '.glv-mm.glv-mm-open > :not(nav):not(.glv-mm-logo):not(.glv-mm-bar){flex-basis:100%!important;width:100%!important;margin:4px 0 0!important}'
     + '.glv-mm-shade{display:block;position:fixed;inset:0;background:rgba(11,30,49,.35);z-index:899}'
     + '.p-top > div > p, .p-top > p, .p-top > div > h1, .p-top > h1{display:none}'
+    /* Patch 339: the folded bar sits on top of everything on a phone, so a
+       panel that slides in full-height (a lead, a Command centre or Leads
+       command list) starts below it — its heading and close in sight. */
+    + '.drawer,#leadPane.open{top:var(--glv-mm-h,0px)!important;height:auto!important;max-height:none!important}'
     + '}';
   var phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches); };
   /* One step inside a page: a file, a lead, an invoice, a list. */
@@ -107,6 +111,14 @@
     });
     refreshBack();
     side.classList.add('glv-mm');
+    /* Patch 339: how tall the bar is, for the panels above. */
+    var barH = function () {
+      try { document.documentElement.style.setProperty('--glv-mm-h', phone() ? Math.round(side.getBoundingClientRect().height) + 'px' : '0px'); } catch (e) { /* fine */ }
+    };
+    barH();
+    window.addEventListener('resize', barH);
+    window.addEventListener('orientationchange', barH);
+    setTimeout(barH, 400);
     var btn = bar.querySelector('.glv-mm-btn'), shade = null;
     function setOpen(open) {
       side.classList.toggle('glv-mm-open', open);

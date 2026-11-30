@@ -90,7 +90,19 @@ const login = async (email, password) => {
       .run(order.reference || 'X', D.id, new Date().toISOString(), new Date().toISOString());
     dbx.prepare("INSERT INTO fin_invoices (company, number, kind, party, email, address, tax_id, student_id, order_ref, issue_date, due_date, currency, lines, net, tax, gross, tax_rate, status, note, by_name, created_at) VALUES ('IN', 'T338-1', 'sales', 'Dev Delete', ?, '', '', ?, ?, '2026-11-30', '2026-11-30', 'INR', '[]', 1000, 180, 1180, 18, 'issued', '', 'Admin', ?)")
       .run(D.email, D.id, order.reference || 'X', new Date().toISOString());
+    /* Patch 339: a WhatsApp conversation on the lead Dev came in as, with a photo. */
+    const ldId = Number(dbx.prepare("INSERT INTO enquiries (name, phone, email, consent, source, status, student_id, created_at, updated_at) VALUES ('Dev Delete', '919876500003', ?, 'whatsapp', 'whatsapp', 'converted', ?, ?, ?)")
+      .run(D.email, D.id, new Date().toISOString(), new Date().toISOString()).lastInsertRowid);
+    const waChat = Number(dbx.prepare("INSERT INTO chats (token, name, phone, email, page, status, created_at, last_at) VALUES ('wa:919876500003', 'Dev Delete', '+91 98765 00003', '', 'WhatsApp', 'open', ?, ?)")
+      .run(new Date().toISOString(), new Date().toISOString()).lastInsertRowid);
+    dbx.prepare('UPDATE chats SET lead_id = ? WHERE id = ?').run(ldId, waChat);
+    const waName = 'mk' + S.slice(-4) + '-0123456789ab.jpg';
+    dbx.prepare("INSERT INTO chat_messages (chat_id, sender, body, who, seen_staff, created_at) VALUES (?, 'me', ?, '', 0, ?)")
+      .run(waChat, '[photo] my passport\n[[file:' + waName + '|image/jpeg|passport.jpg]]', new Date().toISOString());
+    dbx.prepare("INSERT OR REPLACE INTO content (key, value, who, updated_at) VALUES ('waVia', ?, 'system', ?)").run(JSON.stringify({ [waChat]: 'cloud' }), new Date().toISOString());
     dbx.close();
+    const waFile = path.join(dir, 'uploads', 'whatsapp', waName);
+    fs.mkdirSync(path.dirname(waFile), { recursive: true }); fs.writeFileSync(waFile, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
     const upDir = path.join(dir, 'uploads', String(D.id));
     check('Dev has a document on disk, an order, a payment and an invoice', fs.existsSync(upDir) && !!order.reference && !!docRow, JSON.stringify({ ref: order.reference, doc: docRow && docRow.id }));
 
@@ -251,9 +263,16 @@ const login = async (email, password) => {
     const keptInv = dbz.prepare("SELECT * FROM fin_invoices WHERE number = 'T338-1'").get();
     const gone = ['documents', 'messages', 'profiles', 'tasks', 'sessions'].map(t => dbz.prepare('SELECT COUNT(*) n FROM ' + t + ' WHERE student_id = ?').get(D.id).n);
     const aud = dbz.prepare("SELECT * FROM audit WHERE what = 'student deleted'").all();
+    const waLeft = dbz.prepare('SELECT COUNT(*) n FROM chats WHERE id = ?').get(waChat).n + dbz.prepare('SELECT COUNT(*) n FROM chat_messages WHERE chat_id = ?').get(waChat).n;
+    const leadLeft = dbz.prepare('SELECT student_id FROM enquiries WHERE id = ?').get(ldId);
+    let via = {}; try { via = JSON.parse((dbz.prepare("SELECT value FROM content WHERE key = 'waVia'").get() || {}).value || '{}'); } catch (e) { via = {}; }
     dbz.close();
     check('orders, payments and invoices are kept, detached', keptOrder && keptPay && keptInv && keptOrder.student_id == null && keptPay.student_id == null && keptInv.student_id == null);
     check('messages, documents, profile, tasks and sessions are gone', gone.every(n => n === 0), gone.join(','));
+    check('patch 339: their WhatsApp conversation is erased', waLeft === 0, String(waLeft));
+    check('patch 339: and the photo they sent there is gone from the disk', !fs.existsSync(waFile));
+    check('patch 339: and the chat\'s number note', !via[String(waChat)]);
+    check('patch 339: the lead stays, detached from the deleted account', leadLeft && leadLeft.student_id == null);
     check('an audit row says who deleted whom', aud.length === 1 && /Admin/.test(aud[0].who) && new RegExp('#' + D.id + ' Dev Delete').test(aud[0].detail) && !!aud[0].created_at, JSON.stringify(aud[0] || {}));
     const ob = (await call('/api/staff/orders', A)).body;
     const ko = (ob.orders || []).find(o => o.reference === order.reference);

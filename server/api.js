@@ -5507,6 +5507,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     } catch (e) { /* nothing uploaded, or already gone */ }
 
     const gone = db.closeAccount(s.id);
+    eraseChatLeftovers(gone);   // patch 339
     db.log('system', 'account deleted by its owner',
       name + (gone.orders ? ' — ' + gone.orders + ' paid order(s) kept' : ''));
 
@@ -8941,6 +8942,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     catch (e) { refs = []; }
     try { fs.rmSync(path.join(uploadDir, String(id)), { recursive: true, force: true }); } catch (e) { /* nothing uploaded */ }
     const gone = db.closeAccount(id);
+    eraseChatLeftovers(gone);   // patch 339: their WhatsApp conversations and files
     if (refs.length) {
       let book = {};
       try { book = db.content('deletedStudents') || {}; } catch (e) { book = {}; }
@@ -15909,10 +15911,27 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     'application/msword': '.doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx', 'application/vnd.ms-excel': '.xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx', 'text/plain': '.txt' };
   function waKeepFile(data, mime, original) {
     fs.mkdirSync(waFileDir, { recursive: true });
-    const ext = WA_EXT[String(mime).split(';')[0].trim().toLowerCase()] || (path.extname(String(original || '')).slice(0, 8).replace(/[^.a-z0-9]/gi, '') || '.bin');
+    /* Patch 339: an extension the file route can serve — lower case, 1–6 characters. */
+    let own = path.extname(String(original || '')).toLowerCase();
+    if (!/^\.[a-z0-9]{1,6}$/.test(own)) own = '.bin';
+    const ext = WA_EXT[String(mime).split(';')[0].trim().toLowerCase()] || own;
     const name = Date.now().toString(36) + '-' + crypto.randomBytes(6).toString('hex') + ext;
     fs.writeFileSync(path.join(waFileDir, name), data);
     return name;
+  }
+  /* Patch 339: when an account is deleted, the files of its WhatsApp
+     conversations go from the disk, and the chats' "which number" notes. */
+  function eraseChatLeftovers(gone) {
+    ((gone && gone.chatFiles) || []).forEach(n => {
+      if (!/^[a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6}$/.test(n)) return;
+      try { fs.rmSync(path.join(waFileDir, n), { force: true }); } catch (e) { /* already gone */ }
+    });
+    const ids = (gone && gone.chatIds) || [];
+    if (!ids.length) return;
+    try {
+      const v = db.content('waVia');
+      if (v && typeof v === 'object' && ids.some(i => v[String(i)])) { ids.forEach(i => { delete v[String(i)]; }); db.setContent('waVia', v, 'system'); }
+    } catch (e) { /* nothing noted */ }
   }
   /* The marker a chat line carries for a file: [[file:<name>|<mime>|<original>]]. */
   const waFileMark = (name, mime, original) => '[[file:' + name + '|' + String(mime || '').split(';')[0] + '|' + String(original || '').replace(/[|\]\[]/g, ' ').slice(0, 80) + ']]';

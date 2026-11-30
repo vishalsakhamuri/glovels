@@ -3663,12 +3663,30 @@ function open(dir) {
       ['visa:', 'docexception:'].forEach(k => {
         try { db.run('DELETE FROM content WHERE key = ?', k + sid); } catch (e) {}
       });
+      /* Patch 339: their WhatsApp and Instagram conversations hang off the lead
+         they came in as, not off the account — so the person's own words and
+         the photos and documents they sent there would outlive them. The
+         conversations go; the files they named are handed back to the route,
+         which removes them from the disk. The lead itself stays, detached. */
+      const chatIds = [], chatFiles = [];
+      try {
+        db.all('SELECT id FROM enquiries WHERE student_id = ?', sid).forEach(l => {
+          db.all('SELECT id FROM chats WHERE lead_id = ?', Number(l.id)).forEach(c => {
+            chatIds.push(Number(c.id));
+            db.all('SELECT body FROM chat_messages WHERE chat_id = ?', Number(c.id)).forEach(m => {
+              String(m.body || '').replace(/\[\[file:([a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6})\|/g, (x, n) => { chatFiles.push(n); return x; });
+            });
+            try { db.run('DELETE FROM chat_messages WHERE chat_id = ?', Number(c.id)); } catch (e) {}
+            try { db.run('DELETE FROM chats WHERE id = ?', Number(c.id)); } catch (e) {}
+          });
+        });
+      } catch (e) { /* no lead, or an old database without chats.lead_id */ }
       ['payments', 'fin_invoices', 'enquiries'].forEach(t => {
         try { db.run('UPDATE ' + t + ' SET student_id = ? WHERE student_id = ?', null, sid); } catch (e) {}
       });
 
       db.run('DELETE FROM students WHERE id = ?', sid);
-      return { orders };
+      return { orders, chatIds, chatFiles };
     },
 
     setLogo(id, dataUrl) {

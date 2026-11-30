@@ -2128,6 +2128,8 @@ function ownerCell(l) {
     openId = null;
     pane.innerHTML = '<p class="lhint">Pick a lead to see its history.</p>';
     if (typeof paint === 'function') paint();
+    /* Patch 339: closing it here takes its phone Back step away too. */
+    if (window.glvScreenDone) glvScreenDone();
   };
   x.onclick = close;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && pane.classList.contains('open')) close(); });
@@ -2818,7 +2820,8 @@ function addForm() {
 }
 
 async function open_(id) {
-  if (window.glvScreen) glvScreen(); /* Patch 334: Back returns to the book */
+  /* Patch 334: Back returns to the book. Patch 339: and really closes the lead. */
+  if (window.glvScreen) glvScreen(function () { var x = document.querySelector('#leadPane .lclose'); if (x) x.click(); });
   const r = await api('GET', '/api/staff/lead/' + id);
   paintLead(r.lead, r.notes);
   paint();
