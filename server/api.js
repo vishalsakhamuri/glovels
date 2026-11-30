@@ -8882,15 +8882,63 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         return json(res, 400, { error: 'Status must be active, completed or left' });
       }
       const was = st.status || 'active';
-      const now = db.setStudentStatus(id, b.status, b.note);
+      /* Patch 338: who closed it, and — for Undo on the Students board — the
+         moment and the person it had been closed by before. */
+      const by = b.status !== 'active' && typeof b.closedBy === 'string' && b.closedBy.trim() && b.closedAt
+        ? b.closedBy.trim() : s.name;
+      const now = db.setStudentStatus(id, b.status, b.note, by, b.status !== 'active' ? b.closedAt : '');
       /* Leaving signs them out — an account that cannot sign in but is still
          signed in is not closed. Completed keeps its sessions: the file is
          read-only from here (patch 164), not shut. */
       if (now === 'left' && was !== 'left') db.dropSessions(id);
       db.log(s.name, now === 'active' ? 'file reopened' : 'file closed \u2014 ' + now,
         st.name + (b.note ? ' \u2014 ' + String(b.note).slice(0, 120) : ''));
-      return json(res, 200, { id, status: now, note: b.note || '' });
+      const after = db.studentById(id) || {};
+      return json(res, 200, { id, status: now, note: b.note || '', was,
+        closedAt: after.closed_at || '', closedBy: after.closed_by || '' });
     }));
+
+  /*
+   * Patch 338: DELETE A STUDENT, from the Students board's Closed view.
+   *
+   * Admins only, and only a file already closed — "Close the file first" is
+   * the rule that stops anybody deleting a student somebody is still working.
+   * The erasure is the student's own "Delete my account" (store.closeAccount):
+   * the profile and sign-in, every document and version (the files on disk
+   * too), the shortlist, applications, notes, messages, chats, tasks — and,
+   * since patch 338, dismissed programmes, saved searches, the visa record and
+   * document exceptions.
+   *
+   * KEPT, because the law says so: orders, payments and invoices. They are
+   * detached from the account, and their references are remembered under
+   * content `deletedStudents`, so the order book says "deleted student"
+   * rather than offering to link the order to somebody.
+   *
+   * The audit says who deleted whom, and when. No undo.
+   */
+  route('DELETE', /^\/api\/staff\/student\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Only an administrator can delete a student.' });
+    const id = Number(m[1]);
+    const st = db.studentById(id);
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student' });
+    if (db.openFile(st)) return json(res, 409, { error: 'Close the file first.' });
+    const name = st.name || st.email || ('student ' + id);
+    let refs = [];
+    try { refs = (db.ordersFor ? db.ordersFor(id) : db.allOrders().filter(o => Number(o.student_id) === id)).map(o => String(o.reference)); }
+    catch (e) { refs = []; }
+    try { fs.rmSync(path.join(uploadDir, String(id)), { recursive: true, force: true }); } catch (e) { /* nothing uploaded */ }
+    const gone = db.closeAccount(id);
+    if (refs.length) {
+      let book = {};
+      try { book = db.content('deletedStudents') || {}; } catch (e) { book = {}; }
+      const at = new Date().toISOString();
+      refs.forEach(r => { book[r] = { at, by: s.name }; });
+      db.setContent('deletedStudents', book, s.name);
+    }
+    db.log(s.name, 'student deleted', '#' + id + ' ' + name
+      + (gone.orders ? ' \u2014 ' + gone.orders + ' order(s), their payments and invoices kept' : ''));
+    return json(res, 200, { deleted: true, id, name, ordersKept: gone.orders || 0 });
+  }));
 
   route('GET', '/api/staff/overview', caseworkOnly(async (req, res, s) => {
     if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
@@ -10806,6 +10854,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const P = S && S.pending;
       return {
         id: sid, name: st.name || '', email: st.email || '', status: st.status || 'active',
+        /* Patch 338: how and when a closed file was closed, and by whom. */
+        closedAt: st.closed_at || '', closedBy: st.closed_by || '', closeNote: st.close_note || '',
         destination: prof.g_country || '', intake: prof.g_intake || '',
         stage: S ? S.stage : '', stageKey: S ? S.key : '',
         pendingWith: P ? P.with : '', pendingLabel: P ? P.withLabel : '', pendingWhat: P ? P.what : '',
@@ -10815,7 +10865,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       };
     }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const stages = TASKS.PHASES ? TASKS.PHASES.map(ph => ({ key: ph.key, label: ph.short || ph.label })) : [];
-    json(res, 200, { at: new Date(now).toISOString(), admin, closed, total: rows.length, stages, students: rows,
+    /* Patch 338: both counts, for the Open / Closed switch — the same rule
+       (store.openFile) as Organisation's overview. */
+    const seen = (db.allStudents() || []).filter(st => st.role === 'student' && (admin || db.canSee(s, Number(st.id))));
+    const counts = { open: seen.filter(st => db.openFile(st)).length, closed: admin ? seen.filter(st => !db.openFile(st)).length : 0 };
+    json(res, 200, { at: new Date(now).toISOString(), admin, closed, total: rows.length, stages, students: rows, counts,
+      canDelete: admin,
       today: DAYS.istDay(now), yesterday: DAYS.addDays(DAYS.istDay(now), -1),
       counsellors: admin ? db.activeCaseworkers().map(c => ({ id: c.id, name: c.name })) : [] });
   }));
@@ -11409,7 +11464,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       people: new Map(db.allAccounts().map(p => [Number(p.id), p])),
       payments: db.paymentsByOrder(),
     };
-    const orders = db.allOrders().map(o => orderRow(o, ctx));
+    /* Patch 338: orders of a student an admin deleted say so. */
+    let deletedRefs = {};
+    try { deletedRefs = db.content('deletedStudents') || {}; } catch (e) { deletedRefs = {}; }
+    const orders = db.allOrders().map(o => Object.assign(orderRow(o, ctx),
+      !o.student_id && deletedRefs[String(o.reference)] ? { deletedStudent: true } : {}));
     return json(res, 200, {
       orders,
       grossPaise: orders.reduce((a, o) => a + o.grossPaise, 0),
@@ -11418,7 +11477,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       outstandingPaise: orders.filter(o => MONEY.EARNED.has(o.status))
         .reduce((a, o) => a + o.outstandingPaise, 0),
       refundedPaise: orders.reduce((a, o) => a + o.refundedPaise, 0),
-      guests: orders.filter(o => !o.studentId).length,
+      guests: orders.filter(o => !o.studentId && !o.deletedStudent).length,
       /* Rows still on a non-student account — zero after the start-up repair. */
       mislinked: orders.filter(o => o.studentId && !o.isStudent).length,
     });

@@ -69,7 +69,7 @@ const names = page => page.$$eval('#rows tr',
 
   await page.goto(BASE + '/ops.html#students', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#stuRows tr[data-stu]', { timeout: 15000 });
-  const stuNames = () => page.$$eval('#stuRows tr[data-stu] td:first-child b', e => e.map(x => x.textContent.trim()));
+  const stuNames = () => page.$$eval('#stuRows tr[data-stu] td:not(.cbx) > b', e => e.map(x => x.textContent.trim()));
   const all = await stuNames();
   check('they appear on the Students page', all.some(n => /Walk In Student/.test(n)), all.join(' | '));
   await page.selectOption('#stuCoun', '0');
@@ -80,7 +80,8 @@ const names = page => page.$$eval('#rows tr',
   check('and an admin can pick their counsellor right there',
     (await page.$$('#stuRows tr:has-text("Walk In Student") select[data-scoun]')).length === 1);
   await page.selectOption('#stuCoun', '');
-  await page.selectOption('#stuOpen', '1');
+  /* Patch 338: the Open / Closed dropdown is now a two-way switch. */
+  await page.click('#stuSeg [data-sview="1"]');
   await page.waitForTimeout(1200);
   check('closed files can be listed too, to reopen one',
     !(await stuNames()).some(n => /Walk In Student/.test(n)));

@@ -3484,6 +3484,8 @@ function paintOrders() {
           ? (o.isStudent === false
               ? '<span class="st bad" style="text-transform:none;letter-spacing:0">Not linked — on a ' + esc(o.studentRole || 'staff') + ' account</span>'
               : '<a class="btn btn-ghost btn-sm" href="counsellor.html?student=' + o.studentId + '">Open file</a>')
+          /* Patch 338: an admin deleted this student; the order is kept by law. */
+          : o.deletedStudent ? '<span class="st" style="text-transform:none;letter-spacing:0;background:#eef1f6;color:#4b5b70">deleted student</span>'
           : '<span class="st wait">no account yet</span> <button type="button" class="btn btn-ghost btn-sm" data-olink="' + esc(o.reference) + '">Link to a student</button>') +
         '</span></td>' +
       '<td style="max-width:280px">' + what +
@@ -3508,7 +3510,7 @@ function paintOrders() {
             : '<span class="o-got">Nothing</span>') + '</td>' +
       '<td>' + (o.studentId && o.isStudent !== false
         ? assignCell(o.studentId, o.counsellorId, o.studentName || o.name)
-        : '<span style="font-size:11.8px;color:var(--muted)">' + (o.studentId ? '—' : 'once they register') + '</span>') +
+        : '<span style="font-size:11.8px;color:var(--muted)">' + (o.studentId ? '—' : o.deletedStudent ? 'deleted student' : 'once they register') + '</span>') +
         '</td>' +
       '<td><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:120px">' + moneyButtons(o) + '</div></td>' +
       '</tr>' +

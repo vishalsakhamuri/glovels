@@ -218,11 +218,60 @@ body.sla-off .q .sla,body.sla-off .slacol{display:none}
 .optabs button{border:0;background:transparent;border-radius:999px;padding:9px 18px;font:700 13.5px var(--sans);color:var(--muted);cursor:pointer}
 .optabs button[aria-selected="true"]{background:var(--navy,#0f1f33);color:#fff}
 .optabs button span{font-weight:600;opacity:.75}
-body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error){display:none!important}
+body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error):not(.stumenu):not(.studlg):not(.stutoast){display:none!important}
 .stubar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 .stubar input,.stubar select{border:1px solid var(--rule);border-radius:11px;padding:10px 12px;font:500 13.5px var(--sans);background:var(--panel);color:inherit}
 .stubar input{flex:1 1 260px;min-width:200px}
 .stun{margin-left:auto;font:600 12.5px var(--sans);color:var(--muted)}
+/* Patch 338: Open / Closed switch, bulk bar, row menu, dialogs, toast. */
+.stuseg{display:inline-flex;background:var(--panel);border:1px solid var(--rule);border-radius:11px;padding:3px;gap:2px}
+.stuseg button{border:0;background:transparent;border-radius:8px;padding:7px 14px;font:700 12.8px var(--sans);color:var(--muted);cursor:pointer}
+.stuseg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.stuseg .n{opacity:.75;margin-left:6px;font-weight:600}
+.stubulk{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:12px;padding:9px 14px;margin:0 0 12px}
+.stubulk .sp{flex:1}
+.stubulk button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:8px;padding:6px 12px;font:700 12.5px var(--sans);cursor:pointer}
+.stubulk button:hover{background:rgba(255,255,255,.1)}
+.stutbl td.cbx,.stutbl th.cbx{width:34px;padding-right:0}
+.stutbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink);margin:2px 0 0;cursor:pointer}
+.stutbl tr.sel td{background:#f2f6fd}
+.stutbl td.km{width:48px;padding:8px 10px}
+.kebab{width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.kebab:hover,.kebab[aria-expanded="true"]{background:#f3f6fa;border-color:var(--rule);color:var(--ink)}
+.stumenu{position:fixed;z-index:60;width:262px;background:#fff;border:1px solid var(--rule);border-radius:12px;box-shadow:0 18px 44px -16px rgba(16,29,54,.4);padding:6px}
+.stumenu button{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;border-radius:8px;padding:8px 10px;color:var(--ink);cursor:pointer;font:inherit}
+.stumenu button:hover,.stumenu button:focus-visible{background:#f3f6fa;outline:0}
+.stumenu button b{display:block;font:650 13px var(--sans)}
+.stumenu button small{display:block;font:500 11.5px/1.35 var(--sans);color:var(--muted)}
+.stumenu .ic{width:16px;height:16px;flex:none;color:var(--muted);margin-top:1px}
+.stumenu hr{border:0;border-top:1px solid var(--rule);margin:5px 4px}
+.stumenu .danger b,.stumenu .danger .ic{color:#b42318}
+.closedtag{display:inline-block;border-radius:999px;padding:3px 11px;font:700 12px var(--sans)}
+.ct-done{background:#e7f5ec;color:#1e7a46}.ct-left{background:#fcf1dc;color:#8a5a14}
+.closedmeta{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}
+.studlg{margin:auto;border:0;border-radius:16px;padding:0;width:min(480px,94vw);box-shadow:0 26px 70px -20px rgba(16,29,54,.5)}
+.studlg::backdrop{background:rgba(16,29,54,.45)}
+.studlg .dh{padding:18px 22px 10px}.studlg .dh h3{margin:0;font:800 17px var(--disp);color:var(--ink)}
+.studlg .dh p{margin:4px 0 0;font:500 13px/1.5 var(--sans);color:var(--muted)}
+.studlg .db{padding:4px 22px 6px}
+.studlg .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--rule);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer}
+.studlg .opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.studlg .opt input{margin-top:3px;accent-color:var(--ink)}
+.studlg .opt b{display:block;font:700 13.5px var(--sans)}.studlg .opt small{font:500 12px/1.45 var(--sans);color:var(--muted)}
+.studlg .fld{margin-top:8px}.studlg .fld label{display:block;font:600 12px var(--sans);color:var(--muted);margin-bottom:4px}
+.studlg textarea,.studlg .fld input{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:9px;padding:9px 11px;font:500 13px var(--sans);resize:vertical}
+.studlg .warnbox{background:#fdf0ee;border:1px solid #f0c7c0;border-radius:10px;padding:10px 13px;font:500 12.5px/1.5 var(--sans);color:#7a2118;margin:4px 0 8px}
+.studlg .warnbox ul{margin:6px 0 0;padding-left:18px}
+.studlg .keepbox{background:#e7f5ec;border:1px solid #bfe3cf;border-radius:10px;padding:9px 13px;font:500 12.5px/1.5 var(--sans);color:#14603a;margin-bottom:8px}
+.studlg .delerr{margin:6px 0 0;color:#b42318;font:600 12.5px var(--sans)}
+.studlg .df{display:flex;gap:9px;justify-content:flex-end;padding:12px 22px 18px}
+.studlg .bn{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:9px 15px;font:700 13px var(--sans);color:var(--ink);cursor:pointer}
+.studlg .bn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.studlg .bn.red{background:#b42318;color:#fff;border-color:#b42318}
+.studlg .bn[disabled]{opacity:.4;cursor:not-allowed}
+.stutoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:11px;padding:10px 12px 10px 18px;font:600 13px var(--sans);display:flex;gap:14px;align-items:center;opacity:0;transition:opacity .2s;pointer-events:none;z-index:70;max-width:calc(100vw - 30px)}
+.stutoast.show{opacity:1;pointer-events:auto}
+.stutoast button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:7px;padding:5px 11px;font:700 12.5px var(--sans);cursor:pointer}
 .stutbl{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);overflow:auto}
 .stutbl table{width:100%;border-collapse:collapse}
 .stutbl th,.stutbl td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--rule);font:500 13px/1.45 var(--sans);vertical-align:top}
@@ -459,15 +508,51 @@ body.open{overflow:hidden}
         <select id="stuPend" aria-label="Pending from"><option value="">Pending from anybody</option><option value="student">Pending from the student</option><option value="counsellor">Pending from the counsellor</option><option value="university">Pending from the university</option><option value="consulate">Pending from the consulate</option></select>
         <select id="stuUpd" aria-label="Updated"><option value="">Updated any time</option><option value="today">Changed today</option><option value="yesterday">Changed yesterday</option><option value="both">Changed yesterday or today</option><option value="quiet">No change for 7 days or more</option></select>
         <select id="stuCoun" aria-label="Counsellor" hidden><option value="">Every counsellor</option></select>
-        <select id="stuOpen" aria-label="Open or closed files" hidden><option value="">Open files</option><option value="1">Closed files</option></select>
+        <!-- Patch 338: Open / Closed as a two-way switch, each with its count. -->
+        <div class="stuseg" id="stuSeg" role="group" aria-label="Open or closed files" hidden>
+          <button type="button" data-sview="" aria-pressed="true">Open<span class="n" id="nOpenF"></span></button>
+          <button type="button" data-sview="1" aria-pressed="false">Closed<span class="n" id="nClosedF"></span></button>
+        </div>
         <span class="stun" id="stuN"></span>
       </div>
+      <div class="stubulk" id="stuBulk" hidden role="region" aria-label="Selected files">
+        <b id="stuBulkN">0 selected</b><span class="sp"></span>
+        <button type="button" id="stuBulkClose">Close files…</button>
+        <button type="button" id="stuBulkReopen" hidden>Reopen</button>
+        <button type="button" id="stuBulkClear">Clear</button>
+      </div>
       <div class="stutbl"><table>
-        <thead><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th>Latest from the counsellor</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th></tr></thead>
+        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th>Latest from the counsellor</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th></tr></thead>
         <tbody id="stuRows"><tr><td colspan="8"><div class="sk" style="height:40px"></div></td></tr></tbody>
       </table></div>
-      <p class="wnote">"Latest from the counsellor" is the newest thing the counsellor wrote: a message to the student, or a note to the office on the file. Click a student to open the file.</p>
+      <p class="wnote" id="stuNote">"Latest from the counsellor" is the newest thing the counsellor wrote: a message to the student, or a note to the office on the file. Click a student to open the file.</p>
     </section>
+    <!-- Patch 338: the row menu, the close and delete dialogs, and the Undo toast. -->
+    <div class="stumenu" id="stuMenu" role="menu" hidden></div>
+    <dialog class="studlg" id="stuDClose" aria-labelledby="stuDCloseT">
+      <form method="dialog" id="stuCloseF">
+        <div class="dh"><h3 id="stuDCloseT">Close this file</h3><p>The file leaves the open board and the counsellor’s queues. It stays on record and can be reopened at any time.</p></div>
+        <div class="db">
+          <label class="opt"><input type="radio" name="why" value="completed" checked><span><b>Completed — close</b><small>We delivered the work: the student enrolled, flew, or the package is done.</small></span></label>
+          <label class="opt"><input type="radio" name="why" value="left"><span><b>Left part-way — close</b><small>The student stopped before the end. Any balance still owed is counted as lost, not pending.</small></span></label>
+          <div class="fld"><label for="stuCloseNote">Note for the file (optional)</label><textarea id="stuCloseNote" rows="2" maxlength="400" placeholder="e.g. Joined TU Berlin, flew 2 Oct · or · Chose another agency"></textarea></div>
+        </div>
+        <div class="df"><button type="button" class="bn" data-dx>Cancel</button><button type="submit" class="bn primary" id="stuCloseGo">Close file</button></div>
+      </form>
+    </dialog>
+    <dialog class="studlg" id="stuDDel" aria-labelledby="stuDDelT">
+      <form method="dialog" id="stuDelF">
+        <div class="dh"><h3 id="stuDDelT" style="color:#b42318">Delete student permanently</h3><p>This cannot be undone. Use it for privacy requests and test accounts — for everything else, closing the file is enough.</p></div>
+        <div class="db">
+          <div class="warnbox"><b>Removed for good:</b><ul><li>Profile and sign-in account</li><li>All uploaded documents and their versions</li><li>Shortlist, applications, tasks and notes</li><li>Messages with the counsellor</li></ul></div>
+          <div class="keepbox"><b>Kept (we must by law):</b> orders, payments and invoices — shown as “deleted student”.</div>
+          <div class="fld"><label for="stuDelName">Type <b id="stuDelShow"></b> to confirm</label><input id="stuDelName" autocomplete="off" spellcheck="false"></div>
+          <p class="delerr" id="stuDelErr" hidden></p>
+        </div>
+        <div class="df"><button type="button" class="bn" data-dx>Cancel</button><button type="submit" class="bn red" id="stuDelGo" disabled>Delete permanently</button></div>
+      </form>
+    </dialog>
+    <div class="stutoast" id="stuToast" role="status" aria-live="polite"><span id="stuToastMsg"></span><button type="button" id="stuToastUndo" hidden>Undo</button></div>
 
 
     <div id="error" class="err" hidden></div>
@@ -741,49 +826,269 @@ body.open{overflow:hidden}
     if (ist(d) === ist(n)) return 'Today';
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
   }
+  /* Patch 338: Open / Closed, the row menu, bulk close and reopen, delete. */
+  var STUVIEW = '', STUSEL = {}, STUPEND = null, STUMENU = null;
+  var stuClosed = function () { return STUVIEW === '1'; };
+  var stuById = function (id) { return (STU && STU.students || []).find(function (r) { return Number(r.id) === Number(id); }); };
+  function stuWhen(at) {
+    if (!at) return '';
+    var d = new Date(at); if (isNaN(d)) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  }
   function paintStudents() {
     if (!STU) return;
+    var admin = !!STU.admin, closed = stuClosed();
     var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value;
     var quiet = new Date(Date.now() - 7 * 864e5).toISOString();
     var upOk = function (r) { return !up || (up === 'today' && r.updatedDay === STU.today) || (up === 'yesterday' && r.updatedDay === STU.yesterday)
       || (up === 'both' && (r.updatedDay === STU.today || r.updatedDay === STU.yesterday)) || (up === 'quiet' && String(r.updated) < quiet); };
     var list = STU.students.filter(function (r) {
-      return upOk(r) && (!sg || r.stageKey === sg) && (!pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
-        && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '')).toLowerCase().indexOf(q) >= 0);
+      return upOk(r) && (!sg || r.stageKey === sg) && (closed || !pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
+        && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '') + ' ' + (r.closeNote || '')).toLowerCase().indexOf(q) >= 0);
     });
     var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { var i = STU.stages.findIndex(function (x) { return x.key === r.stageKey; }); return i < 0 ? 99 : i; },
-      steps: function (r) { return r.steps.total ? r.steps.done / r.steps.total : -1; }, counsellor: function (r) { return r.counsellor ? r.counsellor.name.toLowerCase() : '~'; }, updated: function (r) { return r.updated; } }[STUSORT.key];
+      steps: function (r) { return r.steps.total ? r.steps.done / r.steps.total : -1; }, counsellor: function (r) { return r.counsellor ? r.counsellor.name.toLowerCase() : '~'; },
+      updated: function (r) { return r.updated; }, closed: function (r) { return r.closedAt || ''; } }[STUSORT.key] || function (r) { return r.updated; };
     list.sort(function (a, b) { var x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * STUSORT.dir; });
-    $('#stuN').textContent = list.length + (list.length === STU.total ? '' : ' of ' + STU.total) + (STU.total === 1 ? ' student' : ' students');
+    /* The counts on the switch, and on the tab. */
+    var C = STU.counts || { open: closed ? 0 : STU.total, closed: closed ? STU.total : 0 };
+    $('#nOpenF').textContent = C.open; $('#nClosedF').textContent = C.closed;
+    $('#stuCount').textContent = C.open;
+    $('#stuN').textContent = list.length + (list.length === STU.total ? '' : ' of ' + STU.total) + (closed ? ' closed' : ' open') + (STU.total === 1 && list.length === 1 ? ' file' : ' files');
+    /* Selection only ever holds rows of the view on screen. */
+    Object.keys(STUSEL).forEach(function (id) { if (!stuById(id)) delete STUSEL[id]; });
+    var all = admin && list.length && list.every(function (r) { return STUSEL[r.id]; });
+    var cb = admin ? '<th class="cbx"><input type="checkbox" id="stuAll" aria-label="Select every file shown"' + (all ? ' checked' : '') + '></th>' : '';
+    $('#stuHead').innerHTML = '<tr>' + cb + '<th data-ssort="name">Student</th>'
+      + (closed
+        ? '<th data-ssort="closed">Closed as</th><th data-ssort="stage">Stage reached</th><th>Applications</th><th>Note</th><th data-ssort="counsellor">Counsellor</th>'
+        : '<th data-ssort="stage">Stage</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th>Latest from the counsellor</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th>')
+      + '<th class="km"><span class="sr-only" style="position:absolute;left:-9999px">Actions</span></th></tr>';
+    var cols = (admin ? 1 : 0) + (closed ? 7 : 9);
+    var apps = function (r) { return r.apps.listed ? '<b>' + r.apps.applied + ' / ' + r.apps.listed + '</b><small>applied' + (r.apps.offers ? ' · ' + r.apps.offers + (r.apps.offers === 1 ? ' offer' : ' offers') : '') + '</small>' : '<small>No shortlist yet</small>'; };
+    var kebab = function (r) { return '<td class="km"><button type="button" class="kebab" data-skebab="' + r.id + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(r.name) + '">'
+      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></td>'; };
     $('#stuRows').innerHTML = list.map(function (r) {
-      var c = r.comment, sub = [r.destination, r.intake].filter(Boolean).join(' \u00b7 ');
-      return '<tr data-stu="' + r.id + '"><td><b>' + esc(r.name) + '</b><small>' + esc(sub || r.email) + '</small>'
-        + (r.status && r.status !== 'active' ? '<small style="color:var(--late)">Closed \u2014 ' + (r.status === 'left' ? 'left part-way' : 'completed') + '</small>' : '') + '</td>'
-        + '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage || 'Not started') + '</span></td>'
+      var c = r.comment, sub = [r.destination, r.intake].filter(Boolean).join(' · ');
+      var box = admin ? '<td class="cbx"><input type="checkbox" data-ssel="' + r.id + '" aria-label="Select ' + esc(r.name) + '"' + (STUSEL[r.id] ? ' checked' : '') + '></td>' : '';
+      var who = '<td><b>' + esc(r.name) + '</b><small>' + esc(sub || r.email) + '</small></td>';
+      var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage || 'Not started') + '</span></td>';
+      if (closed) {
+        return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
+          + '<td class="nw"><span class="closedtag ' + (r.status === 'left' ? 'ct-left' : 'ct-done') + '">' + (r.status === 'left' ? 'Left part-way' : 'Completed') + '</span>'
+          + '<span class="closedmeta">' + esc(stuWhen(r.closedAt) || '—') + (r.closedBy ? ' · by ' + esc(r.closedBy) : '') + '</span></td>'
+          + stage + '<td class="nw">' + apps(r) + '</td>'
+          + '<td class="cm">' + (r.closeNote ? esc(r.closeNote) : '<small>—</small>') + '</td>'
+          + '<td class="nw">' + (r.counsellor ? esc(r.counsellor.name) : '<small>Nobody assigned</small>') + '</td>'
+          + kebab(r) + '</tr>';
+      }
+      return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who + stage
         + '<td class="cm">' + (r.pendingWith ? '<span class="pw ' + esc(r.pendingWith) + '">' + esc(r.pendingLabel) + '</span><small>' + esc(r.pendingWhat) + '</small>' : '<small>Nothing pending</small>') + '</td>'
         + '<td class="nw"><b>' + r.steps.done + ' / ' + r.steps.total + '</b>' + (r.steps.late ? '<small style="color:var(--late)">' + r.steps.late + ' late</small>' : '') + '</td>'
-        + '<td class="nw">' + (r.apps.listed ? '<b>' + r.apps.applied + ' / ' + r.apps.listed + '</b><small>applied' + (r.apps.offers ? ' \u00b7 ' + r.apps.offers + (r.apps.offers === 1 ? ' offer' : ' offers') : '') + '</small>' : '<small>No shortlist yet</small>') + '</td>'
-        + '<td class="cm">' + (c ? '<span data-own-words>' + esc(c.text) + '</span><small>' + esc(c.by) + ' \u00b7 ' + (c.kind === 'note' ? 'note to the office' : 'message to the student') + ' \u00b7 ' + esc(stuDay(c.at)) + '</small>' : '<small>Nothing written yet</small>') + '</td>'
-        + '<td class="nw">' + (STU.admin && STU.counsellors
+        + '<td class="nw">' + apps(r) + '</td>'
+        + '<td class="cm">' + (c ? '<span data-own-words>' + esc(c.text) + '</span><small>' + esc(c.by) + ' · ' + (c.kind === 'note' ? 'note to the office' : 'message to the student') + ' · ' + esc(stuDay(c.at)) + '</small>' : '<small>Nothing written yet</small>') + '</td>'
+        + '<td class="nw">' + (admin && STU.counsellors
             /* Patch 327: choosing the counsellor moved here from Organisation → Every student. */
             ? '<select data-scoun="' + r.id + '" data-was="' + (r.counsellor ? r.counsellor.id : '') + '" data-who="' + esc(r.name) + '" aria-label="Counsellor for ' + esc(r.name) + '"' + (r.counsellor ? '' : ' style="color:var(--late)"') + '><option value="">Nobody assigned</option>'
               + STU.counsellors.map(function (x) { return '<option value="' + x.id + '"' + (r.counsellor && Number(r.counsellor.id) === Number(x.id) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>'
             : (r.counsellor ? esc(r.counsellor.name) : '<span style="color:var(--late)">Nobody assigned</span>')) + '</td>'
-        + '<td class="nw">' + esc(stuDay(r.updated)) + '</td></tr>';
-    }).join('') || '<tr><td colspan="8">No student matches.</td></tr>';
+        + '<td class="nw">' + esc(stuDay(r.updated)) + '</td>' + kebab(r) + '</tr>';
+    }).join('') || '<tr><td colspan="' + cols + '">' + (closed
+        ? (STU.total ? 'No closed file matches.' : 'No closed files yet. Closed files appear here and can be reopened.')
+        : 'No student matches.') + '</td></tr>';
+    paintBulk();
+  }
+  function selIds() { return Object.keys(STUSEL).filter(function (id) { return STUSEL[id] && stuById(id); }).map(Number); }
+  function paintBulk() {
+    var ids = selIds(), on = !!(STU && STU.admin && ids.length);
+    $('#stuBulk').hidden = !on;
+    $('#stuBulkN').textContent = ids.length + ' selected';
+    $('#stuBulkClose').hidden = stuClosed();
+    $('#stuBulkReopen').hidden = !stuClosed();
   }
   function loadStudents() {
-    var cl = $('#stuOpen') && $('#stuOpen').value === '1';
+    var cl = stuClosed();
     return api('/api/staff/students/board' + (cl ? '?closed=1' : '')).then(function (d) {
       var first = !STU; STU = d;
-      if (!d.closed) $('#stuCount').textContent = d.total;
       if (first) {
         $('#stuStage').insertAdjacentHTML('beforeend', d.stages.map(function (x) { return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join(''));
-        if (d.admin) { $('#stuOpen').hidden = false; $('#stuCoun').hidden = false; $('#stuCoun').insertAdjacentHTML('beforeend', d.counsellors.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="0">Nobody assigned</option>'); }
+        if (d.admin) { $('#stuSeg').hidden = false; $('#stuCoun').hidden = false; $('#stuCoun').insertAdjacentHTML('beforeend', d.counsellors.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="0">Nobody assigned</option>'); }
       }
+      $('#stuPend').hidden = cl;
+      $('#stuNote').hidden = cl;
       paintStudents();
-    }).catch(function (e) { if (e.message !== 'signed out') $('#stuRows').innerHTML = '<tr><td colspan="8">' + esc(e.message) + '</td></tr>'; });
+    }).catch(function (e) { if (e.message !== 'signed out') $('#stuRows').innerHTML = '<tr><td colspan="10">' + esc(e.message) + '</td></tr>'; });
   }
+  function setView(v) {
+    if (v === STUVIEW) return;
+    STUVIEW = v; STUSEL = {}; closeStuMenu();
+    STUSORT = v ? { key: 'closed', dir: -1 } : { key: 'updated', dir: -1 };
+    [].forEach.call(document.querySelectorAll('#stuSeg [data-sview]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.sview === v)); });
+    loadStudents();
+  }
+
+  /* ------------------------------------------------ the row menu */
+  var IC = {
+    open: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
+    done: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
+    re: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
+    del: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' };
+  function openStuMenu(btn) {
+    var r = stuById(btn.dataset.skebab); if (!r) return;
+    var m = $('#stuMenu'), admin = !!STU.admin, open = r.status === 'active' || !stuClosed();
+    var h = '<button type="button" role="menuitem" data-sact="open">' + IC.open + '<span><b>Open file</b><small>Documents, universities, tasks and messages</small></span></button>';
+    if (admin && open) h += '<hr><button type="button" role="menuitem" data-sact="close">' + IC.done + '<span><b>Close file…</b><small>Completed, or left part-way. Moves to Closed; can be reopened.</small></span></button>';
+    if (admin && !open) {
+      h += '<hr><button type="button" role="menuitem" data-sact="reopen">' + IC.re + '<span><b>Reopen file</b><small>Back on the books, with the same counsellor</small></span></button>';
+      if (STU.canDelete) h += '<hr><button type="button" role="menuitem" class="danger" data-sact="delete">' + IC.del + '<span><b>Delete permanently…</b><small>Admins only · for privacy requests and test accounts</small></span></button>';
+    }
+    m.innerHTML = h; m.dataset.id = r.id; m.setAttribute('aria-label', 'Actions for ' + r.name);
+    m.hidden = false;
+    STUMENU = btn;
+    placeStuMenu();
+    btn.setAttribute('aria-expanded', 'true');
+    var first = m.querySelector('[data-sact]'); if (first) first.focus();
+  }
+  /* Beside its ⋮, flipping above it near the bottom of the screen. */
+  function placeStuMenu() {
+    var m = $('#stuMenu'); if (!m || m.hidden || !STUMENU) return;
+    var b = STUMENU.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    if (b.bottom < 0 || b.top > window.innerHeight) return closeStuMenu();
+    var top = b.bottom + 4; if (top + mh > window.innerHeight - 8) top = Math.max(8, b.top - mh - 4);
+    m.style.top = top + 'px'; m.style.left = Math.max(8, Math.min(b.right - mw, window.innerWidth - mw - 8)) + 'px';
+  }
+  function closeStuMenu(refocus) {
+    var m = $('#stuMenu'); if (!m || m.hidden) return;
+    m.hidden = true;
+    if (STUMENU) { STUMENU.setAttribute('aria-expanded', 'false'); if (refocus) STUMENU.focus(); }
+  }
+  /* The menu follows its row when the page or the table scrolls. */
+  window.addEventListener('scroll', placeStuMenu, true);
+  window.addEventListener('resize', placeStuMenu);
+
+  /* ------------------------------------------------ the toast */
+  var stuTT = null;
+  function stuToast(msg, undo) {
+    var t = $('#stuToast'), u = $('#stuToastUndo');
+    $('#stuToastMsg').textContent = msg;
+    u.hidden = !undo;
+    u.onclick = undo ? function () { clearTimeout(stuTT); t.classList.remove('show'); undo(); } : null;
+    t.classList.add('show');
+    clearTimeout(stuTT); stuTT = setTimeout(function () { t.classList.remove('show'); }, undo ? 6000 : 3800);
+  }
+
+  /* ------------------------------------------------ the actions */
+  /* What a file was before a change, so Undo can put exactly that back. */
+  var before = function (r) { return { id: r.id, status: r.status || 'active', note: r.closeNote || '', closedAt: r.closedAt || '', closedBy: r.closedBy || '' }; };
+  function putStatus(id, body) { return send('PUT', '/api/staff/student/' + id + '/status', body); }
+  function seq(items, fn) { return items.reduce(function (p, x) { return p.then(function (acc) { return fn(x).then(function (v) { acc.push(v); return acc; }); }); }, Promise.resolve([])); }
+  function restore(prev, said) {
+    return seq(prev, function (p) {
+      return putStatus(p.id, p.status === 'active' ? { status: 'active' } : { status: p.status, note: p.note, closedAt: p.closedAt, closedBy: p.closedBy });
+    }).then(function () { stuToast(said); return afterChange(); })
+      .catch(function (er) { stuToast(er.message || 'Undo did not save.'); return afterChange(); });
+  }
+  function afterChange() { STUSEL = {}; return Promise.all([loadStudents(), typeof load === 'function' ? load() : null]); }
+  var label = function (rows) { return rows.length > 1 ? rows.length + ' files' : rows[0].name + '’s file'; };
+  var STUBACK = null;          // the control to give focus back to when a dialog closes
+  function askClose(ids, from) {
+    var rows = ids.map(stuById).filter(Boolean); if (!rows.length) return;
+    STUPEND = rows.map(function (r) { return r.id; }); STUBACK = from || null;
+    $('#stuDCloseT').textContent = rows.length > 1 ? 'Close ' + rows.length + ' files' : 'Close ' + rows[0].name + '’s file';
+    $('#stuCloseNote').value = '';
+    document.querySelector('#stuCloseF input[value="completed"]').checked = true;
+    $('#stuCloseGo').disabled = false;
+    $('#stuDClose').showModal();
+  }
+  function doReopen(ids) {
+    var rows = ids.map(stuById).filter(Boolean); if (!rows.length) return;
+    var prev = rows.map(before);
+    return seq(rows, function (r) { return putStatus(r.id, { status: 'active' }); }).then(function () {
+      stuToast(label(rows) + ' reopened — back on the open board.', function () { restore(prev, 'Undone — ' + label(rows) + ' closed again.'); });
+      return afterChange();
+    }).catch(function (er) { stuToast(er.message || 'That did not save.'); return afterChange(); });
+  }
+  function askDelete(id, from) {
+    var r = stuById(id); if (!r) return;
+    STUPEND = [r.id]; STUBACK = from || null;
+    $('#stuDelShow').textContent = r.name;
+    $('#stuDelName').value = ''; $('#stuDelGo').disabled = true; $('#stuDelErr').hidden = true;
+    $('#stuDDel').showModal();
+    $('#stuDelName').focus();
+  }
+  $('#stuCloseF').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var why = (document.querySelector('#stuCloseF input[name="why"]:checked') || {}).value || 'completed';
+    var note = $('#stuCloseNote').value.trim();
+    var rows = (STUPEND || []).map(stuById).filter(Boolean); if (!rows.length) return $('#stuDClose').close();
+    var prev = rows.map(before);
+    $('#stuCloseGo').disabled = true;
+    seq(rows, function (r) { return putStatus(r.id, { status: why, note: note }); }).then(function () {
+      $('#stuDClose').close();
+      stuToast(label(rows) + ' closed as ' + (why === 'left' ? 'Left part-way' : 'Completed') + '.', function () { restore(prev, 'Undone — ' + label(rows) + ' back on the open board.'); });
+      return afterChange();
+    }).catch(function (er) { $('#stuDClose').close(); stuToast(er.message || 'That did not save.'); return afterChange(); });
+  });
+  $('#stuDelName').addEventListener('input', function () {
+    var r = stuById((STUPEND || [])[0]);
+    $('#stuDelGo').disabled = !r || $('#stuDelName').value.trim() !== String(r.name).trim();
+  });
+  $('#stuDelF').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var r = stuById((STUPEND || [])[0]); if (!r || $('#stuDelGo').disabled) return;
+    $('#stuDelGo').disabled = true;
+    send('DELETE', '/api/staff/student/' + r.id).then(function (j) {
+      STUBACK = null;
+      $('#stuDDel').close();
+      stuToast(r.name + ' was deleted. ' + (j && j.ordersKept ? 'Their orders, payments and invoices are kept.' : 'Payments and invoices, if any, are kept.'));
+      return afterChange();
+    }).catch(function (er) { $('#stuDelErr').textContent = er.message || 'That did not delete.'; $('#stuDelErr').hidden = false; $('#stuDelGo').disabled = false; });
+  });
+  [].forEach.call(document.querySelectorAll('.studlg'), function (d) {
+    d.addEventListener('close', function () {
+      var back = STUBACK; STUBACK = null;
+      if (back && document.body.contains(back)) back.focus();
+      else if (back && back.dataset && back.dataset.skebab) { var again = document.querySelector('[data-skebab="' + back.dataset.skebab + '"]'); if (again) again.focus(); }
+    });
+    d.addEventListener('click', function (e) { if (e.target.closest('[data-dx]')) d.close(); });
+  });
+
+  document.addEventListener('click', function (e) {
+    var k = e.target.closest('[data-skebab]');
+    if (k) { e.stopPropagation(); var wasOpen = !$('#stuMenu').hidden && STUMENU === k; closeStuMenu(); if (!wasOpen) openStuMenu(k); return; }
+    var it = e.target.closest('#stuMenu [data-sact]');
+    if (it) {
+      var id = Number($('#stuMenu').dataset.id), from = STUMENU, act = it.dataset.sact;
+      closeStuMenu();
+      if (act === 'open') location.href = 'counsellor.html?student=' + id + '&tab=file';
+      else if (act === 'close') askClose([id], from);
+      else if (act === 'reopen') doReopen([id]);
+      else if (act === 'delete') askDelete(id, from);
+      return;
+    }
+    if (!e.target.closest('#stuMenu')) closeStuMenu();
+    var sv = e.target.closest('#stuSeg [data-sview]'); if (sv) return setView(sv.dataset.sview);
+    if (e.target.closest('#stuBulkClose')) return askClose(selIds(), $('#stuBulkClose'));
+    if (e.target.closest('#stuBulkReopen')) return doReopen(selIds());
+    if (e.target.closest('#stuBulkClear')) { STUSEL = {}; return paintStudents(); }
+  }, true);
+  document.addEventListener('change', function (e) {
+    var one = e.target.closest('[data-ssel]');
+    if (one) { if (one.checked) STUSEL[one.dataset.ssel] = 1; else delete STUSEL[one.dataset.ssel]; return paintStudents(); }
+    if (e.target.id === 'stuAll') {
+      var on = e.target.checked;
+      [].forEach.call(document.querySelectorAll('[data-ssel]'), function (c) { if (on) STUSEL[c.dataset.ssel] = 1; else delete STUSEL[c.dataset.ssel]; });
+      paintStudents();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    var m = $('#stuMenu'); if (!m || m.hidden) return;
+    var items = [].slice.call(m.querySelectorAll('[data-sact]')), i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeStuMenu(true); }
+    if (e.key === 'Tab') return closeStuMenu();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; if (n) n.focus(); }
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); (e.key === 'Home' ? items[0] : items[items.length - 1]).focus(); }
+  }, true);
   function showTab(t) {
     var stu = t === 'students';
     document.body.classList.toggle('vstu', stu); $('#stuView').hidden = !stu;
@@ -799,7 +1104,7 @@ body.open{overflow:hidden}
     if (tb) { if (tb.dataset.optab === 'students') location.hash = 'students'; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
     var sh = e.target.closest('.stutbl th[data-ssort]');
     if (sh) { STUSORT = { key: sh.dataset.ssort, dir: STUSORT.key === sh.dataset.ssort ? -STUSORT.dir : (sh.dataset.ssort === 'updated' ? -1 : 1) }; return paintStudents(); }
-    if (e.target.closest('[data-scoun]')) return;
+    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km')) return;
     var sr = e.target.closest('tr[data-stu]');
     if (sr) location.href = 'counsellor.html?student=' + sr.dataset.stu + '&tab=file';
   });
@@ -815,7 +1120,6 @@ body.open{overflow:hidden}
       return loadStudents();
     }).catch(function (er) { flash(er.message || 'That did not save.'); sel.value = sel.dataset.was; sel.disabled = false; });
   });
-  if ($('#stuOpen')) $('#stuOpen').addEventListener('change', function () { loadStudents(); });
   ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
 
   /* Patch 293: the work board. One row a person, one column a kind of work;

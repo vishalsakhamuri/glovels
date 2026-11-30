@@ -586,6 +586,8 @@ function sqliteDriver(file) {
    "ALTER TABLE students ADD COLUMN status TEXT NOT NULL DEFAULT 'active'",
    "ALTER TABLE students ADD COLUMN closed_at TEXT NOT NULL DEFAULT ''",
    "ALTER TABLE students ADD COLUMN close_note TEXT NOT NULL DEFAULT ''",
+   /* Patch 338: who closed the file, for the Students board's Closed view. */
+   "ALTER TABLE students ADD COLUMN closed_by TEXT NOT NULL DEFAULT ''",
    "CREATE INDEX IF NOT EXISTS idx_push_staff ON push_subs(staff_id)",
    'CREATE INDEX IF NOT EXISTS idx_prog_active ON programmes(active)',
    /* Patch 185: each gateway order made for one of ours — what it charges, in
@@ -3363,10 +3365,15 @@ function open(dir) {
       return Object.assign(n, { uploadDirs: c.students.map(p => String(p.id)) });
     },
 
-    setStudentStatus(studentId, status, note) {
+    /* Patch 338: `by` is who closed it (shown on the Closed view); `at` lets
+       Undo put back the exact moment a file had been closed. */
+    setStudentStatus(studentId, status, note, by, at) {
       const s = ['active', 'completed', 'left'].includes(status) ? status : 'active';
+      const when = s === 'active' ? '' : (at && !Number.isNaN(Date.parse(at)) && Date.parse(at) <= Date.now() + 60000 ? String(at) : now());
       db.run('UPDATE students SET status = ?, closed_at = ?, close_note = ? WHERE id = ?',
-        s, s === 'active' ? '' : now(), String(note || '').slice(0, 400), Number(studentId));
+        s, when, String(note || '').slice(0, 400), Number(studentId));
+      try { db.run('UPDATE students SET closed_by = ? WHERE id = ?', s === 'active' ? '' : String(by || '').slice(0, 120), Number(studentId)); }
+      catch (e) { /* a database from before patch 338 */ }
       return s;
     },
     canSee(staff, studentId) {
@@ -3643,6 +3650,22 @@ function open(dir) {
          called — a device that keeps receiving notifications for a deleted
          account is the worst kind of leftover. */
       try { db.run('DELETE FROM push_subs WHERE staff_id = ?', sid); } catch (e) {}
+      /* Patch 338: the rest of what hangs off a person. Their dismissed
+         programmes and saved searches go; the visa record and the document
+         exceptions (kept as content, one per student) go. Payments and
+         invoices are KEPT, like orders, and detached the same way — and a
+         lead they came from loses its link to an account that no longer
+         exists. Detaching matters: a deleted student's id can be handed to the
+         next person who signs up, and nothing of this one's may follow them. */
+      ['shortlist_dismissed', 'searches'].forEach(t => {
+        try { db.run('DELETE FROM ' + t + ' WHERE student_id = ?', sid); } catch (e) {}
+      });
+      ['visa:', 'docexception:'].forEach(k => {
+        try { db.run('DELETE FROM content WHERE key = ?', k + sid); } catch (e) {}
+      });
+      ['payments', 'fin_invoices', 'enquiries'].forEach(t => {
+        try { db.run('UPDATE ' + t + ' SET student_id = ? WHERE student_id = ?', null, sid); } catch (e) {}
+      });
 
       db.run('DELETE FROM students WHERE id = ?', sid);
       return { orders };
