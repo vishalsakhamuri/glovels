@@ -998,6 +998,73 @@ select.assign.none:hover{border-color:#a5342b}
       @media (max-width:700px){.p-card > .lbtbl.tbl{min-width:1180px;width:auto;table-layout:auto}}
       .cold td:first-child{box-shadow:inset 3px 0 0 #c0392b}
 
+      /* Patch 335: the date filter, the Sort menu and Clear filters. They
+         borrow the filter bar's own height, border and radius, so they read
+         as part of it. A filter that is narrowing the book is marked — navy
+         edge, pale tint — so it is never a mystery why rows are missing. */
+      .filters select.on{border-color:var(--ink)!important;background-color:#f3f7fc!important;
+        box-shadow:inset 0 0 0 1px var(--ink)}
+      /* Four dropdowns, search, Sort and two buttons share one line on a
+         laptop: the dropdowns stop at the width of their usual choice and the
+         search gives way first. */
+      .filters select{max-width:178px}
+      .filters .grow{min-width:140px}
+      .fbreak{display:none}
+      /* A laptop: the filters on the first line, the order and the actions on
+         the second, rather than whatever happens to fall off the end. */
+      @media (max-width:1720px){ .fbreak{display:block;flex-basis:100%;height:0} }
+      @media (max-width:1180px){ .filters .grow{flex:1 1 100%} }
+      .sortwrap{position:relative}
+      .sortbtn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;
+        border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;
+        font:600 13px var(--sans);color:var(--ink);white-space:nowrap;
+        transition:border-color .15s, background-color .15s, box-shadow .15s}
+      .sortbtn:hover{border-color:#b9c6d6;background:#f8fafd}
+      .sortbtn[aria-expanded="true"]{border-color:var(--ink);box-shadow:0 0 0 4px rgba(201,162,75,.25)}
+      .sortbtn.on{border-color:var(--ink);background:#f3f7fc;box-shadow:inset 0 0 0 1px var(--ink)}
+      .sortbtn .ico{width:16px;height:16px;flex:none;color:var(--muted)}
+      .sortbtn .sortk{color:var(--muted);font-weight:600}
+      .sortbtn .sortv{font-weight:700}
+      .sortbtn .chev{width:14px;height:14px;flex:none;color:var(--muted);transition:transform .18s}
+      .sortbtn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+      .sortmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:248px;
+        background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;
+        box-shadow:0 2px 4px rgba(11,30,49,.05),0 18px 40px -14px rgba(11,30,49,.28);
+        opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top left;
+        transition:opacity .14s ease, transform .14s ease}
+      .sortmenu.flip{left:auto;right:0;transform-origin:top right}
+      .sortmenu.show{opacity:1;transform:none}
+      .sortmenu h6{margin:6px 10px 3px;font:700 10.8px/1.4 var(--sans);letter-spacing:.06em;
+        text-transform:uppercase;color:var(--muted)}
+      .sortmenu h6:not(:first-child){margin-top:8px;padding-top:8px;border-top:1px solid #eef2f7}
+      .sortmenu button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+        border:0;background:transparent;border-radius:9px;padding:8px 10px;cursor:pointer;
+        font:600 13px/1.3 var(--sans);color:var(--ink);text-align:left;transition:background .12s}
+      .sortmenu button:hover,.sortmenu button:focus-visible{background:#f2f6fb;outline:0!important}
+      .sortmenu button[aria-checked="true"]{background:#eef4fb;font-weight:800}
+      .sortmenu button svg{width:15px;height:15px;flex:none;color:var(--ink);visibility:hidden}
+      .sortmenu button[aria-checked="true"] svg{visibility:visible}
+      .clearf{height:38px;padding:0 10px;border:0;background:transparent;cursor:pointer;
+        font:700 12.8px var(--sans);color:#1a4fb4;border-radius:10px;transition:background .12s}
+      .clearf:hover{background:#eef4fb}
+      .viewnote{margin:-4px 0 12px;font:500 12.8px/1.5 var(--sans);color:var(--muted)}
+      .viewnote b{color:var(--ink);font-weight:800}
+      .lempty{padding:44px 20px 48px;text-align:center}
+      .lempty .ei{width:46px;height:46px;margin:0 auto 12px;border-radius:14px;display:grid;place-items:center;
+        background:#eef4fb;color:#3c5168}
+      .lempty .ei svg{width:22px;height:22px}
+      .lempty b{display:block;font:700 16px/1.35 var(--disp);color:var(--ink);margin-bottom:5px}
+      .lempty p{margin:0 auto 14px;max-width:46ch;font-size:13px;line-height:1.55;color:var(--muted)}
+      @media (max-width:760px){
+        .filters select{flex:1 1 calc(50% - 8px);min-width:0}
+        .filters .grow{flex:1 1 100%;order:-1}
+        .sortwrap{flex:1 1 calc(50% - 8px)}
+        .sortbtn{width:100%;justify-content:flex-start}
+        .sortbtn .chev{margin-left:auto}
+        .sortmenu{min-width:min(280px, calc(100vw - 40px))}
+      }
+      @media (prefers-reduced-motion:reduce){.sortmenu,.sortbtn .chev{transition:none}}
+
       .thread{max-height:34vh;overflow-y:auto;display:flex;flex-direction:column;gap:9px;
         padding:2px 2px 6px}
       .tnote{background:#f7f9fc;border:1px solid var(--line);border-radius:11px;
@@ -1069,7 +1136,29 @@ select.assign.none:hover{border-color:#a5342b}
         <select id="fSource"><option value="">Any source</option></select>
         <select id="fOwner"><option value="">Anybody</option>
           <option value="none">Nobody yet</option></select>
+        <!-- Patch 335: when they came in, by India's calendar. -->
+        <select id="fDate" aria-label="When the lead came in">
+          <option value="">All time</option>
+          <option value="today">Today</option>
+          <option value="week">This week</option>
+          <option value="month">This month</option>
+          <option value="lastmonth">Last month</option>
+          <option value="last3">Last 3 months</option>
+          <option value="last6">Last 6 months</option>
+          <option value="year">This year</option>
+        </select>
         <input class="grow" id="fQ" placeholder="Name, number or email">
+        <span class="fbreak" aria-hidden="true"></span>
+        <!-- Patch 335: the order of the book. -->
+        <div class="sortwrap" id="sortWrap">
+          <button type="button" class="sortbtn" id="sortBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sortMenu">
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>
+            <span class="sortk">Sort</span><span class="sortv" id="sortLabel">Newest first</span>
+            <svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="sortmenu" id="sortMenu" role="menu" aria-label="Sort leads" hidden></div>
+        </div>
+        <button type="button" class="clearf" id="clearFilters" hidden>Clear</button>
         <span style="flex:1"></span>
         <!-- Go-live spam test (3 Nov): an administrator's way out of a flood —
              every lead the filters show, archived in one request. Hidden for
@@ -1079,6 +1168,7 @@ select.assign.none:hover{border-color:#a5342b}
         <button type="button" class="btn btn-primary btn-sm" id="addLead">+ Log a lead</button>
       </div>
       <p id="bookNote" hidden style="margin:-4px 0 10px;color:var(--muted);font-size:12.4px"></p>
+      <p id="viewNote" class="viewnote" hidden></p>
 
       <!-- Which of the five counters is holding the book down, and the way
            back out. A filter you cannot see is a filter that makes the screen
@@ -1764,11 +1854,220 @@ const TILES = {
             say: 'Nobody has called' },
 };
 
+/*
+ * Patch 335: the date filter and the Sort menu.
+ *
+ * "When did they come in" is the lead's own creation time (`at`), never the
+ * last call or the last note, read as a calendar day in India — the office's
+ * day, the same as every other date in the application (server/days.js). A
+ * week starts on Monday. "Last 3 months" is this month and the two before it,
+ * so today's leads are in it; "Last 6 months" is this month and the five
+ * before. The server holds the same rules (api.js leadPeriodRange, sortLeads)
+ * for when the book is bigger than the 500 it sends.
+ */
+const IST_MS = 5.5 * 36e5;
+const istDay = t => {
+  const ms = typeof t === 'number' ? t : Date.parse(t);
+  return Number.isFinite(ms) ? new Date(ms + IST_MS).toISOString().slice(0, 10) : '';
+};
+const dayPlus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const PERIOD_LABEL = { today: 'Today', week: 'This week', month: 'This month', lastmonth: 'Last month',
+  last3: 'Last 3 months', last6: 'Last 6 months', year: 'This year' };
+function periodRange(p, now) {
+  const today = istDay(now == null ? Date.now() : now);
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  const first = back => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
+  switch (p) {
+    case 'today': return { from: today, to: today };
+    case 'week': { const wd = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay();
+      return { from: dayPlus(today, -((wd + 6) % 7)), to: today }; }
+    case 'month': return { from: first(0), to: today };
+    case 'lastmonth': return { from: first(1), to: dayPlus(first(0), -1) };
+    case 'last3': return { from: first(2), to: today };
+    case 'last6': return { from: first(5), to: today };
+    case 'year': return { from: today.slice(0, 4) + '-01-01', to: today };
+    default: return null;
+  }
+}
+function inPeriod(l, range) {
+  if (!range) return true;
+  const d = istDay(l.at);
+  return !!d && d >= range.from && d <= range.to;
+}
+
+const SORTS = [
+  { group: 'Date', items: [['newest', 'Newest first'], ['oldest', 'Oldest first']] },
+  { group: 'Follow-ups', items: [['due', 'Follow-up due soonest'], ['overdue', 'Follow-up overdue first'],
+    ['most', 'Most follow-ups'], ['least', 'Least follow-ups']] },
+  { group: 'Lead', items: [['az', 'Name A–Z'], ['za', 'Name Z–A']] },
+];
+const SORT_LABEL = {};
+SORTS.forEach(g => g.items.forEach(([k, t]) => { SORT_LABEL[k] = t; }));
+let SORT = 'newest';
+
+/* When a follow-up is due. A plain day is due when the office opens, 09:30
+   in Hyderabad — the lead watch's rule; a moment is due at that moment. */
+const dueMs = raw => {
+  const v = String(raw || '').trim();
+  if (!v) return NaN;
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v + 'T09:30:00+05:30') : Date.parse(v);
+};
+const isOpenLead = l => l.status !== 'converted' && l.status !== 'lost';
+/* Overdue, in two kinds: [0, when] an open lead whose follow-up date has
+   passed — a call somebody promised; [1, when] one nobody has spoken to that
+   came in a day or more ago — the red "Not called" row. null: not overdue. */
+function overdueKind(l, now) {
+  if (!isOpenLead(l)) return null;
+  const d = dueMs(l.nextAt);
+  if (Number.isFinite(d)) return d < now ? [0, d] : null;
+  const at = Date.parse(l.at) || 0;
+  return !l.internal && !l.followUps && now - at >= 864e5 ? [1, at] : null;
+}
+function sortRows(rows, how, now) {
+  now = now == null ? Date.now() : now;
+  const at = l => Date.parse(l.at) || 0;
+  const newest = (a, b) => at(b) - at(a) || b.id - a.id;
+  const today = istDay(now);
+  const byName = dir => (a, b) => {
+    const x = String(a.name || '').trim(), y = String(b.name || '').trim();
+    if (!x !== !y) return x ? -1 : 1;   // nameless leads last, either way round
+    return dir * x.localeCompare(y, 'en', { sensitivity: 'base' }) || newest(a, b);
+  };
+  const keyed = (g) => (a, b) => { const x = g(a), y = g(b); return x[0] - y[0] || x[1] - y[1] || newest(a, b); };
+  const cmp = {
+    newest,
+    oldest: (a, b) => at(a) - at(b) || a.id - b.id,
+    most: (a, b) => (b.followUps || 0) - (a.followUps || 0) || newest(a, b),
+    least: (a, b) => (a.followUps || 0) - (b.followUps || 0) || newest(a, b),
+    az: byName(1), za: byName(-1),
+    /* What is coming up, earliest first; then what is already late, most
+       recent first; then leads with no follow-up date at all. */
+    due: keyed(l => { const d = dueMs(l.nextAt); if (!isOpenLead(l) || !Number.isFinite(d)) return [2, 0];
+      return istDay(d) >= today ? [0, d] : [1, -d]; }),
+    /* Missed follow-up dates, longest overdue first; then leads nobody has
+       called, oldest first; then whatever is due next; then the rest. */
+    overdue: keyed(l => { const o = overdueKind(l, now); if (o) return o;
+      const d = dueMs(l.nextAt); return isOpenLead(l) && Number.isFinite(d) ? [2, d] : [3, 0]; }),
+  }[how] || newest;
+  return rows.slice().sort(cmp);
+}
+
+/* The view — every filter and the order — kept for this browser tab, so
+   opening a student or the Leads command and coming back lands on the same
+   book. sessionStorage can be missing or refuse; then it is simply not kept. */
+const VIEW_KEY = 'glv.leads.view.1';
+function saveView() {
+  try {
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify({
+      status: $('#fStatus').value === 'archived' ? '' : $('#fStatus').value,
+      source: $('#fSource').value, owner: $('#fOwner').value, date: $('#fDate').value,
+      q: $('#fQ').value, sort: SORT, tile, page: PAGE_AT.lead || 0,
+    }));
+  } catch (e) { /* not kept */ }
+}
+let viewRestored = false;
+function restoreView() {
+  if (viewRestored) return;
+  viewRestored = true;
+  let v = null;
+  try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch (e) { v = null; }
+  if (!v || typeof v !== 'object') return;
+  const set = (sel, val) => { const el = $(sel); if (el && val != null && [...el.options].some(o => o.value === String(val))) el.value = String(val); };
+  set('#fStatus', v.status); set('#fSource', v.source); set('#fOwner', v.owner); set('#fDate', v.date);
+  if (typeof v.q === 'string') $('#fQ').value = v.q.slice(0, 120);
+  if (SORT_LABEL[v.sort]) SORT = v.sort;
+  if (v.tile && TILES[v.tile]) tile = v.tile;
+  PAGE_AT.lead = Math.max(0, Number(v.page) || 0);
+}
+const filtersActive = () => !!($('#fStatus').value || $('#fSource').value || $('#fOwner').value
+  || $('#fDate').value || $('#fQ').value.trim() || (tile && tile !== 'all'));
+
+function clearFilters() {
+  ['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(s => { $(s).value = ''; });
+  $('#fQ').value = '';
+  tile = '';
+  SORT = 'newest';
+  PAGE_AT.lead = 0;
+  closeSort();
+  if (ARCHIVED || SERVER_VIEW) { ARCHIVED = false; return load(); }
+  paint();
+}
+
+/* The Sort menu. Built once from SORTS; one item is ticked. */
+function drawSortMenu() {
+  const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  $('#sortMenu').innerHTML = SORTS.map(g => '<h6>' + esc(g.group) + '</h6>' + g.items.map(([k, t]) =>
+    '<button type="button" role="menuitemradio" data-sort="' + k + '" aria-checked="' + (k === SORT) + '" tabindex="-1">'
+    + '<span>' + esc(t) + '</span>' + tick + '</button>').join('')).join('');
+}
+function openSort() {
+  const m = $('#sortMenu'), b = $('#sortBtn');
+  drawSortMenu();
+  m.hidden = false;
+  m.classList.remove('flip');
+  const r = m.getBoundingClientRect();
+  if (r.right > (window.innerWidth || document.documentElement.clientWidth) - 8) m.classList.add('flip');
+  b.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => m.classList.add('show'));
+  const on = m.querySelector('[aria-checked="true"]') || m.querySelector('[data-sort]');
+  if (on) on.focus();
+}
+function closeSort(refocus) {
+  const m = $('#sortMenu'), b = $('#sortBtn');
+  if (!m || m.hidden) return;
+  m.classList.remove('show');
+  m.hidden = true;
+  b.setAttribute('aria-expanded', 'false');
+  if (refocus) b.focus();
+}
+function pickSort(k) {
+  if (!SORT_LABEL[k]) return;
+  SORT = k;
+  PAGE_AT.lead = 0;
+  closeSort(true);
+  /* A book bigger than the 500 sent is re-asked in the new order. */
+  if (needServer()) return load();
+  paint();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#sortBtn')) { return $('#sortMenu').hidden ? openSort() : closeSort(); }
+  const it = e.target.closest('#sortMenu [data-sort]');
+  if (it) return pickSort(it.dataset.sort);
+  if (!e.target.closest('#sortWrap')) closeSort();
+  if (e.target.closest('#clearFilters') || e.target.closest('[data-clear-filters]')) clearFilters();
+});
+document.addEventListener('keydown', e => {
+  const m = $('#sortMenu');
+  if (!m || m.hidden) return;
+  if (e.key === 'Escape') { e.stopPropagation(); return closeSort(true); }
+  if (e.key === 'Tab') return closeSort();
+  const items = [...m.querySelectorAll('[data-sort]')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+    if (n) n.focus();
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault(); (e.key === 'Home' ? items[0] : items[items.length - 1]).focus();
+  }
+}, true);
+
+/* Patch 335: the book the server sent was cut at 500 — then the date window
+   and the order are asked of the server, so the right 500 come back. */
+let SERVER_VIEW = '';
+const serverWant = () => { const w = ($('#fDate').value || '') + '|' + (SORT === 'newest' ? '' : SORT); return w === '|' ? '' : w; };
+function needServer() {
+  const want = serverWant();
+  return (TOTAL > LEADS.length || SERVER_VIEW !== '') && want !== SERVER_VIEW;
+}
+
 function shown() {
   const st = $('#fStatus').value, sr = $('#fSource').value, ow = $('#fOwner').value;
   const q = $('#fQ').value.trim().toLowerCase();
   const t = TILES[tile];
-  return LEADS.filter(l => {
+  const range = periodRange($('#fDate').value);
+  return sortRows(LEADS.filter(l => {
+    if (!inPeriod(l, range)) return false;
     if (t && !t.test(l)) return false;
     if (st && st !== 'archived' && l.status !== st) return false;
     if (sr === 'how:signup' && l.how !== 'signup') return false;
@@ -1778,7 +2077,7 @@ function shown() {
     if (q && !((l.name || '') + ' ' + (l.phone || '') + ' ' + (l.email || '') + ' ' + (l.ref || '') + ' ' + String(l.ref || '').replace(/\D/g, '').replace(/^0+/, ''))
       .toLowerCase().includes(q)) return false;
     return true;
-  });
+  }), SORT);
 }
 
 /* CNS-03: the list is active counsellors only (the server sends no
@@ -1862,9 +2161,13 @@ function paint() {
      because pressing a tile has to open exactly the rows it counted. The two
      used to differ in one place that mattered: "Follow-ups logged" was every
      note ever written, so two notes against one lead read as two leads. */
+  /* Patch 335: the counters count the date window chosen — "This month"
+     shows this month's leads, open, followed up, converted. */
+  const range = periodRange($('#fDate').value);
+  const inRange = LEADS.filter(l => inPeriod(l, range));
   Object.keys(TILES).forEach(k => {
     const el = $('#k' + k[0].toUpperCase() + k.slice(1));
-    if (el) el.textContent = LEADS.filter(TILES[k].test).length;
+    if (el) el.textContent = inRange.filter(TILES[k].test).length;
   });
 
   $$('.outgo').forEach(b => b.classList.toggle('on', b.dataset.tile === tile));
@@ -1874,6 +2177,25 @@ function paint() {
 
   const rows = shown();
   $('#nBook').textContent = rows.length;
+
+  /* Patch 335: which filters are narrowing the book, marked; the order on the
+     Sort button; a way back to everything; and the count, in words. */
+  ['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(sel => { const el = $(sel); if (el) el.classList.toggle('on', !!el.value); });
+  $('#sortLabel').textContent = SORT_LABEL[SORT] || 'Newest first';
+  $('#sortBtn').classList.toggle('on', SORT !== 'newest');
+  const active = filtersActive();
+  $('#clearFilters').hidden = !(active || SORT !== 'newest');
+  const vn = $('#viewNote');
+  if (vn) {
+    vn.hidden = !active && SORT === 'newest';
+    if (!vn.hidden) {
+      const base = range ? inRange.length : LEADS.length;
+      vn.innerHTML = 'Showing <b>' + rows.length + '</b> of ' + base + ' lead' + (base === 1 ? '' : 's')
+        + (range ? ' that came in <b>' + esc(PERIOD_LABEL[$('#fDate').value].toLowerCase()) + '</b>' : '')
+        + ' \u00b7 ' + esc(SORT_LABEL[SORT]);
+    }
+  }
+  saveView();
   /* Go-live spam test (3 Nov): the server sends the newest 500; when the book
      is bigger than that, say so — a flood pushing the real leads past the edge
      must not be silent. And the administrator's bulk Archive, for what the
@@ -1936,10 +2258,26 @@ function paint() {
           : '<span class="lnocall' + (cold ? ' cold' : '') + '">' + (cold ? 'Not called' : 'Call today') + '</span>')) + '</td>'
       + '<td><span class="lwhen">' + fmtWhen(l.at) + '</span><span class="lsub">' + ago(l.at) + '</span></td></tr>';
   }).join('')
-    || '<tr><td colspan="6" style="padding:22px;color:var(--muted)">'
-       + (LEADS.length ? 'Nothing matches those filters.' : 'Nothing yet.') + '</td></tr>';
+    || '<tr><td colspan="6" style="padding:0">' + emptyState(range) + '</td></tr>';
 
   bars();
+}
+
+/* Patch 335: an empty book says why, and offers the way back. */
+function emptyState(range) {
+  const icon = '<span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>';
+  if (!LEADS.length) {
+    return '<div class="lempty">' + icon + '<b>No leads yet</b><p>Enquiries from the website, the chat box, '
+      + 'WhatsApp and the leads you log by hand will appear here.</p></div>';
+  }
+  const only = range && !$('#fStatus').value && !$('#fSource').value && !$('#fOwner').value
+    && !$('#fQ').value.trim() && !(tile && tile !== 'all');
+  const when = range ? PERIOD_LABEL[$('#fDate').value].toLowerCase() : '';
+  return '<div class="lempty">' + icon
+    + '<b>' + (only ? 'No leads came in ' + esc(when) : 'No leads match these filters') + '</b>'
+    + '<p>' + (only ? 'Try a longer period, or see every lead.'
+      : 'Try removing a filter or searching for something else' + (range ? ', or widen the period from ' + esc(when) : '') + '.') + '</p>'
+    + '<button type="button" class="btn btn-sm" data-clear-filters>Clear filters</button></div>';
 }
 
 function bars() {
@@ -2488,7 +2826,15 @@ async function open_(id) {
 let ARCHIVED = false;
 let TOTAL = 0;
 async function load() {
-  const r = await api('GET', '/api/staff/leads' + (ARCHIVED && ROLE === 'admin' ? '?archived=1' : ''));
+  /* Patch 335: the date window and the order go to the server only when the
+     book is bigger than the 500 it sends (see needServer). */
+  const qs = [];
+  if (ARCHIVED && ROLE === 'admin') qs.push('archived=1');
+  const firstLoad = !viewRestored;
+  const sv = (TOTAL > LEADS.length || SERVER_VIEW) ? serverWant() : '';
+  if (sv) { const [pd, so] = sv.split('|'); if (pd) qs.push('period=' + encodeURIComponent(pd)); if (so) qs.push('sort=' + encodeURIComponent(so)); }
+  const r = await api('GET', '/api/staff/leads' + (qs.length ? '?' + qs.join('&') : ''));
+  SERVER_VIEW = sv;
   LEADS = r.leads;
   TOTAL = Number(r.total || LEADS.length);
   SUM = r.summary;
@@ -2506,6 +2852,11 @@ async function load() {
   const owners = new Map(PEOPLE.map(p => [String(p.id), p.name]));
   LEADS.forEach(l => { if (l.ownerId && !owners.has(String(l.ownerId))) owners.set(String(l.ownerId), l.owner || 'Administrator'); });
   fill('#fOwner', [...owners].map(([v, t]) => ({ v, t })));
+  /* Patch 335: the view this tab last had, once the lists are filled. */
+  restoreView();
+  /* A big book seen for the first time with a remembered date or order is
+     asked again for the right 500. */
+  if (firstLoad && !SERVER_VIEW && TOTAL > LEADS.length && serverWant()) return load();
   paint();
 }
 
@@ -2538,7 +2889,7 @@ document.addEventListener('click', e => {
 /* Any change to the filters puts them back on the first page. Narrowing a
    list while standing on page five and being shown an empty table is the
    commonest way paging goes wrong. */
-['#fStatus', '#fSource', '#fOwner'].forEach(s =>
+['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(s =>
   document.addEventListener('change', e => {
     if (e.target.matches(s)) {
       PAGE_AT.lead = 0;
@@ -2548,6 +2899,8 @@ document.addEventListener('click', e => {
         load();
         return;
       }
+      /* Patch 335: a big book is re-asked for the period chosen. */
+      if (s === '#fDate' && needServer()) { load(); return; }
       paint();
     }
   }));

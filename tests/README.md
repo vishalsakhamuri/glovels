@@ -121,6 +121,7 @@ A full run is seventy-odd suites and takes about half an hour.
 | `shortlisttest.js` | The counsellor running the student's list, which is the day-to-day work of the business. |
 | `assigntest.js` | Who is doing this one, asked on each of the three screens where work arrives. |
 | `leadtest.js` | Every enquiry in one place, with where it came from and what happened to it. |
+| `leadsortdatetest.js` | Patch 335: the Leads date filter (India's calendar, edges at midnight and month ends) and the Sort menu, with every other filter, paging, coming back, Clear, the server's 500-cap order, and phones. Run with `./tests/srv.sh 8099 && node tests/leadsortdatetest.js`. |
 | `alerttest.js` | What needs doing and who by — the four things that used to go wrong quietly. |
 | `guidetest.js` | Reading the conversations, and guiding the counsellor having them. |
 | `booktest.js` | The agency's book: filter, close, remove — and what the screen must never say. |

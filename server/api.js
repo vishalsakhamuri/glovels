@@ -12091,17 +12091,113 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return rows.filter(e => Number(e.owner_id) === Number(s.id) || (!e.owner_id && inScope(e)));
   };
 
+  /*
+   * Patch 335: the date filter and the Sort menu on the Leads screen.
+   *
+   * The screen filters and sorts the book it already holds, so changing one
+   * is instant. The server only needs to know when the book is bigger than
+   * the 500 it sends: then ?period= and ?sort= decide WHICH 500, so "Oldest
+   * first" or "Last month" on a big book shows the right leads rather than
+   * the oldest of the newest 500. The same rules as leads.html (LEAD_PERIODS,
+   * LEAD_SORTS); tests/leadsortdatetest.js holds the two to each other.
+   *
+   * Calendar days are India's (DAYS.istDay), like every other date here. A
+   * week starts on Monday. "Last 3 months" is this month and the two before
+   * it; "Last 6 months" this month and the five before.
+   */
+  const LEAD_PERIODS = ['all', 'today', 'week', 'month', 'lastmonth', 'last3', 'last6', 'year'];
+  const LEAD_SORTS = ['newest', 'oldest', 'due', 'overdue', 'most', 'least', 'az', 'za'];
+  function leadPeriodRange(p, now) {
+    const today = DAYS.istDay(now);
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+    const first = back => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
+    switch (p) {
+      case 'today': return { from: today, to: today };
+      case 'week': {
+        const wd = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay();
+        return { from: DAYS.addDays(today, -((wd + 6) % 7)), to: today };
+      }
+      case 'month': return { from: first(0), to: today };
+      case 'lastmonth': return { from: first(1), to: DAYS.addDays(first(0), -1) };
+      case 'last3': return { from: first(2), to: today };
+      case 'last6': return { from: first(5), to: today };
+      case 'year': return { from: today.slice(0, 4) + '-01-01', to: today };
+      default: return null;
+    }
+  }
+  /* When a follow-up is due, in milliseconds. A plain day is due when the
+     office opens (the lead watch's own rule); a moment is due at that moment. */
+  const leadDueMs = (raw, S) => {
+    const v = String(raw || '').trim();
+    if (!v) return NaN;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return Date.parse(v + 'T' + ((S && S.from) || '09:30') + ':00+05:30');
+    return Date.parse(v);
+  };
+  function sortLeads(list, how, now, S) {
+    const at = l => Date.parse(l.at) || 0;
+    const newest = (a, b) => at(b) - at(a) || b.id - a.id;
+    const open = l => l.status !== 'converted' && l.status !== 'lost';
+    /* Overdue, in two kinds: [0, when] a follow-up date that has passed;
+       [1, when] nobody has spoken to them and they came in a day or more ago
+       (the red "Not called" row). null: not overdue. */
+    const overdueKind = l => {
+      if (!open(l)) return null;
+      const d = leadDueMs(l.nextAt, S);
+      if (Number.isFinite(d)) return d < now ? [0, d] : null;
+      return !l.internal && !l.followUps && now - at(l) >= DAY ? [1, at(l)] : null;
+    };
+    const today = DAYS.istDay(now);
+    const byName = dir => (a, b) => {
+      const x = String(a.name || '').trim(), y = String(b.name || '').trim();
+      if (!x !== !y) return x ? -1 : 1;
+      return dir * x.localeCompare(y, 'en', { sensitivity: 'base' }) || newest(a, b);
+    };
+    const cmp = {
+      newest,
+      oldest: (a, b) => at(a) - at(b) || a.id - b.id,
+      most: (a, b) => b.followUps - a.followUps || newest(a, b),
+      least: (a, b) => a.followUps - b.followUps || newest(a, b),
+      az: byName(1), za: byName(-1),
+      /* Due soonest: what is coming up, earliest first; then what is already
+         late, latest first; then leads with no date. */
+      due: (a, b) => {
+        const g = l => { const d = leadDueMs(l.nextAt, S); if (!open(l) || !Number.isFinite(d)) return [2, 0];
+          return DAYS.istDay(d) >= today ? [0, d] : [1, -d]; };
+        const x = g(a), y = g(b);
+        return x[0] - y[0] || x[1] - y[1] || newest(a, b);
+      },
+      /* Overdue first: missed follow-up dates, longest overdue first; then
+         leads nobody has called, oldest first; then what is due next. */
+      overdue: (a, b) => {
+        const g = l => { const o = overdueKind(l); if (o) return o;
+          const d = leadDueMs(l.nextAt, S); return open(l) && Number.isFinite(d) ? [2, d] : [3, 0]; };
+        const x = g(a), y = g(b);
+        return x[0] - y[0] || x[1] - y[1] || newest(a, b);
+      },
+    }[how] || newest;
+    return list.slice().sort(cmp);
+  }
+
   route('GET', '/api/staff/leads', leadsOnly(async (req, res, s) => {
     const counts = db.leadNoteCounts();
     const people = peopleMap();
+    const qs = url.parse(req.url, true).query;
     /* Patch 172 (item 7): ?archived=1 is the administrator's Archived filter —
        the leads taken out of the book, each with Restore. Everybody else, and
        the default, is the book without them. */
     const wantArchived = s.role === 'admin'
-      && /^(1|yes|true)$/i.test(String(url.parse(req.url, true).query.archived || ''));
+      && /^(1|yes|true)$/i.test(String(qs.archived || ''));
     const rows = wantArchived ? db.archivedEnquiries() : leadBook(s);
     const internal = db.internalEnquiryTest();
     const leads = rows.map(e => leadShape(e, counts, people, internal));
+    /* Patch 335: which 500, when there are more than 500. The summary below
+       stays the whole book; only the list sent is narrowed and ordered. */
+    let list = leads;
+    const period = LEAD_PERIODS.includes(String(qs.period || '')) ? String(qs.period) : 'all';
+    const sort = LEAD_SORTS.includes(String(qs.sort || '')) ? String(qs.sort) : 'newest';
+    const range = leadPeriodRange(period, Date.now());
+    if (range) list = list.filter(l => { const d = DAYS.istDay(l.at); return d >= range.from && d <= range.to; });
+    if (sort !== 'newest') list = sortLeads(list, sort, Date.now(), LW ? LW.settings() : null);
 
     /* The summary the office asks for, counted here so every screen showing it
        shows the same numbers. */
@@ -12123,13 +12219,14 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
     return json(res, 200, {
       archivedView: wantArchived,
+      period, sort,
       archivedCount: s.role === 'admin' ? db.archivedEnquiries().length : 0,
       /* Go-live spam test (3 Nov): the screen shows at most this many, newest
          first — and SAYS how many there are, so a flood that pushes the real
          leads past the edge is visible rather than silent. */
-      leads: leads.slice(0, 500),
-      total: leads.length,
-      shown: Math.min(500, leads.length),
+      leads: list.slice(0, 500),
+      total: list.length,
+      shown: Math.min(500, list.length),
       /* The same list peopleMap() accepts as an owner. These disagreed: a lead
          could be owned by an administrator and the dropdown that assigns one
          did not list any, so an admin-owned lead showed as unassigned and
