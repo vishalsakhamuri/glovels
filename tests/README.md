@@ -122,6 +122,7 @@ A full run is seventy-odd suites and takes about half an hour.
 | `assigntest.js` | Who is doing this one, asked on each of the three screens where work arrives. |
 | `leadtest.js` | Every enquiry in one place, with where it came from and what happened to it. |
 | `leadsortdatetest.js` | Patch 335: the Leads date filter (India's calendar, edges at midnight and month ends) and the Sort menu, with every other filter, paging, coming back, Clear, the server's 500-cap order, and phones. Run with `./tests/srv.sh 8099 && node tests/leadsortdatetest.js`. |
+| `slaswitchtest.js` | Patch 336: the office's SLA clocks switch (Command centre → Set SLAs) and no Late on the work board. Real late work, switched off on the screen: nothing late on the Command centre, Students tab, Leads command, counsellor screen, tasks, conversations, the 10am sweep or the lead watch; limits kept; back on restores it. Own server (8336). |
 | `alerttest.js` | What needs doing and who by — the four things that used to go wrong quietly. |
 | `guidetest.js` | Reading the conversations, and guiding the counsellor having them. |
 | `booktest.js` | The agency's book: filter, close, remove — and what the screen must never say. |

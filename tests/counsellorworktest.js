@@ -136,8 +136,9 @@ const login = async (email) => {
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
     check('the board is on the Command centre, above the queues', /All work in the company/.test(await p.textContent('#workH')));
     const tiles = await p.$$eval('#wsum button', bs => bs.map(x => x.textContent));
-    check('patch 300: with completed today and completed yesterday among the totals', tiles.length === 7 && /Completed today/.test(tiles[4]) && tiles[4].startsWith(String(WBn.doneToday)) && /Completed yesterday/.test(tiles[5]), tiles.join(' | '));
-    check('with the totals first: all, done, remaining, late', tiles.length === 7 && tiles[0].startsWith(String(WBn.total)) && /Remaining/.test(tiles[2]), tiles.join(' | '));
+    /* Patch 336: the board has no Late tile ("Late should not be displayed"). */
+    check('patch 300: with completed today and completed yesterday among the totals', tiles.length === 6 && /Completed today/.test(tiles[3]) && tiles[3].startsWith(String(WBn.doneToday)) && /Completed yesterday/.test(tiles[4]), tiles.join(' | '));
+    check('with the totals first: all, done, remaining — and no Late', tiles.length === 6 && tiles[0].startsWith(String(WBn.total)) && /Remaining/.test(tiles[2]) && !tiles.some(t => /Late/.test(t)), tiles.join(' | '));
     const wh = await p.textContent('#wbHead');
     check('a column for each kind of work', /Applications/.test(wh) && /CV/.test(wh) && /SOP/.test(wh) && /Documents/.test(wh) && /Visa/.test(wh), wh);
     check('a row for each person and one for the whole company', (await p.$$('#wbBody tr[data-wp]')).length === WBn.people.length && /Whole company/.test(await p.textContent('#wbFoot')));

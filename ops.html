@@ -57,7 +57,7 @@ button{font:inherit;color:inherit}
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px}
 .hello h1{font:800 clamp(26px,3.2vw,38px)/1.05 var(--disp);letter-spacing:-.025em;margin:0}
 .hello p{margin:8px 0 0;color:var(--ink-2);font-size:15px;max-width:62ch}
-.hello p b{color:var(--late)}
+.hello p b{color:var(--ok)}   /* patch 336: the top reports work done, in green */
 .clock{display:flex;align-items:center;gap:14px}
 .clock .t{font:700 15px/1.2 var(--disp);text-align:right}
 .clock .t small{display:block;font:500 12px var(--sans);color:var(--mute)}
@@ -169,6 +169,18 @@ tr:last-child td{border-bottom:0}
 .slaf{display:grid;gap:10px;padding:6px 6px 20px}
 .slaf h3{margin:14px 0 2px;font:800 15px var(--disp)}
 .slaf p{margin:0 0 4px;color:var(--mute);font-size:12.5px}
+.slaw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;margin:0 0 6px;
+  border:1px solid var(--rule);border-radius:14px;background:#f7f9fc}
+.slaw b{display:block;font:800 15px/1.3 var(--sans);color:var(--ink)}
+.slaw small{display:block;margin-top:4px;font:500 13px/1.45 var(--sans);color:var(--muted)}
+.slaw .sw{flex:none;width:58px;height:32px}
+.slaw .sw::after{top:4px;left:4px;width:24px;height:24px}
+.slaw .sw[aria-checked="true"]::after{transform:translateX(26px)}
+.slaw .sw:focus-visible{outline:0;box-shadow:0 0 0 4px rgba(201,162,75,.35)}
+.slaf.clocks-off .slar,.slaf.clocks-off h3:not(.keep),.slaf.clocks-off > p{opacity:.55}
+.slaf .offnote{margin:4px 0 8px;font:600 12.5px/1.45 var(--sans);color:var(--muted)}
+/* Patch 336: SLA clocks off — no SLA words, columns or filters anywhere. */
+body.sla-off .q .sla,body.sla-off .slacol{display:none}
 .slar{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
 .slar b{display:block;font-size:13.5px}
 .slar small{color:var(--mute);font-size:12px}
@@ -229,7 +241,7 @@ body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error){display:none
 .stg.k-departed,.stg.k-service{background:#dff3ea;color:#14603a}
 .pw{display:inline-block;border-radius:6px;padding:2px 8px;font:700 11px var(--sans);white-space:nowrap}
 .pw.student{background:#fdecea;color:#a12a22}.pw.counsellor{background:#fde8e8;color:#b42318}.pw.university,.pw.consulate{background:#eef2f8;color:#33465f}.pw.office{background:#fbf0d6;color:#8a5a00}
-.wsum{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.wsum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .wsum button{border:1px solid var(--rule);border-radius:14px;padding:14px 16px;background:var(--panel);text-align:left;cursor:pointer;font:inherit;color:inherit}
 .wsum button:hover{border-color:var(--navy)}
 .wsum b{display:block;font:800 28px/1 var(--disp)}
@@ -254,7 +266,7 @@ body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error){display:none
 .wbar{display:block;height:4px;border-radius:2px;background:#e6ebf2;margin-top:6px;overflow:hidden}
 .wbar i{display:block;height:100%;background:var(--ok)}
 .wnote{margin:8px 2px 0;font:500 12px/1.5 var(--sans);color:var(--muted)}
-@media (max-width:1250px){.wsum{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1250px){.wsum{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.wsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wsum .day{background:#f3f8ff;border-color:#c9dcf5}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 0 10px;flex:0 0 100%;width:100%}
@@ -424,7 +436,7 @@ body.open{overflow:hidden}
       </div>
       <div class="clock">
         <div class="t"><span id="now">—</span><small id="upd">India time</small></div>
-        <div class="gauge" title="Share of open work inside its SLA">
+        <div class="gauge" title="Share of all work done">
           <svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="fg" id="gfg" cx="32" cy="32" r="27" stroke-dasharray="169.6" stroke-dashoffset="169.6"/></svg>
           <b id="gnum">—</b>
         </div>
@@ -502,7 +514,7 @@ body.open{overflow:hidden}
     <p class="wnote">Waiting is how long since the student wrote and nobody answered. <b>Guide</b> writes a note to the counsellor about this student that the student never sees.</p>
     </div>
 
-    <div class="sec"><h2>Queues and SLAs</h2><p>Click a queue to see who is waiting, worst first.</p></div>
+    <div class="sec"><h2 id="queuesH">Queues and SLAs</h2><p>Click a queue to see who is waiting, worst first.</p></div>
     <div class="lanes" id="lanes">
       <div><div class="sk"></div><div class="sk"></div></div><div><div class="sk"></div><div class="sk"></div></div>
       <div><div class="sk"></div><div class="sk"></div></div><div><div class="sk"></div><div class="sk"></div></div>
@@ -518,7 +530,7 @@ body.open{overflow:hidden}
 
     <div class="sec"><h2 id="crewH">Counsellors</h2><p>Click a person or any number to see the work behind it. Click a heading to sort.</p></div>
     <div class="crew"><table>
-      <thead><tr><th data-sort="name">Counsellor</th><th data-sort="health">Status</th><th data-sort="students">Students</th><th data-sort="doneAll">Done</th><th data-sort="doneWeek">Done, 7 days</th><th data-sort="open">Remaining</th><th data-sort="late">Late steps</th><th data-sort="oldestLateDays">Oldest late</th><th data-sort="waitingMessages">Replies owed</th><th data-sort="longestWaitHours">Longest wait</th><th data-sort="docs">Docs to check</th><th data-sort="onTime">On time</th></tr></thead>
+      <thead><tr><th data-sort="name">Counsellor</th><th data-sort="health" class="slacol">Status</th><th data-sort="students">Students</th><th data-sort="doneAll">Done</th><th data-sort="doneWeek">Done, 7 days</th><th data-sort="open">Remaining</th><th data-sort="late" class="slacol">Late steps</th><th data-sort="oldestLateDays" class="slacol">Oldest late</th><th data-sort="waitingMessages">Replies owed</th><th data-sort="longestWaitHours">Longest wait</th><th data-sort="docs">Docs to check</th><th data-sort="onTime" class="slacol">On time</th></tr></thead>
       <tbody id="crew"><tr><td colspan="12"><div class="sk" style="height:40px"></div></td></tr></tbody>
     </table></div>
   </main>
@@ -576,6 +588,12 @@ body.open{overflow:hidden}
   /* ------------------------------------------------------------ words */
   function hours(h) { h = Math.max(0, Math.round(h)); return h < 48 ? h + ' h' : Math.round(h / 24) + ' days'; }
   function timerOf(r) {
+    /* Patch 336: SLA clocks off — how long, never how late. */
+    if (DATA && DATA.slaOn === false) {
+      if (r.timer) return { big: r.timer.big, small: 'waiting' };
+      if (r.ageHours != null) return { big: hours(r.ageHours) + ' waiting', small: r.since ? 'since ' + nice(r.since) : 'waiting' };
+      return { big: r.status === 'done' ? 'Done' : 'Open', small: r.status === 'doing' ? 'in hand' : r.status === 'done' ? '' : 'to do' };
+    }
     if (r.timer) return r.timer;                 // a lead: minutes, on the lead watch's clock
     if (r.overHours != null) {
       return r.state === 'late'
@@ -599,20 +617,25 @@ body.open{overflow:hidden}
   /* ------------------------------------------------------------ top */
   function paintTop(d) {
     $('#hello').textContent = greet(d.me.name);
-    var late = d.headline.late, worstQ = d.queues.filter(function (q) { return q.late; })
-      .sort(function (a, b) { return b.late - a.late; })[0];
-    var behind = d.counsellors.filter(function (c) { return c.health === 'behind'; });
+    /* Patch 336 (owner, 30 Nov: "Late should not be displayed"): the top of
+       the Command centre says how much of the work is done, not how much is
+       late — in both states of the SLA switch. The ring is the share done. */
+    document.body.classList.toggle('sla-off', d.slaOn === false);
+    $('#queuesH').textContent = d.slaOn === false ? 'Queues' : 'Queues and SLAs';
+    var W = d.work || { total: 0, done: 0, remaining: 0, byKind: {}, kinds: [] };
+    var pile = (W.kinds || []).map(function (k) { return { label: k.label, n: (W.byKind[k.key] || {}).remaining || 0 }; })
+      .sort(function (a, b) { return b.n - a.n; })[0];
     var s;
-    if (!d.headline.open) s = 'Nothing is waiting on anybody. Every queue is clear.';
-    else if (!late) s = 'All ' + d.headline.open + ' open items are inside their SLA. ' + (d.headline.waitingReply ? d.headline.waitingReply + ' students are waiting for a reply.' : '');
-    else s = '<b>' + late + (late === 1 ? ' item is' : ' items are') + ' past the SLA.</b> '
-      + (worstQ ? 'The most are in ' + esc(worstQ.label.toLowerCase()) + ' (' + worstQ.late + '). ' : '')
-      + (behind.length ? esc(behind.map(function (c) { return c.name.split(' ')[0]; }).join(', ')) + (behind.length === 1 ? ' is' : ' are') + ' behind.' : '');
+    if (!W.total) s = d.headline.open ? d.headline.open + ' open items across the office.' : 'Nothing is waiting on anybody. Every queue is clear.';
+    else if (!W.remaining) s = '<b>All ' + W.total + ' pieces of work are done.</b>';
+    else s = '<b>' + W.done + ' of ' + W.total + ' pieces of work are done.</b> ' + W.remaining + ' remaining'
+      + (pile && pile.n ? ' \u2014 ' + esc(pile.label.toLowerCase()) + ' ' + (/s$/i.test(pile.label) ? 'are' : 'is') + ' the biggest pile.' : '.');
     $('#summary').innerHTML = s;
-    var pct = d.headline.onTrack, C = 169.6;
+    var pct = W.total ? Math.round(100 * W.done / W.total) : 0, C = 169.6;
     var g = $('#gfg'); g.style.strokeDashoffset = String(C - C * pct / 100);
-    g.style.stroke = pct >= 90 ? 'var(--ok)' : pct >= 70 ? 'var(--soon)' : 'var(--late)';
+    g.style.stroke = 'var(--ok)';
     $('#gnum').textContent = pct + '%';
+    $('.gauge').title = 'Share of all work done';
     $('#upd').textContent = 'Updated ' + new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
     if (!d.admin) { $('#crewH').textContent = 'Your numbers'; }
   }
@@ -682,6 +705,13 @@ body.open{overflow:hidden}
       var qs = d.queues.filter(function (q) { return q.group === L.key; });
       return '<div class="lane"><h3><i></i>' + esc(L.label) + '</h3>' + qs.map(function (q) {
         var ok = q.total - q.late - q.soon;
+        /* Patch 336: SLA clocks off — a queue is a count of what is waiting. */
+        if (DATA && DATA.slaOn === false) {
+          return '<button type="button" class="q' + (q.total ? '' : ' zero') + '" data-q="' + esc(q.key) + '">'
+            + '<div class="row1"><div><div class="name">' + esc(q.label) + '</div></div><div class="n">' + q.total + '</div></div>'
+            + '<div class="foot">' + (q.total ? '<span class="tag">' + q.total + ' waiting</span>' : '<span class="tag o">Clear</span>') + '</div>'
+            + '<span class="qgo">' + (q.total ? 'See ' + q.total + (q.total === 1 ? ' item' : ' items') : 'Open') + ' <i aria-hidden="true">\u2192</i></span></button>';
+        }
         return '<button type="button" class="q' + (q.late ? ' is-late' : '') + (q.total ? '' : ' zero') + '" data-q="' + esc(q.key) + '">'
           + '<div class="row1"><div><div class="name">' + esc(q.label) + '</div><div class="sla">SLA ' + esc(q.sla) + '</div></div><div class="n">' + q.total + '</div></div>'
           + '<div class="bar" aria-hidden="true"><i class="l" style="flex-grow:' + q.late + '"></i><i class="s" style="flex-grow:' + q.soon + '"></i><i class="o" style="flex-grow:' + (q.total ? ok : 1) + '"></i></div>'
@@ -792,20 +822,20 @@ body.open{overflow:hidden}
      each cell says done of total, and what is left. */
   function wCell(owner, kind, t, cls) {
     if (!t || !t.total) return '<td class="wc none' + (cls ? ' ' + cls : '') + '">\u2013</td>';
-    return '<td class="wc' + (cls ? ' ' + cls : '') + '" data-wk="' + owner + '|' + kind + '" title="' + t.done + ' done, ' + t.remaining + ' remaining' + (t.late ? ', ' + t.late + ' late' : '') + '">'
+    return '<td class="wc' + (cls ? ' ' + cls : '') + '" data-wk="' + owner + '|' + kind + '" title="' + t.done + ' done, ' + t.remaining + ' remaining">'
       + '<b>' + t.done + '</b><span class="of"> / ' + t.total + '</span>'
-      + '<small>' + (t.remaining ? t.remaining + ' left' + (t.late ? ' \u00b7 <span class="lt">' + t.late + ' late</span>' : '') : 'all done') + '</small></td>';
+      + '<small>' + (t.remaining ? t.remaining + ' left' : 'all done') + '</small></td>';
   }
   function paintWork(d) {
     var W = d.work; if (!W) { $('#workSec').hidden = true; return; }
     var pct = W.total ? Math.round(100 * W.done / W.total) : 0;
     $('#wsum').innerHTML = [['all', W.total, 'Pieces of work in all', ''], ['done', W.done, 'Done (' + pct + '%)', 'ok'],
-      ['open', W.remaining, 'Remaining', ''], ['late', W.late, 'Late', W.late ? 'bad' : ''],
+      ['open', W.remaining, 'Remaining', ''],
       ['today', W.doneToday, 'Completed today', 'day'], ['yesterday', W.doneYesterday, 'Completed yesterday', 'day'], ['week', W.doneWeek, 'Completed, last 7 days', '']].map(function (k) {
       return '<button type="button" class="' + k[3] + '" data-wk="all|all|' + k[0] + '"><b>' + k[1] + '</b><span>' + k[2] + '</span></button>';
     }).join('');
     $('#wbHead').innerHTML = '<tr><th>Who holds it</th>' + W.kinds.map(function (k) { return '<th>' + esc(k.label) + '</th>'; }).join('')
-      + '<th>All work</th><th>Remaining</th><th>Late</th><th>Done today</th><th>Done yesterday</th><th>Done, 7 days</th></tr>';
+      + '<th>All work</th><th>Remaining</th><th>Done today</th><th>Done yesterday</th><th>Done, 7 days</th></tr>';
     $('#wbBody').innerHTML = (W.people || []).map(function (p) {
       var note = [];
       if (p.forOthers) note.push(p.forOthers + ' for other counsellors\u2019 students');
@@ -816,13 +846,12 @@ body.open{overflow:hidden}
         + W.kinds.map(function (k) { return wCell(p.id, k.key, p.kinds[k.key]); }).join('')
         + wCell(p.id, 'all', p, 'all')
         + '<td class="wc' + (p.remaining ? '' : ' none') + '"' + (p.remaining ? ' data-wk="' + p.id + '|all|open"' : '') + '><b>' + p.remaining + '</b></td>'
-        + '<td class="wc' + (p.late ? '' : ' none') + '"' + (p.late ? ' data-wk="' + p.id + '|all|late"' : '') + '><b' + (p.late ? ' class="lt"' : '') + '>' + p.late + '</b></td>'
         + ['today', 'yesterday', 'week'].map(function (k) { var n = k === 'today' ? p.doneToday : k === 'yesterday' ? p.doneYesterday : p.doneWeek;
             return '<td class="wc' + (n ? '' : ' none') + '"' + (n ? ' data-wk="' + p.id + '|all|' + k + '"' : '') + '><b>' + n + '</b></td>'; }).join('') + '</tr>';
     }).join('') || '<tr><td>No work is open on any file yet.</td></tr>';
     $('#wbFoot').innerHTML = '<tr><td>Whole company \u00b7 ' + W.students + (W.students === 1 ? ' student' : ' students') + '</td>'
       + W.kinds.map(function (k) { return wCell('all', k.key, W.byKind[k.key]); }).join('') + wCell('all', 'all', W, 'all')
-      + '<td>' + W.remaining + '</td><td>' + W.late + '</td><td>' + W.doneToday + '</td><td>' + W.doneYesterday + '</td><td>' + W.doneWeek + '</td></tr>';
+      + '<td>' + W.remaining + '</td><td>' + W.doneToday + '</td><td>' + W.doneYesterday + '</td><td>' + W.doneWeek + '</td></tr>';
     $('#wnote').textContent = 'Each cell reads done / total. An application is counted once per university on the shortlist and is done when it is submitted. '
       + 'A CV, SOP or LOR is counted once per student who has reached applications. Work sits under whoever the step was given to, otherwise the student\u2019s counsellor.';
   }
@@ -839,12 +868,12 @@ body.open{overflow:hidden}
       $('#dTitle').textContent = all.who + ' \u00b7 ' + all.kind + (state === 'today' || state === 'yesterday' || state === 'week' ? ' \u00b7 ' + WSTATE[state].toLowerCase() : '');
       var c = all.counts;
       $('#dSub').innerHTML = '<span class="worksum" style="display:block;font:600 13px/1.55 var(--sans);color:var(--ink)"><b>' + c.total + '</b> in all: <b style="color:var(--ok)">'
-        + c.done + ' done</b>, <b>' + c.remaining + ' remaining</b>' + (c.late ? ' (<b style="color:var(--late)">' + c.late + ' late</b>)' : '') + '</span>'
+        + c.done + ' done</b>, <b>' + c.remaining + ' remaining</b></span>'
         + (all.total > (all.rows || []).length ? 'Showing the first ' + all.rows.length + '.' : '');
       drawRows(rows, rows.length);
-      var n = { all: c.total, open: c.remaining, done: c.done, late: c.late };
-      $('#dFilters').insertAdjacentHTML('afterbegin', '<div class="kpis">' + ['all', 'open', 'done', 'late'].map(function (k) {
-        return '<button type="button" class="kpi' + (k === 'late' && c.late ? ' bad' : '') + '" data-wstate="' + k + '" aria-pressed="' + (state === k) + '"><b>' + n[k] + '</b><span>' + WSTATE[k] + '</span></button>';
+      var n = { all: c.total, open: c.remaining, done: c.done };
+      $('#dFilters').insertAdjacentHTML('afterbegin', '<div class="kpis">' + ['all', 'open', 'done'].map(function (k) {
+        return '<button type="button" class="kpi" data-wstate="' + k + '" aria-pressed="' + (state === k) + '"><b>' + n[k] + '</b><span>' + WSTATE[k] + '</span></button>';
       }).join('') + '</div>');
       if (!document.body.classList.contains('open')) { document.body.classList.add('open'); drawerPush(); $('#drawer').focus(); }
     }).catch(function (e) { if (e.message !== 'signed out') flash(e.message); });
@@ -868,18 +897,18 @@ body.open{overflow:hidden}
     };
     $('#crew').innerHTML = list.length ? list.map(function (c) {
       return '<tr data-cid="' + c.id + '" title="Open ' + esc(c.name) + '\u2019s work"><td><div class="person"><span class="av" style="background:' + colour(c.id) + '">' + esc(initials(c.name)) + '</span><div><b>' + esc(c.name) + '</b><small>' + esc(c.email || '') + '</small></div></div></td>'
-        + '<td><span class="pill ' + c.health + '">' + words[c.health] + '</span></td>'
+        + '<td class="slacol"><span class="pill ' + c.health + '">' + words[c.health] + '</span></td>'
         + '<td class="num">' + cell(c, 'students', c.students, c.students) + '</td>'
         /* Patch 293: done in all, done in the last seven days, and what is left. */
         + '<td class="num">' + (c.work ? c.work.done : c.done) + '</td>'
         + '<td class="num">' + cell(c, 'week', c.work ? c.work.doneWeek : 0, c.work && c.work.doneWeek) + '</td>'
         + '<td class="num">' + cell(c, 'open', c.work ? c.work.remaining : c.open, c.work ? c.work.remaining : c.open) + '</td>'
-        + '<td class="num' + (c.late ? ' bad' : '') + '">' + cell(c, 'late', c.late, c.late) + '</td>'
-        + '<td>' + (c.oldestLateDays ? cell(c, 'late', '<b style="color:var(--late)">' + c.oldestLateDays + (c.oldestLateDays === 1 ? ' day' : ' days') + '</b>', 1) : '<span class="muted">—</span>') + '</td>'
+        + '<td class="num slacol' + (c.late ? ' bad' : '') + '">' + cell(c, 'late', c.late, c.late) + '</td>'
+        + '<td class="slacol">' + (c.oldestLateDays ? cell(c, 'late', '<b style="color:var(--late)">' + c.oldestLateDays + (c.oldestLateDays === 1 ? ' day' : ' days') + '</b>', 1) : '<span class="muted">—</span>') + '</td>'
         + '<td class="num' + (c.lateMessages ? ' bad' : '') + '">' + cell(c, 'messages', c.waitingMessages, c.waitingMessages) + '</td>'
         + '<td>' + (c.longestWaitHours ? cell(c, 'messages', '<b' + (c.lateMessages ? ' style="color:var(--late)"' : '') + '>' + hours(c.longestWaitHours) + '</b>', 1) : c.waitingMessages ? cell(c, 'messages', '<b>&lt; 1 h</b>', 1) : '<span class="muted">—</span>') + '</td>'
         + '<td class="num">' + cell(c, 'docs', c.docs, c.docs) + '</td>'
-        + '<td>' + ring(c.onTime) + ' <span class="rowgo" aria-hidden="true">\u2192</span></td></tr>';
+        + '<td><span class="slacol">' + ring(c.onTime) + '</span> <span class="rowgo" aria-hidden="true">\u2192</span></td></tr>';
     }).join('') : '<tr><td colspan="12" class="none">No counsellors yet. Add one on Organisation.</td></tr>';
   }
 
@@ -928,7 +957,7 @@ body.open{overflow:hidden}
     if (!q) return;
     OPEN = { kind: 'queue', key: key }; FILTER = q.late ? 'late' : 'all';
     $('#dTitle').textContent = q.label;
-    $('#dSub').textContent = q.total + ' waiting · SLA ' + q.sla + (q.late ? ' · ' + q.late + ' past it' : '')
+    $('#dSub').textContent = q.total + ' waiting' + (DATA.slaOn === false ? '' : ' · SLA ' + q.sla + (q.late ? ' · ' + q.late + ' past it' : ''))
       /* Patch 285: an open "offer" step with nothing sent is not in this queue. */
       + (q.notYet ? ' · ' + q.notYet + ' more ' + (key === 'decisions'
           ? (q.notYet === 1 ? 'student has' : 'students have') + ' nothing submitted yet'
@@ -1043,7 +1072,8 @@ body.open{overflow:hidden}
     var counts = { all: rows.length, late: 0, soon: 0, ok: 0 };
     rows.forEach(function (r) { counts[r.state]++; });
     var names = { all: 'All', late: 'Late', soon: 'Close', ok: 'On time' };
-    $('#dFilters').innerHTML = ['all', 'late', 'soon', 'ok'].map(function (k) {
+    if (DATA && DATA.slaOn === false) FILTER = 'all';
+    $('#dFilters').innerHTML = (DATA && DATA.slaOn === false) ? '' : ['all', 'late', 'soon', 'ok'].map(function (k) {
       return '<button type="button" data-f="' + k + '" aria-pressed="' + (FILTER === k) + '">' + names[k] + ' ' + counts[k] + '</button>';
     }).join('');
     var shown = rows.filter(function (r) { return FILTER === 'all' || r.state === FILTER; });
@@ -1107,9 +1137,15 @@ body.open{overflow:hidden}
     document.body.classList.add('open'); drawerPush();
     Promise.all([api('/api/staff/command/sla'), api('/api/staff/task-rules')]).then(function (r) {
       var c = r[0].clocks; RULES = r[1];
+      var on = r[0].on !== false;
       var CL = [['counsellor', 'A paying student gets a counsellor'], ['messages', 'A student\u2019s message gets a reply'],
         ['leads', 'A new lead gets a first call'], ['docs', 'An uploaded document gets checked']];
-      var html = '<form class="slaf" id="slaForm"><h3>Response times</h3><p>In hours. 48 = two days.</p>'
+      /* Patch 336: one switch for the whole office. */
+      var html = '<form class="slaf' + (on ? '' : ' clocks-off') + '" id="slaForm">'
+        + '<div class="slaw"><div><b id="slaWT">SLA clocks</b><small id="slaWS">' + slaSaid(on) + '</small></div>'
+        + '<button type="button" class="sw" role="switch" id="slaOnSw" aria-labelledby="slaWT" aria-describedby="slaWS" aria-checked="' + on + '"></button></div>'
+        + '<p class="offnote" id="slaOffNote"' + (on ? ' hidden' : '') + '>The limits below are kept, and come back into force when the clocks are switched on.</p>'
+        + '<h3>Response times</h3><p>In hours. 48 = two days.</p>'
         + CL.map(function (x) {
           return '<label class="slar"><span><b>' + x[1] + '</b></span><span class="in"><input type="number" min="1" max="1440" name="c_' + x[0] + '" value="' + c[x[0]] + '"> hours</span></label>';
         }).join('')
@@ -1129,7 +1165,20 @@ body.open{overflow:hidden}
       $('#dList').innerHTML = html;
     }).catch(function (e) { $('#dList').innerHTML = '<div class="none">' + esc(e.message) + '</div>'; });
   }
+  function slaSaid(on) {
+    return on ? 'On \u2014 queues show time limits and overdue work is flagged.'
+      : 'Off \u2014 nothing is shown as late anywhere, and no SLA reminders or escalations are sent.';
+  }
   document.addEventListener('click', function (e) {
+    var m = e.target.closest('#slaOnSw');
+    if (m) {
+      var now = m.getAttribute('aria-checked') !== 'true';
+      m.setAttribute('aria-checked', String(now));
+      $('#slaWS').textContent = slaSaid(now);
+      $('#slaOffNote').hidden = now;
+      $('#slaForm').classList.toggle('clocks-off', !now);
+      return;
+    }
     var sw = e.target.closest('[data-sw]');
     if (sw) { var on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); sw.closest('.slar').classList.toggle('off', !on); }
   });
@@ -1138,6 +1187,8 @@ body.open{overflow:hidden}
     e.preventDefault();
     var f = e.target, clocks = {}, rules = {};
     ['counsellor', 'messages', 'leads', 'docs'].forEach(function (k) { clocks[k] = f['c_' + k].value; });
+    /* Patch 336: the office's switch travels with the clocks. */
+    clocks.on = $('#slaOnSw').getAttribute('aria-checked') === 'true';
     [].forEach.call(f.querySelectorAll('[data-rule]'), function (row) {
       var k = row.dataset.rule, inp = row.querySelector('input'), one = {};
       one[inp.dataset.kind] = inp.value;
@@ -1152,7 +1203,7 @@ body.open{overflow:hidden}
           body: JSON.stringify({ rules: rules, serviceSla: f.svc.value, stepHours: f.stepHours.value }) })
           .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); }); });
       })
-      .then(function () { $('#slaMsg').textContent = 'Saved. Every queue now counts with these.'; load(); })
+      .then(function () { $('#slaMsg').textContent = clocks.on ? 'Saved. Every queue now counts with these.' : 'Saved. The SLA clocks are off for the whole office.'; load(); })
       .catch(function (err) { $('#slaMsg').textContent = err.message; });
   });
   $('#slaBtn').onclick = openSla;
@@ -1164,6 +1215,14 @@ body.open{overflow:hidden}
     el.hidden = false;
     el.classList.toggle('bad', !!w.overdue);
     $('#lwN').textContent = w.waiting;
+    /* Patch 336: SLA clocks off — how many are waiting, and nothing more. */
+    if (w.slaOn === false) {
+      $('#lwT').textContent = !w.waiting ? 'Nobody is waiting for a first call'
+        : w.waiting + (w.waiting === 1 ? ' lead is' : ' leads are') + ' waiting for a first call';
+      $('#lwS').textContent = w.worst ? 'longest: ' + w.worst.name + ' \u00b7 ' + (w.worst.ageMins < 60 ? w.worst.ageMins + ' min' : Math.round(w.worst.ageMins / 60) + ' h')
+        : 'New leads appear the moment they arrive.';
+      return;
+    }
     $('#lwT').textContent = !w.waiting ? 'Nobody is waiting for a first call' : w.overdue
       ? w.overdue + (w.overdue === 1 ? ' lead is' : ' leads are') + ' past the ' + w.firstMins + '-minute SLA'
       : 'All inside the ' + w.firstMins + '-minute SLA';

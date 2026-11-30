@@ -46,6 +46,7 @@ const PROSE = require('./prose.js');
 const ALERTS = require('./alerts.js');
 const TASKS = require('./tasks.js');
 const DAYS = require('./days.js');
+const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 const GRADES = require('./grades.js');
 const ISO_COUNTRIES = require('./countries.js');
 const APPS = require('./apps.js');
@@ -9765,7 +9766,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       summary: {
         total: rows.length,
         waiting: rows.filter(r => !!r.waitingSince).length,
-        late: rows.filter(r => r.waitingHours >= 24).length,
+        /* Patch 336: SLA clocks off — a reply owed is waiting, never late. */
+        late: SLASW.isOn() ? rows.filter(r => r.waitingHours >= 24).length : 0,
         /* Its own number, because it is its own problem. A student nobody has
            spoken to is not a slow reply — it is a student nobody has started. */
         silent: rows.filter(r => r.messages === 0).length,
@@ -9781,7 +9783,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           m[k].threads++;
           m[k].fromUs += r.fromUs;
           m[k].fromThem += r.fromThem;
-          if (r.waitingHours >= 24) m[k].late++;
+          if (r.waitingHours >= 24 && SLASW.isOn()) m[k].late++;
           return m;
         }, {})).sort((a, b) => b.late - a.late || b.threads - a.threads),
       },
@@ -10004,7 +10006,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       /* Out of the work that has actually been closed. A counsellor three
          weeks into a file has no percentage yet, and inventing one from
          nothing is how a board loses its readers. */
-      percent: r.done ? Math.round((r.onTime / r.done) * 100) : null,
+      /* Patch 336: with the SLA clocks off nothing is judged on time or late. */
+      percent: r.done && SLASW.isOn() ? Math.round((r.onTime / r.done) * 100) : null,
     })).sort((a, b) => b.late - a.late || b.open - a.open);
   }
 
@@ -10032,6 +10035,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     docs: 48,          // hours an uploaded document may wait to be checked
     leads: 24,         // hours a new lead may wait for a first call
   };
+  /* Patch 336: the office's SLA switch reads this database. */
+  SLASW.bind(db);
   /* Patch 201: the office sets these (Command centre → SLAs). */
   const commandSlaOf = () => {
     let saved = {};
@@ -10231,6 +10236,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
   function commandCentre(s, now, want) {
     const H = 36e5;
+    const SLA_ON = SLASW.isOn();
     const COMMAND_SLA = commandSlaOf();
     const admin = s.role === 'admin';
     const people = peopleMap();
@@ -10250,7 +10256,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         studentId: st ? st.id : null, student: st ? st.name : '',
         counsellor: st ? counsellorOf(st) : null, what, since: at || '',
         ageHours: h, slaHours: slaH, overHours: h - slaH,
-        state: h > slaH ? 'late' : h >= slaH * 0.75 ? 'soon' : 'ok',
+        /* Patch 336: SLA clocks off — waiting, but never late or close. */
+        state: !SLA_ON ? 'ok' : h > slaH ? 'late' : h >= slaH * 0.75 ? 'soon' : 'ok',
       }, extra || {});
     };
     const out = {};
@@ -10319,8 +10326,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           Object.assign(row, {
             ageMins: mins, slaMins: LS.firstMins, overMins: over,
             ageHours: mins / 60, slaHours: LS.firstMins / 60, overHours: over / 60,
-            state: mins > LS.firstMins ? 'late' : mins * 2 >= LS.firstMins ? 'soon' : 'ok',
-            timer: over > 0
+            state: !SLA_ON ? 'ok' : mins > LS.firstMins ? 'late' : mins * 2 >= LS.firstMins ? 'soon' : 'ok',
+            timer: !SLA_ON ? { big: minsSaid(mins) + ' waiting', small: 'came in ' + minsSaid(mins) + ' ago' }
+              : over > 0
               ? { big: minsSaid(mins) + ' waiting', small: minsSaid(over) + ' past the ' + LS.firstMins + '-minute SLA' }
               : { big: minsSaid(mins) + ' waiting', small: minsSaid(-over) + ' left of ' + LS.firstMins + ' min' },
           });
@@ -10710,6 +10718,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const openAll = queues.reduce((n, q) => n + q.total, 0);
     return {
       at: new Date(now).toISOString(), admin, me: { id: s.id, name: s.name },
+      /* Patch 336: whether the office's SLA clocks are running. */
+      slaOn: SLA_ON,
       headline: {
         students: files.length,
         late: lateAll,
@@ -10823,11 +10833,22 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
      the journey through /api/staff/task-rules. */
   route('GET', '/api/staff/command/sla', caseworkOnly(async (req, res, s) => {
     if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
-    return json(res, 200, { clocks: commandSlaOf(), defaults: COMMAND_SLA_DEFAULT });
+    return json(res, 200, { clocks: commandSlaOf(), defaults: COMMAND_SLA_DEFAULT, on: SLASW.isOn() });
   }));
   route('PUT', '/api/staff/command/sla', caseworkOnly(async (req, res, s) => {
     if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
     const b = await readJson(req);
+    /* Patch 336: {on: true|false} switches the office's SLA clocks. Sent on
+       its own or with the limits; the limits are kept either way. */
+    let switched = null;
+    if (b && Object.prototype.hasOwnProperty.call(b, 'on')) {
+      if (typeof b.on !== 'boolean') return json(res, 422, { error: 'SLA clocks are on or off.', field: 'on' });
+      if (b.on !== SLASW.isOn()) {
+        SLASW.set(b.on, s.name);
+        switched = b.on;
+        db.log(s.name, b.on ? 'switched the SLA clocks on' : 'switched the SLA clocks off', '');
+      }
+    }
     const keep = {};
     for (const k of Object.keys(COMMAND_SLA_DEFAULT)) {
       if (b[k] == null || b[k] === '') continue;
@@ -10837,9 +10858,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       }
       keep[k] = Math.round(n);
     }
-    db.setContent('commandSla', Object.assign({}, commandSlaOf(), keep), s.name);
-    db.log(s.name, 'changed the SLAs', Object.keys(keep).map(k => k + ' ' + keep[k] + ' h').join(', '));
-    return json(res, 200, { clocks: commandSlaOf() });
+    const before = commandSlaOf();
+    if (Object.keys(keep).some(k => keep[k] !== before[k])) {
+      db.setContent('commandSla', Object.assign({}, before, keep), s.name);
+      db.log(s.name, 'changed the SLAs', Object.keys(keep).filter(k => keep[k] !== before[k]).map(k => k + ' ' + keep[k] + ' h').join(', '));
+    }
+    return json(res, 200, { clocks: commandSlaOf(), on: SLASW.isOn(), switched });
   }));
 
   /*
@@ -12294,6 +12318,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    * over the enquiries — a few thousand leads is a few milliseconds.
    */
   function leadCommand(s, now, summaryOnly) {
+    const SLA_ON = SLASW.isOn();   // patch 336: the office's SLA switch
     const S = LW ? LW.settings() : LWM.clean(null);
     const MINMS = LW ? LW.minuteMs : 60000;
     const minsBetween = (a, b) => (LW ? LW.waitMins(a, typeof b === 'number' ? b : new Date(b).getTime(), S)
@@ -12338,7 +12363,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     book.forEach(e => {
       if (waitingOf(e)) {
         const age = minsBetween(e.created_at, now);
-        const state = age >= S.escalateMins ? 'escalated' : age >= S.firstMins ? 'late' : age * 2 >= S.firstMins ? 'soon' : 'ok';
+        const state = !SLA_ON ? 'ok' : age >= S.escalateMins ? 'escalated' : age >= S.firstMins ? 'late' : age * 2 >= S.firstMins ? 'soon' : 'ok';
         queue.push(card(e, { type: 'first', ageMins: age, overMins: age - S.firstMins, state }));
         return;
       }
@@ -12348,7 +12373,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (!Number.isFinite(due) || due > now) return;
       const over = Math.floor((now - due) / MINMS);
       queue.push(card(e, { type: 'followup', ageMins: over, overMins: over - S.firstMins, dueAt: new Date(due).toISOString(),
-        state: over > S.firstMins ? 'late' : 'soon' }));
+        state: !SLA_ON ? 'ok' : over > S.firstMins ? 'late' : 'soon' }));
     });
     const rank = { escalated: 0, late: 1, soon: 2, ok: 3 };
     queue.sort((a, b) => rank[a.state] - rank[b.state] || (a.type === b.type ? 0 : a.type === 'first' ? -1 : 1) || b.overMins - a.overMins);
@@ -12362,6 +12387,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       escalated: firstQ.filter(q => q.state === 'escalated').length,
       queue: queue.length,
       firstMins: S.firstMins, escalateMins: S.escalateMins,
+      slaOn: SLA_ON,   // patch 336
       worst: queue[0] ? { id: queue[0].id, name: queue[0].name, ageMins: queue[0].ageMins, state: queue[0].state, type: queue[0].type } : null,
     };
     if (summaryOnly) return summary;
@@ -12434,7 +12460,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         assigned: mine.length, open: mine.filter(isOpen).length, waiting: firstQ.filter(q => Number(q.ownerId || 0) === p.id).length,
         overdue: ov,
         avgResponseMins: rs.length ? Math.round(rs.reduce((a, b) => a + b, 0) / rs.length) : null,
-        inSla: rs.length ? Math.round(100 * rs.filter(m => m <= S.firstMins).length / rs.length) : null,
+        inSla: SLA_ON && rs.length ? Math.round(100 * rs.filter(m => m <= S.firstMins).length / rs.length) : null,
         conversions: conv, rate: mine.length ? Math.round(1000 * conv / mine.length) / 10 : null,
         /* Patch 294: where each of their leads stands, and the follow-ups made. */
         fresh: st('new'), working: st('contacted') + st('following'), lost: st('lost'),
@@ -12471,6 +12497,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return {
       at: new Date(now).toISOString(), admin, me: { id: s.id, name: s.name },
       settings: S, minuteMs: MINMS, officeOpen: LW ? LW.officeOpen(now) : true,
+      /* Patch 336: whether the office's SLA clocks are running. */
+      slaOn: SLA_ON,
       kpis, queue: queue.slice(0, 150), channels: Object.values(chan).sort((a, b) => b.leads - a.leads),
       sources: Object.values(src).sort((a, b) => b.leads - a.leads), board, trend, feed, open,
       /* Patch 294: the leads that did not convert, newest first, with why. */

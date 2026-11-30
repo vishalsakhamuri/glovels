@@ -35,6 +35,7 @@
 
 const TASKS = require('./tasks.js');
 const DAYS = require('./days.js');
+const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 
 const KEY = 'slaSweptOn';
 const CHECK_EVERY = 10 * 60 * 1000;      // ten minutes
@@ -58,6 +59,9 @@ const istDay = DAYS.istDay;
  */
 function plan(db, now) {
   const T = now ? new Date(now).getTime() : Date.now();
+  /* Patch 336: SLA clocks off — nobody is chased. Nothing is marked as told
+     either, so switching back on chases what is late then, once. */
+  if (!SLASW.isOn()) return { jobs: [], ids: [], unreachable: [] };
   const students = new Map((db.allStudents() || []).map(s => [Number(s.id), s]));
 
   const late = [];

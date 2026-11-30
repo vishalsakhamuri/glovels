@@ -41,6 +41,7 @@
 const DAY = 864e5;
 const PLANS = require('./plans.js');
 const DAYS = require('./days.js');
+const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 const { slotStatus } = require('./store.js');
 
 const iso = d => new Date(d).toISOString();
@@ -421,7 +422,8 @@ function all(db, now) {
        is a thing somebody agreed to do by a day; the lateness is still worked
        out afresh, which is why it belongs in this file and not in the row. */
     let late = [];
-    try {
+    /* Patch 336: SLA clocks off — no late-work alert, in the bell or the digest. */
+    if (SLASW.isOn()) try {
       /* CNS-01: after the derived completions — the same rows, and so the
          same count, as the file header and its Tasks tab. Required here,
          not at the top: tasks.js requires this file. */

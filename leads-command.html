@@ -170,6 +170,8 @@ button.tile:hover{border-color:var(--ink);transform:translateY(-1px)}
 .chart .ax{font:600 10px var(--sans);fill:var(--mute)}
 .chart .gl{stroke:#eef2f7}
 .chart .b1{fill:var(--ink)}.chart .b2{fill:var(--ok)}
+/* Patch 336: the office's SLA clocks off — no SLA gauge, columns, bars or words. */
+body.sla-off .gauge,body.sla-off .slacol,body.sla-off .chart .b2,body.sla-off .slaleg{display:none}
 .chart .bl{font:800 10px var(--sans);fill:var(--ink-2)}
 
 /* ----------------------------------------------------------- the board */
@@ -321,7 +323,7 @@ body.open .drawer{transform:none}
         </section>
         <aside class="feedbox" aria-labelledby="fH">
           <h2 id="fH">Live feed</h2>
-          <p class="tip">New leads, chats, missed SLAs and calls, the moment they happen.</p>
+          <p class="tip" id="feedTip">New leads, chats, missed SLAs and calls, the moment they happen.</p>
           <div class="feedctl">
             <button type="button" class="btn" id="chime" aria-pressed="false">Chime off</button>
             <button type="button" class="btn" id="notif">Turn on alerts</button>
@@ -333,16 +335,16 @@ body.open .drawer{transform:none}
       <div class="rest">
         <div class="sec gap"><h2>Where they come from</h2><p id="srcSub">Last 30 days.</p></div>
         <div class="two">
-          <div class="card"><h3>By channel</h3><p class="sub">Leads, converted (gold) and answered inside the SLA.</p><div id="chans"></div><div class="srcs" id="srcs"></div></div>
-          <div class="card chart"><h3>Leads per day vs answered inside the SLA</h3><p class="sub" id="trendSub">Last 14 days.</p>
-            <div class="legend"><span><i style="background:var(--ink)"></i>Leads</span><span><i style="background:var(--ok)"></i>Answered within SLA</span></div>
+          <div class="card"><h3>By channel</h3><p class="sub" id="chanSub">Leads, converted (gold) and answered inside the SLA.</p><div id="chans"></div><div class="srcs" id="srcs"></div></div>
+          <div class="card chart"><h3 id="trendH">Leads per day vs answered inside the SLA</h3><p class="sub" id="trendSub">Last 14 days.</p>
+            <div class="legend"><span><i style="background:var(--ink)"></i>Leads</span><span class="slaleg"><i style="background:var(--ok)"></i>Answered within SLA</span></div>
             <div id="trend"></div></div>
         </div>
 
         <div class="sec gap"><h2 id="crewH">Counsellors</h2><p>Click a person or a number to see the leads behind it. Click a heading to sort.</p></div>
         <p class="ltot" id="ltot" style="margin:-4px 2px 10px;font:600 13px/1.5 var(--sans)"></p>
         <div class="crew"><table>
-          <thead><tr><th data-sort="name">Counsellor</th><th data-sort="assigned">Leads</th><th data-sort="fresh">New</th><th data-sort="working">Working</th><th data-sort="conversions">Converted</th><th data-sort="lost">Not converted</th><th data-sort="noFollowUp">No follow-up yet</th><th data-sort="followUps">Follow-ups</th><th data-sort="followUpsWeek">Follow-ups, 7 days</th><th data-sort="waiting">Waiting</th><th data-sort="overdue">Overdue</th><th data-sort="avgResponseMins">Avg first response</th><th data-sort="inSla">Inside SLA</th><th data-sort="rate">Conversion rate</th></tr></thead>
+          <thead><tr><th data-sort="name">Counsellor</th><th data-sort="assigned">Leads</th><th data-sort="fresh">New</th><th data-sort="working">Working</th><th data-sort="conversions">Converted</th><th data-sort="lost">Not converted</th><th data-sort="noFollowUp">No follow-up yet</th><th data-sort="followUps">Follow-ups</th><th data-sort="followUpsWeek">Follow-ups, 7 days</th><th data-sort="waiting">Waiting</th><th data-sort="overdue" class="slacol">Overdue</th><th data-sort="avgResponseMins">Avg first response</th><th data-sort="inSla" class="slacol">Inside SLA</th><th data-sort="rate">Conversion rate</th></tr></thead>
           <tbody id="crew"><tr><td colspan="9"><div class="sk" style="height:40px"></div></td></tr></tbody>
         </table></div>
       </div>
@@ -404,12 +406,20 @@ body.open .drawer{transform:none}
   /* ---------------------------------------------------------- top + tiles */
   function paintTop(d) {
     var k = d.kpis, S = d.settings, s;
+    /* Patch 336: the office's SLA clocks off — say who is waiting, no SLA. */
+    var off = d.slaOn === false;
+    document.body.classList.toggle('sla-off', off);
+    $('#chanSub').textContent = off ? 'Leads, and converted (gold).' : 'Leads, converted (gold) and answered inside the SLA.';
+    $('#feedTip').textContent = off ? 'New leads, chats and calls, the moment they happen.' : 'New leads, chats, missed SLAs and calls, the moment they happen.';
+    $('#trendH').textContent = off ? 'Leads per day' : 'Leads per day vs answered inside the SLA';
     if (!k.queue) s = 'Nobody is waiting for a call. Every new lead has been answered.';
+    else if (off) s = k.waiting + (k.waiting === 1 ? ' lead is' : ' leads are') + ' waiting for a first call.'
+      + (k.queue > k.waiting ? ' ' + (k.queue - k.waiting) + (k.queue - k.waiting === 1 ? ' follow-up is' : ' follow-ups are') + ' due.' : '');
     else if (!k.overdue) s = k.waiting + (k.waiting === 1 ? ' lead is' : ' leads are') + ' waiting for a first call, all inside the ' + S.firstMins + '-minute SLA.';
     else s = '<b>' + k.overdue + (k.overdue === 1 ? ' lead is' : ' leads are') + ' past the SLA.</b> '
       + (k.worst ? esc(first(k.worst.name)) + ' has waited ' + esc(mins(k.worst.ageMins)) + '. ' : '')
       + (k.escalated ? k.escalated + ' escalated to the administrators.' : '');
-    if (S.officeHoursOnly && !d.officeOpen) s += ' The office is closed — clocks resume at ' + esc(S.from) + ' IST.';
+    if (!off && S.officeHoursOnly && !d.officeOpen) s += ' The office is closed — clocks resume at ' + esc(S.from) + ' IST.';
     $('#summary').innerHTML = s;
     var pct = k.withinSla, C = 169.6, g = $('#gfg');
     g.style.strokeDashoffset = String(C - C * (pct == null ? 0 : pct) / 100);
@@ -436,6 +446,13 @@ body.open .drawer{transform:none}
       { key: 'month', label: 'Converted this month', v: k.convertedMonth, sub: 'since the 1st', cls: k.convertedMonth ? 'good' : '' },
       { key: 'rate', label: 'Conversion rate', v: k.conversionRate == null ? '—' : k.conversionRate + '%', sub: k.leads90 + ' leads · 90 days', cls: '', plain: true },
     ];
+    if (d.slaOn === false) {
+      T = T.filter(function (t) { return t.key !== 'overdue'; });
+      T.forEach(function (t) {
+        if (t.key === 'waiting') { t.sub = 'new leads, not called yet'; t.cls = ''; }
+        if (t.key === 'median') { t.sub = k.respondedSample ? 'last 30 days' : 'No answers yet'; t.cls = ''; }
+      });
+    }
     $('#tiles').innerHTML = T.map(function (t) {
       var tag = t.plain ? 'div' : 'button';
       return '<' + tag + (t.plain ? '' : ' type="button" data-tile="' + t.key + '"') + ' class="tile ' + t.cls + '"><span>' + esc(t.label) + '</span><b>' + esc(t.v) + '</b><small>' + esc(t.sub) + '</small></' + tag + '>';
@@ -450,6 +467,7 @@ body.open .drawer{transform:none}
   }
   function stateOf(q, age) {
     var S = DATA.settings;
+    if (DATA.slaOn === false) return 'ok';   // patch 336
     if (q.type === 'followup') return age > S.firstMins ? 'late' : 'soon';
     return age >= S.escalateMins ? 'escalated' : age >= S.firstMins ? 'late' : age * 2 >= S.firstMins ? 'soon' : 'ok';
   }
@@ -464,7 +482,8 @@ body.open .drawer{transform:none}
     opts = opts || {};
     var age = q.ageMins != null && opts.queue ? ageNow(q) : q.ageMins, st = opts.queue ? stateOf(q, age) : (q.state || (q.waiting ? 'soon' : 'ok'));
     var S = DATA.settings, big, small;
-    if (opts.queue && q.type === 'followup') { big = mins(age) + ' overdue'; small = 'follow-up was due'; }
+    if (opts.queue && DATA.slaOn === false) { big = mins(age); small = q.type === 'followup' ? 'since the follow-up date' : 'waiting'; }
+    else if (opts.queue && q.type === 'followup') { big = mins(age) + ' overdue'; small = 'follow-up was due'; }
     else if (opts.queue) {
       big = mins(age);
       small = st === 'escalated' ? 'ESCALATED · ' + mins(age - S.firstMins) + ' past SLA' : st === 'late' ? mins(age - S.firstMins) + ' past the ' + S.firstMins + '-min SLA' : mins(S.firstMins - age) + ' left of ' + S.firstMins + ' min';
@@ -500,7 +519,8 @@ body.open .drawer{transform:none}
   function paintQueue(d) {
     var Q = d.queue || [];
     $('#qCnt').textContent = d.kpis.queue; $('#qCnt').className = 'cnt' + (d.kpis.queue ? '' : ' zero');
-    $('#qSub').textContent = 'Worst first. First response SLA ' + d.settings.firstMins + ' min, escalation at ' + d.settings.escalateMins + ' min.';
+    $('#qSub').textContent = d.slaOn === false ? 'Longest waiting first.'
+      : 'Worst first. First response SLA ' + d.settings.firstMins + ' min, escalation at ' + d.settings.escalateMins + ' min.';
     $('#queue').innerHTML = Q.length ? Q.map(function (q) { return card(q, { queue: true }); }).join('')
       + (d.kpis.queue > Q.length ? '<p class="more">Showing the first ' + Q.length + ' of ' + d.kpis.queue + '.</p>' : '')
       : '<div class="empty"><b>Nobody is waiting</b>Every lead has had its first call. New ones appear here the moment they arrive.</div>';
@@ -528,6 +548,9 @@ body.open .drawer{transform:none}
   }
   function paintFeed(d) {
     var F = d.feed || [];
+    /* Patch 336: SLA clocks off — the feed keeps arrivals and answers, not
+       "nobody has called" or escalations. */
+    if (d.slaOn === false) F = F.filter(function (f) { return f.kind !== 'overdue' && f.kind !== 'escalated'; });
     F.forEach(function (f) { FEED_SEEN[f.n] = 1; });
     $('#feed').innerHTML = F.length ? F.map(feedLine).join('') : '<li><i></i><div>Quiet so far. New leads and chats appear here live.</div><small></small></li>';
   }
@@ -536,7 +559,8 @@ body.open .drawer{transform:none}
   function paintSources(d) {
     var C = d.channels || [], max = Math.max.apply(null, C.map(function (c) { return c.leads; }).concat([1]));
     $('#chans').innerHTML = C.length ? C.map(function (c) {
-      var sla = c.responded ? Math.round(100 * c.inSla / c.responded) + '% in SLA' : 'none answered';
+      var sla = d.slaOn === false ? (c.responded ? c.responded + ' answered' : 'none answered')
+        : c.responded ? Math.round(100 * c.inSla / c.responded) + '% in SLA' : 'none answered';
       return '<div class="chan"><span class="lab">' + esc(c.label) + '</span><span class="trk" aria-hidden="true"><i class="v" style="width:' + (100 * (c.leads - c.converted) / max) + '%"></i><i class="c" style="width:' + (100 * c.converted / max) + '%"></i></span>'
         + '<span class="nums"><b>' + c.leads + '</b>' + c.converted + ' won · ' + sla + (c.waiting ? ' · <span style="color:var(--late);font-weight:800">' + c.waiting + ' waiting</span>' : '') + '</span></div>';
     }).join('') : '<p class="muted">No leads in the last 30 days.</p>';
@@ -589,9 +613,9 @@ body.open .drawer{transform:none}
         + '<td class="num"><b>' + (c.id ? c.followUps : '\u2014') + '</b></td>'
         + '<td class="num"><b>' + (c.id ? c.followUpsWeek : '\u2014') + '</b></td>'
         + '<td class="num">' + cell(c, 'waiting', c.waiting, c.waiting) + '</td>'
-        + '<td class="num' + (c.overdue ? ' bad' : '') + '">' + cell(c, 'overdue', c.overdue, c.overdue) + '</td>'
-        + '<td>' + (c.avgResponseMins == null ? '<span class="muted">—</span>' : '<b' + (c.avgResponseMins > d.settings.firstMins ? ' style="color:var(--late)"' : '') + '>' + mins(c.avgResponseMins) + '</b>') + '</td>'
-        + '<td>' + (c.inSla == null ? '<span class="muted">—</span>' : c.inSla + '%') + '</td>'
+        + '<td class="num slacol' + (c.overdue ? ' bad' : '') + '">' + cell(c, 'overdue', c.overdue, c.overdue) + '</td>'
+        + '<td>' + (c.avgResponseMins == null ? '<span class="muted">—</span>' : '<b' + (d.slaOn !== false && c.avgResponseMins > d.settings.firstMins ? ' style="color:var(--late)"' : '') + '>' + mins(c.avgResponseMins) + '</b>') + '</td>'
+        + '<td class="slacol">' + (c.inSla == null ? '<span class="muted">—</span>' : c.inSla + '%') + '</td>'
         + '<td>' + (c.rate == null ? '<span class="muted">—</span>' : c.rate + '%') + '</td></tr>';
     }).join('') || '<tr><td colspan="14" class="muted">Nobody on the team yet.</td></tr>';
   }

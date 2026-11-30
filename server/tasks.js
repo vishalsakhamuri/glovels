@@ -44,6 +44,7 @@
 
 const ALERTS = require('./alerts.js');
 const DAYS = require('./days.js');
+const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 const APPS = require('./apps.js');
 
 const DAY = DAYS.DAY;
@@ -673,6 +674,8 @@ function syncAll(db, now) {
  */
 function lateness(row, now) {
   if (!row || !row.due_at || CLOSED.has(String(row.status))) return null;
+  /* Patch 336: with the office's SLA clocks off, nothing is late or close. */
+  if (!SLASW.isOn()) return null;
   /* Patch 210: a due time (the step clock) is late the moment it passes. */
   if (String(row.due_at).length > 10 && String(row.due_basis) === 'step') {
     const diff = (now ? new Date(now).getTime() : Date.now()) - Date.parse(row.due_at);

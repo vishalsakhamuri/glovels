@@ -1,4 +1,5 @@
 'use strict';
+const SLASW = require('./slaswitch.js');   // patch 336: the office's SLA switch
 /**
  * Patch 221 — the lead watch.
  *
@@ -460,6 +461,9 @@ function open({ db, live, push, mail, emails, siteUrl, log }) {
     const now = nowArg || Date.now();
     const S = settings();
     if (!S.on) return { first: [], escalated: [] };
+    /* Patch 336: the office's SLA clocks off — no overdue or escalation
+       notices. New-lead notices are not an SLA and still go out. */
+    if (!SLASW.isOn()) return { first: [], escalated: [] };
     const state = readState();
     const waiting = waitingLeads(now).filter(e => now - new Date(e.created_at).getTime() < MAX_AGE_DAYS * 864e5);
     const ids = new Set(waiting.map(e => String(e.id)));
