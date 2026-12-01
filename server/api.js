@@ -6444,6 +6444,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       db.log(s.email, 'partner added students',
         s.name + ' added ' + added.length + ' student(s)'
         + (rejected.length ? ', ' + rejected.length + ' rejected' : ''));
+      /* Patch 341: the agency's account manager, when it has one, takes them. */
+      try { const ag = db.studentById(agencyOf(s)); partnerAutoAssign(agencyOf(s), added, ag ? ag.name : ''); } catch (e) { /* not fatal */ }
     }
     return json(res, 200, { added, rejected, total: list.length });
   }));
@@ -10894,6 +10896,143 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       canDelete: admin,
       today: DAYS.istDay(now), yesterday: DAYS.addDays(DAYS.istDay(now), -1),
       counsellors: admin ? db.activeCaseworkers().map(c => ({ id: c.id, name: c.name })) : [] });
+  }));
+
+  /*
+   * Patch 341: PARTNER AGENCIES (owner's "Partners" mock, phase 1).
+   *
+   * An agency is a B2B admin account (role 'partner', no partner_id); its
+   * students carry partner_id = that account. Each agency can have an ACCOUNT
+   * MANAGER — one of the office's counsellors or admins — kept in content
+   * `partnerAM` as { agencyId: staffId }. Choosing one hands that person every
+   * open student of the agency nobody holds yet, and every student the agency
+   * adds later goes to them too (POST /api/partner/students).
+   */
+  const partnerAMs = () => { try { const v = db.content('partnerAM'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+  const liveAM = agencyId => {
+    const id = Number(partnerAMs()[String(agencyId)] || 0);
+    if (!id) return null;
+    return db.activeCaseworkers().find(c => Number(c.id) === id) || null;
+  };
+  /* One student handed to a counsellor by the office: the same record, the
+     same line on the student's thread and the same log line as the single
+     PUT …/counsellor. The counsellor is told once per batch by the caller. */
+  function handTo(st, c, by) {
+    db.assignCounsellor(st.id, c.id);
+    db.log(by, 'reassigned a counsellor', st.name + ' (' + st.email + '): nobody → ' + c.name);
+    try {
+      notice(st.id, 'Your counsellor is now ' + c.name + '. They have your whole file — nothing you have '
+        + 'sent is lost, and this is where to reach them.', c.name);
+      pingThread(st.id);
+    } catch (e) { /* the assignment stands */ }
+  }
+  function tellCounsellor(c, by, names, why) {
+    if (!c || !names.length) return;
+    const n = names.length, list = names.slice(0, 5).join(', ') + (n > 5 ? ' and ' + (n - 5) + ' more' : '');
+    try {
+      if (push) push.toStaff(c.id, { title: n === 1 ? 'New student on your list' : n + ' new students on your list',
+        body: list + (why ? ' — ' + why : '') + '.', url: (siteUrl || '') + '/ops#students', tag: 'assigned-batch-' + Date.now() }).catch(() => {});
+    } catch (e) { /* no push */ }
+    try {
+      notify.notify({ to: c.email, phone: c.phone,
+        email: EMAILS.staffChase({ toName: c.name, fromName: by, studentName: names[0], siteUrl,
+          body: list + (n === 1 ? ' is' : ' are') + ' now on your list' + (why ? ' (' + why + ')' : '') + '. Open the file' + (n === 1 ? '' : 's') + ' and say hello.' }),
+        whatsapp: { text: 'Glovels: ' + n + ' student' + (n === 1 ? '' : 's') + ' assigned to you' + (why ? ' (' + why + ')' : '') + ': ' + list + '.' } }).catch(() => {});
+    } catch (e) { /* not fatal */ }
+  }
+  /* For POST /api/partner/students: the agency's manager takes the new file. */
+  function partnerAutoAssign(agencyId, people, agencyName) {
+    const c = liveAM(agencyId);
+    if (!c || !people.length) return 0;
+    const names = [];
+    people.forEach(p => { const st = db.studentById(p.id); if (st && !st.counsellor_id) { handTo(st, c, 'system'); names.push(st.name); } });
+    tellCounsellor(c, 'Glovels', names, 'from ' + (agencyName || 'a partner agency') + ', which you manage');
+    return names.length;
+  }
+
+  route('GET', '/api/staff/partners/summary', caseworkOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    const now = Date.now(), d30 = new Date(now - 30 * 864e5).toISOString();
+    const ams = partnerAMs(), staff = db.activeCaseworkers();
+    const agencies = db.partners().filter(p => !Number(p.partner_id)).map(a => {
+      const all = db.partnerStudents(a.id) || [], open = all.filter(st => db.openFile(st));
+      const lastNew = all.reduce((m, st) => (String(st.created_at || '') > m ? String(st.created_at) : m), '');
+      const amId = Number(ams[String(a.id)] || 0), am = staff.find(c => Number(c.id) === amId) || null;
+      return {
+        id: a.id, name: a.name || '', email: a.email || '', since: a.created_at || '',
+        active: String(a.status || 'active') === 'active',
+        am: am ? { id: am.id, name: am.name } : null,
+        open: open.length, closed: all.length - open.length,
+        new30: open.filter(st => String(st.created_at || '') >= d30).length,
+        noCounsellor: open.filter(st => { try { return !db.liveCounsellorOf(st); } catch (e) { return !st.counsellor_id; } }).length,
+        lastNew,
+      };
+    });
+    const totals = { agencies: agencies.length, withStudents: agencies.filter(a => a.open).length,
+      students: agencies.reduce((n, a) => n + a.open, 0), noCounsellor: agencies.reduce((n, a) => n + a.noCounsellor, 0),
+      noManager: agencies.filter(a => a.open && !a.am).length };
+    return json(res, 200, { agencies, totals, counsellors: staff.map(c => ({ id: c.id, name: c.name })) });
+  }));
+
+  route('PUT', /^\/api\/staff\/partners\/(\d+)\/manager$/, caseworkOnly(async (req, res, s, m) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Only an admin can choose an account manager' });
+    const agency = db.studentById(Number(m[1]));
+    if (!agency || agency.role !== 'partner' || Number(agency.partner_id)) return json(res, 404, { error: 'That is not a partner agency.' });
+    const b = await readJson(req);
+    const cid = b.counsellorId === null || b.counsellorId === '' || b.counsellorId == null ? null : Number(b.counsellorId);
+    let c = null;
+    if (cid !== null) {
+      c = db.activeCaseworkers().find(x => Number(x.id) === cid) || null;
+      if (!c) return json(res, 422, { error: 'Choose an active counsellor.', field: 'counsellorId' });
+    }
+    const ams = Object.assign({}, partnerAMs());
+    const was = Number(ams[String(agency.id)] || 0) || null;
+    if (c) ams[String(agency.id)] = c.id; else delete ams[String(agency.id)];
+    db.setContent('partnerAM', ams, s.name);
+    if (was !== (c ? Number(c.id) : null)) {
+      db.log(s.name, c ? 'chose an account manager' : 'cleared an account manager', agency.name + (c ? ' → ' + c.name : ''));
+    }
+    /* Everybody of theirs still waiting for somebody goes to the manager. */
+    const names = [];
+    if (c) {
+      (db.partnerStudents(agency.id) || []).filter(st => db.openFile(st)).forEach(st => {
+        let held = null; try { held = db.liveCounsellorOf(st); } catch (e) { held = null; }
+        if (held) return;
+        handTo(st, c, s.name); names.push(st.name);
+      });
+      if (Number(c.id) !== Number(s.id)) tellCounsellor(c, s.name, names, 'from ' + agency.name + ', which you now manage');
+    }
+    return json(res, 200, { agencyId: agency.id, am: c ? { id: c.id, name: c.name } : null, assigned: names.length });
+  }));
+
+  /* Patch 341: several students to one counsellor at once (Students → select →
+     Assign). Admins only, open files only; each student is told, the
+     counsellor once. A student already with that counsellor is skipped. */
+  route('POST', '/api/staff/students/assign', caseworkOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Only an admin can assign counsellors' });
+    const b = await readJson(req);
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0))];
+    if (!ids.length) return json(res, 422, { error: 'Choose at least one student.' });
+    if (ids.length > 500) return json(res, 422, { error: '500 at a time is the most.' });
+    const c = db.activeCaseworkers().find(x => Number(x.id) === Number(b.counsellorId)) || null;
+    if (!c) return json(res, 422, { error: 'Choose an active counsellor.', field: 'counsellorId' });
+    const done = [], skipped = [];
+    ids.forEach(id => {
+      const st = db.studentById(id);
+      if (!st || st.role !== 'student' || !db.openFile(st)) return skipped.push({ id, why: 'not an open file' });
+      if (Number(st.counsellor_id) === Number(c.id)) return skipped.push({ id, why: 'already with ' + c.name });
+      const was = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
+      db.assignCounsellor(st.id, c.id);
+      db.log(s.name, 'reassigned a counsellor', st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' → ' + c.name);
+      try {
+        notice(st.id, 'Your counsellor is now ' + c.name + '. They have your whole file — nothing you have '
+          + 'sent is lost, and this is where to reach them.', c.name);
+        pingThread(st.id);
+      } catch (e) { /* the assignment stands */ }
+      done.push({ id: st.id, name: st.name });
+    });
+    if (Number(c.id) !== Number(s.id)) tellCounsellor(c, s.name, done.map(d => d.name), 'assigned by ' + s.name);
+    return json(res, 200, { assigned: done.length, skipped, counsellor: { id: c.id, name: c.name } });
   }));
 
   /* Patch 293: the pieces of work behind one number on the work board.

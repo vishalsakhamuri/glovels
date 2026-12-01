@@ -219,6 +219,65 @@ body.sla-off .q .sla,body.sla-off .slacol{display:none}
 .optabs button[aria-selected="true"]{background:var(--navy,#0f1f33);color:#fff}
 .optabs button span{font-weight:600;opacity:.75}
 body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error):not(.stumenu):not(.studlg):not(.stutoast){display:none!important}
+/* Patch 341: Partners — the agencies, one agency, and the update for them. */
+body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg){display:none!important}
+.parhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.parhead h2{margin:0;font:800 19px var(--disp);color:var(--ink)}
+.parhead p{margin:2px 0 0;font:500 13px var(--sans);color:var(--muted)}
+.parhead p b{color:var(--ink)}
+.parhead .sp{flex:1}
+.parhead input{border:1px solid var(--rule);border-radius:11px;padding:10px 12px;font:500 13.5px var(--sans);background:var(--panel);min-width:240px}
+.parchip{border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:8px 14px;font:700 12.8px var(--sans);color:var(--muted);cursor:pointer}
+.parchip b{margin-left:6px;background:#fcf1dc;color:#8a5a14;border-radius:999px;padding:1px 8px}
+.parchip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.parchip[aria-pressed="true"] b{background:rgba(255,255,255,.18);color:#fff}
+.ptbl tbody tr{cursor:pointer}
+.ptbl th.num,.ptbl td.num{text-align:right}
+.pmono{width:34px;height:34px;border-radius:10px;display:inline-grid;place-items:center;color:#fff;font:800 12px var(--sans);flex:none;letter-spacing:.02em}
+.pag{display:flex;align-items:center;gap:12px;min-width:220px}
+.pag b{display:block;font:700 14px var(--sans);color:var(--ink)}
+.pag small{display:block;color:var(--muted);font-size:11.8px}
+.pcnt{display:inline-block;min-width:26px;text-align:center;border-radius:999px;padding:0 8px;font:700 12px/21px var(--sans)}
+.pcnt.need{background:#fcf1dc;color:#8a5a14}.pcnt.zero{color:#b7c0cc;font-weight:500}
+.pam{box-sizing:border-box;height:34px;border:1px solid var(--rule);border-radius:9px;padding:0 9px;font:600 12.8px/1.2 var(--sans);background:#fff;color:var(--ink);max-width:190px;vertical-align:middle}
+.stutbl.ptbl td{vertical-align:middle}
+.pam.nomgr{border-style:dashed;border-color:#e6c98a;background:#fdf6e6;color:#8a5a14}
+.phero{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);overflow:hidden;margin:0 0 14px}
+.phero-top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 20px;background:linear-gradient(180deg,#f3f6fb 0%,#fff 100%);border-bottom:1px solid var(--rule)}
+.phero-top .pmono{width:52px;height:52px;font-size:17px;border-radius:14px}
+.phero-top h2{margin:0;font:800 21px var(--disp);color:var(--ink)}
+.phero-top .grow{flex:1;min-width:220px}
+.pchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+.pchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--rule);border-radius:999px;padding:3px 11px;font:500 12px var(--sans);color:var(--ink)}
+.pacts{display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start}
+.pbtn{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:9px 14px;font:700 13px var(--sans);color:var(--ink);cursor:pointer}
+.pbtn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.pback{border:0;background:none;padding:0;margin:0 0 10px;font:700 13px var(--sans);color:var(--muted);cursor:pointer}
+.pback:hover{color:var(--ink)}
+.pstats{display:grid;grid-template-columns:repeat(5,1fr)}
+.pstat{padding:13px 20px;border-right:1px solid var(--rule)}
+.pstat:last-child{border-right:0}
+.pstat b{display:block;font:800 22px var(--disp);color:var(--ink)}
+.pstat span{font:500 12.3px var(--sans);color:var(--muted)}
+.pstat.need b{color:#8a5a14}.pstat.good b{color:#1e7a46}
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pcol{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);overflow:hidden}
+.pcol h4{display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;border-bottom:1px solid var(--rule);font:700 13.5px var(--sans);color:var(--ink)}
+.pcol h4 .pcnt{margin-left:auto}
+.pcol ul{list-style:none;margin:0;padding:4px 8px;max-height:260px;overflow:auto}
+.pcol li a{display:flex;gap:10px;align-items:baseline;padding:8px;border-radius:8px;text-decoration:none;color:inherit;font:500 13px var(--sans)}
+.pcol li a:hover{background:#f4f8fc}
+.pcol li b{color:var(--ink);white-space:nowrap}
+.pcol li span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcol .pempty{padding:16px;color:var(--muted);font:500 12.8px var(--sans);margin:0}
+.navbadge{margin-left:auto;background:#8a5a14;color:#fff;border-radius:999px;min-width:20px;padding:0 6px;font:700 11px/18px var(--sans);text-align:center}
+.navbadge:empty{display:none}
+#parUpdText{width:100%;box-sizing:border-box;height:280px;border:1px solid var(--rule);border-radius:10px;padding:11px 13px;font:12.6px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.studlg.wide{width:min(600px,94vw)}
+.stutbl .stuag{cursor:pointer;border:0}
+.stutbl .stuag:hover{background:#dbe7f8}
+.stubulk select{border:0;border-radius:8px;padding:6px 9px;font:600 12.5px var(--sans);color:var(--ink)}
+@media (max-width:900px){.pstats{grid-template-columns:repeat(2,1fr)}.pstat{border-bottom:1px solid var(--rule)}.pcols{grid-template-columns:1fr}}
 .stubar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 .stubar input,.stubar select{border:1px solid var(--rule);border-radius:11px;padding:10px 12px;font:500 13.5px var(--sans);background:var(--panel);color:inherit}
 .stubar input{flex:1 1 260px;min-width:200px}
@@ -504,6 +563,7 @@ body.open{overflow:hidden}
     <div class="optabs" id="optabs" role="tablist">
       <button type="button" role="tab" data-optab="overview" aria-selected="true">Overview</button>
       <button type="button" role="tab" data-optab="students" aria-selected="false">Students <span id="stuCount"></span></button>
+      <button type="button" role="tab" data-optab="partners" aria-selected="false" id="tabPartners" hidden>Partners <span id="parCount"></span></button>
     </div>
     <section id="stuView" hidden>
       <div class="stubar">
@@ -513,6 +573,7 @@ body.open{overflow:hidden}
         <select id="stuUpd" aria-label="Updated"><option value="">Updated any time</option><option value="today">Changed today</option><option value="yesterday">Changed yesterday</option><option value="both">Changed yesterday or today</option><option value="quiet">No change for 7 days or more</option></select>
         <select id="stuCoun" aria-label="Counsellor" hidden><option value="">Every counsellor</option></select>
         <!-- Patch 340: where the student came from (was on Organisation → Every student). -->
+        <select id="stuPartner" aria-label="Partner agency" hidden><option value="">Every partner</option></select>
         <select id="stuSrc" aria-label="Source"><option value="">Every source</option><option value="partner">Source: partner</option><option value="direct">Source: direct</option><option value="lead">Source: lead</option></select>
         <!-- Patch 338: Open / Closed as a two-way switch, each with its count. -->
         <div class="stuseg" id="stuSeg" role="group" aria-label="Open or closed files" hidden>
@@ -523,6 +584,7 @@ body.open{overflow:hidden}
       </div>
       <div class="stubulk" id="stuBulk" hidden role="region" aria-label="Selected files">
         <b id="stuBulkN">0 selected</b><span class="sp"></span>
+        <span id="stuBulkAs">Assign to <select id="stuBulkWho" aria-label="Counsellor to assign"></select> <button type="button" id="stuBulkAssign">Assign</button></span>
         <button type="button" id="stuBulkClose">Close files…</button>
         <button type="button" id="stuBulkReopen" hidden>Reopen</button>
         <button type="button" id="stuBulkClear">Clear</button>
@@ -533,6 +595,28 @@ body.open{overflow:hidden}
       </table></div>
       <p class="wnote" id="stuNote">"Latest from the counsellor" is the newest thing the counsellor wrote: a message to the student, or a note to the office on the file. Click a student to open the file.</p>
     </section>
+    <!-- Patch 341: Partners. -->
+    <section id="parView" hidden>
+      <div id="parList">
+        <div class="parhead">
+          <div><h2>Partner agencies</h2><p id="parLede"></p></div>
+          <span class="sp"></span>
+          <button type="button" class="parchip" id="parNoAm" aria-pressed="false">No account manager<b id="parNoAmN">0</b></button>
+          <input type="search" id="parQ" placeholder="Find an agency or email" aria-label="Find a partner agency">
+        </div>
+        <div class="stutbl ptbl"><table>
+          <thead><tr><th data-psort="name">Partner agency</th><th>Account manager</th><th class="num" data-psort="open">Open students</th><th class="num" data-psort="new30">New, 30 days</th><th class="num" data-psort="noCounsellor">Need a counsellor</th><th data-psort="lastNew">Last new student</th></tr></thead>
+          <tbody id="parRows"><tr><td colspan="6"><div class="sk" style="height:40px"></div></td></tr></tbody>
+        </table></div>
+        <p class="wnote">Choosing an account manager hands them every open student of that agency who has no counsellor yet, and every student the agency adds from now on. Each student is told who their counsellor is.</p>
+      </div>
+      <div id="parOne" hidden></div>
+    </section>
+    <dialog class="studlg wide" id="parDUpd" aria-labelledby="parDUpdT">
+      <div class="dh"><h3 id="parDUpdT">Update for the agency</h3><p>Ready to paste into WhatsApp or email. Change anything before you send it.</p></div>
+      <div class="db"><textarea id="parUpdText" aria-label="Update text"></textarea></div>
+      <div class="df"><button type="button" class="bn" data-dx>Close</button><button type="button" class="bn primary" id="parUpdCopy">Copy text</button></div>
+    </dialog>
     <!-- Patch 338: the row menu, the close and delete dialogs, and the Undo toast. -->
     <div class="stumenu" id="stuMenu" role="menu" hidden></div>
     <dialog class="studlg" id="stuDClose" aria-labelledby="stuDCloseT">
@@ -844,13 +928,14 @@ body.open{overflow:hidden}
   function paintStudents() {
     if (!STU) return;
     var admin = !!STU.admin, closed = stuClosed();
-    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value, src = $('#stuSrc').value;
+    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value, src = $('#stuSrc').value, pt = $('#stuPartner').value;
     var quiet = new Date(Date.now() - 7 * 864e5).toISOString();
     var upOk = function (r) { return !up || (up === 'today' && r.updatedDay === STU.today) || (up === 'yesterday' && r.updatedDay === STU.yesterday)
       || (up === 'both' && (r.updatedDay === STU.today || r.updatedDay === STU.yesterday)) || (up === 'quiet' && String(r.updated) < quiet); };
     var list = STU.students.filter(function (r) {
       return upOk(r) && (!sg || r.stageKey === sg) && (closed || !pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
         && (!src || (r.source || 'direct') === src)
+        && (!pt || (r.partner && String(r.partner.id) === pt))
         && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '') + ' ' + (r.closeNote || '') + ' ' + (r.partner ? r.partner.agency : '') + ' ' + (r.package || '')).toLowerCase().indexOf(q) >= 0);
     });
     var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { var i = STU.stages.findIndex(function (x) { return x.key === r.stageKey; }); return i < 0 ? 99 : i; },
@@ -880,7 +965,7 @@ body.open{overflow:hidden}
       var box = admin ? '<td class="cbx"><input type="checkbox" data-ssel="' + r.id + '" aria-label="Select ' + esc(r.name) + '"' + (STUSEL[r.id] ? ' checked' : '') + '></td>' : '';
       var who = '<td><b>' + esc(r.name) + '</b><small>' + esc(sub || r.email) + '</small>'
         + (r.package ? '<span class="stupk" title="Package">' + esc(r.package) + '</span>' : '<span class="stupk nopk">No package</span>')
-        + (r.partner ? '<span class="stuag" title="Added by the partner agency">' + esc(r.partner.agency) + '</span>' : '') + '</td>';
+        + (r.partner ? '<button type="button" class="stuag" data-spartner="' + r.partner.id + '" title="Only students from ' + esc(r.partner.agency) + '">via ' + esc(r.partner.agency) + '</button>' : '') + '</td>';
       var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage || 'Not started') + '</span></td>';
       if (closed) {
         return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
@@ -913,6 +998,7 @@ body.open{overflow:hidden}
     $('#stuBulk').hidden = !on;
     $('#stuBulkN').textContent = ids.length + ' selected';
     $('#stuBulkClose').hidden = stuClosed();
+    $('#stuBulkAs').hidden = stuClosed();
     $('#stuBulkReopen').hidden = !stuClosed();
   }
   function loadStudents() {
@@ -925,6 +1011,7 @@ body.open{overflow:hidden}
       }
       $('#stuPend').hidden = cl;
       $('#stuNote').hidden = cl;
+      stuPartners(d);
       if (first) stuPreset(d);
       paintStudents();
     }).catch(function (e) { if (e.message !== 'signed out') $('#stuRows').innerHTML = '<tr><td colspan="10">' + esc(e.message) + '</td></tr>'; });
@@ -936,8 +1023,29 @@ body.open{overflow:hidden}
       var u = new URLSearchParams(location.search), cn = u.get('coun'), sr = u.get('src');
       if (cn != null && d.admin && $('#stuCoun').querySelector('option[value="' + cn.replace(/[^\d]/g, '') + '"]')) $('#stuCoun').value = cn.replace(/[^\d]/g, '');
       if (sr && /^(partner|direct|lead)$/.test(sr)) $('#stuSrc').value = sr;
-      if (cn != null || sr) history.replaceState(null, '', location.pathname + location.hash);
+      var pa = u.get('partner'); if (pa && $('#stuPartner').querySelector('option[value="' + pa.replace(/[^\d]/g, '') + '"]')) $('#stuPartner').value = pa.replace(/[^\d]/g, '');
+      if (cn != null || sr || pa) history.replaceState(null, '', location.pathname + location.hash);
+      if (STU_PARTNER_WANT) { if ($('#stuPartner').querySelector('option[value="' + STU_PARTNER_WANT + '"]')) $('#stuPartner').value = STU_PARTNER_WANT; STU_PARTNER_WANT = ''; }
     } catch (e) { /* no preset */ }
+  }
+  /* Patch 341: the partner filter lists the agencies on the list on screen,
+     and the bulk bar the counsellors an admin can hand files to. */
+  var STU_PARTNER_WANT = '';
+  function stuPartners(d) {
+    var sel = $('#stuPartner'), keep = sel.value, seen = {};
+    (d.students || []).forEach(function (r) { if (r.partner) seen[r.partner.id] = r.partner.agency; });
+    if (keep && !seen[keep]) seen[keep] = (sel.querySelector('option[value="' + keep + '"]') || {}).textContent || 'That agency';
+    var ids = Object.keys(seen).sort(function (a, b) { return String(seen[a]).localeCompare(String(seen[b])); });
+    sel.innerHTML = '<option value="">Every partner</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(seen[id]) + '</option>'; }).join('');
+    sel.value = keep; sel.hidden = !d.admin || !ids.length;
+    if (d.admin) $('#stuBulkWho').innerHTML = (d.counsellors || []).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
+  }
+  function stuOpenPartner(id) {
+    var sel = $('#stuPartner');
+    $('#stuSrc').value = '';
+    if (STU && sel.querySelector('option[value="' + id + '"]')) sel.value = String(id); else STU_PARTNER_WANT = String(id);
+    if (stuClosed()) setView('');
+    if (location.hash !== '#students') location.hash = 'students'; else paintStudents();
   }
   function setView(v) {
     if (v === STUVIEW) return;
@@ -1089,6 +1197,8 @@ body.open{overflow:hidden}
     if (!e.target.closest('#stuMenu')) closeStuMenu();
     var sv = e.target.closest('#stuSeg [data-sview]'); if (sv) return setView(sv.dataset.sview);
     if (e.target.closest('#stuBulkClose')) return askClose(selIds(), $('#stuBulkClose'));
+    if (e.target.closest('#stuBulkAssign')) return bulkAssign();
+    var via = e.target.closest('[data-spartner]'); if (via) { e.stopPropagation(); $('#stuPartner').value = via.dataset.spartner; $('#stuSrc').value = ''; return paintStudents(); }
     if (e.target.closest('#stuBulkReopen')) return doReopen(selIds());
     if (e.target.closest('#stuBulkClear')) { STUSEL = {}; return paintStudents(); }
   }, true);
@@ -1110,21 +1220,24 @@ body.open{overflow:hidden}
     if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); (e.key === 'Home' ? items[0] : items[items.length - 1]).focus(); }
   }, true);
   function showTab(t) {
-    var stu = t === 'students';
+    if (t === 'partners' && !PAR.admin) t = 'overview';
+    var stu = t === 'students', par = t === 'partners';
     document.body.classList.toggle('vstu', stu); $('#stuView').hidden = !stu;
+    document.body.classList.toggle('vpar', par); $('#parView').hidden = !par;
     [].forEach.call(document.querySelectorAll('#optabs [data-optab]'), function (b) { b.setAttribute('aria-selected', String(b.dataset.optab === t)); });
-    var on = document.querySelector('.nav a.on'); if (on) on.classList.remove('on');
-    var nav = document.querySelector(stu ? '#navStudents' : '.nav a[href="ops.html"]'); if (nav) nav.classList.add('on');
+    [].forEach.call(document.querySelectorAll('.nav a.on'), function (a) { a.classList.remove('on'); });
+    var nav = document.querySelector(stu ? '#navStudents' : par ? '.nav a[href="ops.html#partners"]' : '.nav a[href="ops.html"]'); if (nav) nav.classList.add('on');
     if (stu) loadStudents();
+    if (par) parOpen();
   }
-  function tabFromHash() { showTab(location.hash === '#students' ? 'students' : 'overview'); }
+  function tabFromHash() { var h = location.hash; showTab(h === '#students' ? 'students' : /^#partners/.test(h) ? 'partners' : 'overview'); }
   window.addEventListener('hashchange', tabFromHash);
   document.addEventListener('click', function (e) {
     var tb = e.target.closest('[data-optab]');
-    if (tb) { if (tb.dataset.optab === 'students') location.hash = 'students'; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
+    if (tb) { if (tb.dataset.optab === 'students' || tb.dataset.optab === 'partners') location.hash = tb.dataset.optab; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
     var sh = e.target.closest('.stutbl th[data-ssort]');
     if (sh) { STUSORT = { key: sh.dataset.ssort, dir: STUSORT.key === sh.dataset.ssort ? -STUSORT.dir : (sh.dataset.ssort === 'updated' ? -1 : 1) }; return paintStudents(); }
-    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km')) return;
+    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]')) return;
     var sr = e.target.closest('tr[data-stu]');
     if (sr) location.href = 'counsellor.html?student=' + sr.dataset.stu + '&tab=file';
   });
@@ -1140,7 +1253,7 @@ body.open{overflow:hidden}
       return loadStudents();
     }).catch(function (er) { flash(er.message || 'That did not save.'); sel.value = sel.dataset.was; sel.disabled = false; });
   });
-  ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd', 'stuSrc'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
+  ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
 
   /* Patch 293: the work board. One row a person, one column a kind of work;
      each cell says done of total, and what is left. */
@@ -1575,8 +1688,130 @@ body.open{overflow:hidden}
   function tick() {
     $('#now').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   }
-  $('#refresh').onclick = function () { if (document.body.classList.contains('vstu')) loadStudents(); return load(); };
+  $('#refresh').onclick = function () { if (document.body.classList.contains('vstu')) loadStudents(); if (document.body.classList.contains('vpar')) parOpen(true); return load(); };
   window.addEventListener('resize', function () { if (DATA) paintRoute(DATA); });
+
+  /* ------------------------------------------------ partners (341) */
+  var PAR = { admin: false, sum: null, board: null, q: '', noAm: false, sort: { k: 'open', d: -1 }, at: 0 };
+  var PAL = ['#5b4bc4', '#2f6f8f', '#8a4b9e', '#3e5c9a', '#1f7a6d', '#9a5b2e', '#4a5fb0', '#7a4b6e', '#2e6a4f', '#6b5aa8'];
+  function pInit(n) { return String(n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
+  function pMono(a) { return '<span class="pmono" style="background:' + PAL[Number(a.id) % PAL.length] + '" aria-hidden="true">' + esc(pInit(a.name)) + '</span>'; }
+  function pWhen(at) {
+    if (!at) return '—';
+    var d = new Date(at); if (isNaN(d)) return '—';
+    var n = Math.floor((Date.now() - d) / 864e5);
+    return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? n + ' days ago' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: n > 300 ? 'numeric' : undefined, timeZone: 'Asia/Kolkata' });
+  }
+  function pSince(at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); }
+  function pAmSel(a) {
+    return '<select class="pam' + (a.am ? '' : ' nomgr') + '" data-pam="' + a.id + '" aria-label="Account manager for ' + esc(a.name) + '"><option value="">' + (a.am ? 'No account manager' : 'Choose a manager') + '</option>'
+      + (PAR.sum.counsellors || []).map(function (c) { return '<option value="' + c.id + '"' + (a.am && Number(a.am.id) === Number(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
+  }
+  function parOpen(force) {
+    if (!PAR.admin) return;
+    var fresh = PAR.sum && !force && Date.now() - PAR.at < 30000;
+    var go = fresh ? Promise.resolve() : Promise.all([api('/api/staff/partners/summary'), api('/api/staff/students/board')]).then(function (r) { PAR.sum = r[0]; PAR.board = r[1]; PAR.at = Date.now(); });
+    return go.then(parPaint).catch(function (e) { if (e.message !== 'signed out') $('#parRows').innerHTML = '<tr><td colspan="6">' + esc(e.message) + '</td></tr>'; });
+  }
+  function parAgencyId() { var m = /^#partners\/(\d+)$/.exec(location.hash); return m ? Number(m[1]) : null; }
+  function parPaint() {
+    if (!PAR.sum) return;
+    var T = PAR.sum.totals;
+    $('#parCount').textContent = T.withStudents || '';
+    var id = parAgencyId(), a = id && PAR.sum.agencies.find(function (x) { return Number(x.id) === id; });
+    $('#parList').hidden = !!a; $('#parOne').hidden = !a;
+    if (a) return parAgency(a);
+    $('#parLede').innerHTML = '<b>' + T.students + '</b> open student' + (T.students === 1 ? '' : 's') + ' from <b>' + T.withStudents + '</b> agenc' + (T.withStudents === 1 ? 'y' : 'ies')
+      + (T.noCounsellor ? ' · <b>' + T.noCounsellor + '</b> need a counsellor' : '') + (T.agencies > T.withStudents ? ' · ' + (T.agencies - T.withStudents) + ' more with no open students' : '');
+    $('#parNoAmN').textContent = T.noManager; $('#parNoAm').setAttribute('aria-pressed', String(PAR.noAm));
+    var q = PAR.q, rows = PAR.sum.agencies.filter(function (x) {
+      return (!PAR.noAm || (x.open && !x.am)) && (!q || (x.name + ' ' + x.email).toLowerCase().indexOf(q) >= 0) && (x.open || x.closed || q);
+    });
+    var K = PAR.sort.k, D = PAR.sort.d;
+    rows.sort(function (x, y) { var p = K === 'name' ? String(x.name).toLowerCase() : x[K], r = K === 'name' ? String(y.name).toLowerCase() : y[K]; return (p < r ? -1 : p > r ? 1 : 0) * D || String(x.name).localeCompare(String(y.name)); });
+    [].forEach.call(document.querySelectorAll('#parView th[data-psort]'), function (th) { th.setAttribute('aria-sort', th.dataset.psort === K ? (D > 0 ? 'ascending' : 'descending') : 'none'); });
+    var n = function (v, cls) { return v ? '<span class="pcnt ' + (cls || '') + '">' + v + '</span>' : '<span class="pcnt zero">—</span>'; };
+    $('#parRows').innerHTML = rows.map(function (x) {
+      return '<tr data-pid="' + x.id + '" tabindex="0"><td><div class="pag">' + pMono(x) + '<div><b>' + esc(x.name) + '</b><small>' + esc(x.email) + (x.since ? ' · partner since ' + esc(pSince(x.since)) : '') + (x.active ? '' : ' · account closed') + '</small></div></div></td>'
+        + '<td>' + pAmSel(x) + '</td><td class="num"><b>' + (x.open || '—') + '</b></td><td class="num">' + n(x.new30) + '</td><td class="num">' + n(x.noCounsellor, 'need') + '</td>'
+        + '<td class="nw">' + esc(pWhen(x.lastNew)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="6">' + (PAR.sum.agencies.length ? 'No agency matches.' : 'No partner agencies yet. Add one in Users → B2B partner.') + '</td></tr>';
+  }
+  function parAgency(a) {
+    var rows = ((PAR.board && PAR.board.students) || []).filter(function (r) { return r.partner && Number(r.partner.id) === Number(a.id); });
+    var waitUs = rows.filter(function (r) { return r.counsellor && (r.pendingWith === 'counsellor' || r.pendingWith === 'office'); });
+    var needC = rows.filter(function (r) { return !r.counsellor; });
+    var offers = rows.filter(function (r) { return r.apps && r.apps.offers; });
+    var li = function (r, what) { return '<li><a href="counsellor.html?student=' + r.id + '&tab=file"><b>' + esc(r.name) + '</b><span>' + esc(what) + '</span></a></li>'; };
+    $('#parOne').innerHTML = '<button type="button" class="pback" id="parBack">← All partner agencies</button>'
+      + '<div class="phero"><div class="phero-top">' + pMono(a) + '<div class="grow"><h2>' + esc(a.name) + '</h2><div class="pchips">'
+      + '<span class="pchip">' + esc(a.email) + '</span>' + (a.since ? '<span class="pchip">Partner since ' + esc(pSince(a.since)) + '</span>' : '')
+      + '<span class="pchip">Last new student: ' + esc(pWhen(a.lastNew).toLowerCase()) + '</span><span class="pchip">Account manager ' + pAmSel(a) + '</span></div></div>'
+      + '<div class="pacts"><button type="button" class="pbtn" id="parSee">See their ' + a.open + ' student' + (a.open === 1 ? '' : 's') + '</button><button type="button" class="pbtn pri" id="parUpd">Copy update for the agency</button></div></div>'
+      + '<div class="pstats"><div class="pstat"><b>' + a.open + '</b><span>open students</span></div><div class="pstat"><b>' + a.new30 + '</b><span>new in 30 days</span></div>'
+      + '<div class="pstat"><b>' + waitUs.length + '</b><span>waiting on us</span></div><div class="pstat need"><b>' + needC.length + '</b><span>need a counsellor</span></div>'
+      + '<div class="pstat good"><b>' + offers.length + '</b><span>with an offer</span></div></div></div>'
+      + '<div class="pcols"><div class="pcol"><h4>Waiting on us<span class="pcnt need">' + waitUs.length + '</span></h4>'
+      + (waitUs.length ? '<ul>' + waitUs.map(function (r) { return li(r, r.pendingWhat + ' · ' + r.counsellor.name); }).join('') + '</ul>' : '<p class="pempty">Nothing is waiting on our side.</p>') + '</div>'
+      + '<div class="pcol"><h4>Need a counsellor<span class="pcnt need">' + needC.length + '</span></h4>'
+      + (needC.length ? '<ul>' + needC.map(function (r) { return li(r, [r.destination, r.intake].filter(Boolean).join(' · ') || r.email); }).join('') + '</ul>' : '<p class="pempty">Everybody has a counsellor' + (a.am ? ' — new students go to ' + esc(a.am.name) + '.' : '.') + '</p>') + '</div></div>';
+    PAR.one = { a: a, rows: rows, waitUs: waitUs, offers: offers };
+  }
+  function parUpdateText() {
+    var o = PAR.one, a = o.a, rows = o.rows;
+    var fromThem = rows.filter(function (r) { return r.pendingWith === 'student'; });
+    var day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+    var t = ['Hi ' + a.name + ' team,', '', 'Update on your ' + rows.length + ' student' + (rows.length === 1 ? '' : 's') + ' with Glovels (' + day + '):', '',
+      'NEEDED FROM YOUR STUDENTS (' + fromThem.length + ')'].concat(fromThem.length ? fromThem.map(function (r) { return '• ' + r.name + ' — ' + r.pendingWhat; }) : ['• Nothing outstanding — thank you!'])
+      .concat(['', 'GOOD NEWS (' + o.offers.length + ')']).concat(o.offers.length ? o.offers.slice(0, 15).map(function (r) { return '• ' + r.name + ' — ' + r.apps.offers + ' offer' + (r.apps.offers > 1 ? 's' : '') + ' in'; }) : ['• Offers will follow as the universities decide.'])
+      .concat(['', 'WITH US (' + o.waitUs.length + ')', o.waitUs.length ? '• We are working on ' + o.waitUs.length + ' file' + (o.waitUs.length === 1 ? '' : 's') + '.' : '• Nothing is waiting on our side.', '',
+        a.am ? 'Your contact: ' + a.am.name + ', Glovels' : 'Your contact: the Glovels partner desk']);
+    return t.join('\n');
+  }
+  function parSetAm(sel) {
+    var id = Number(sel.dataset.pam), to = sel.value ? Number(sel.value) : null, a = PAR.sum.agencies.find(function (x) { return Number(x.id) === id; });
+    if (!a) return;
+    var name = to ? sel.options[sel.selectedIndex].text : '';
+    var waiting = a.noCounsellor;
+    if (to && waiting && !window.confirm(name + ' will manage ' + a.name + '.\n\n' + waiting + ' of their student' + (waiting === 1 ? '' : 's') + ' with no counsellor will go to ' + name + ' now, and every new student from them after this. Each student is told.')) { sel.value = a.am ? a.am.id : ''; return; }
+    sel.disabled = true;
+    send('PUT', '/api/staff/partners/' + id + '/manager', { counsellorId: to }).then(function (r) {
+      flash(to ? name + ' now manages ' + a.name + (r.assigned ? ' — ' + r.assigned + ' student' + (r.assigned === 1 ? '' : 's') + ' assigned.' : '.') : 'Account manager cleared for ' + a.name + '.');
+      if (STU) loadStudents();
+      return parOpen(true);
+    }).catch(function (er) { flash(er.message); sel.value = a.am ? a.am.id : ''; sel.disabled = false; });
+  }
+  function bulkAssign() {
+    var ids = selIds(), sel = $('#stuBulkWho'), to = Number(sel.value), name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    if (!ids.length || !to) return;
+    if (!window.confirm('Give ' + ids.length + ' file' + (ids.length === 1 ? '' : 's') + ' to ' + name + '? Each student is told, and ' + name + ' gets one message.')) return;
+    $('#stuBulkAssign').disabled = true;
+    send('POST', '/api/staff/students/assign', { ids: ids, counsellorId: to }).then(function (r) {
+      STUSEL = {}; flash(r.assigned + ' file' + (r.assigned === 1 ? '' : 's') + ' now with ' + name + (r.skipped.length ? ' · ' + r.skipped.length + ' already there' : '') + '.');
+      PAR.at = 0; return loadStudents();
+    }).catch(function (er) { flash(er.message); }).then(function () { $('#stuBulkAssign').disabled = false; });
+  }
+  $('#parQ').addEventListener('input', function (e) { PAR.q = e.target.value.trim().toLowerCase(); parPaint(); });
+  document.addEventListener('change', function (e) { var s2 = e.target.closest('[data-pam]'); if (s2) parSetAm(s2); });
+  document.addEventListener('click', function (e) {
+    if (!document.body.classList.contains('vpar')) return;
+    if (e.target.closest('[data-pam]')) return;
+    if (e.target.closest('#parNoAm')) { PAR.noAm = !PAR.noAm; return parPaint(); }
+    var th = e.target.closest('#parView th[data-psort]');
+    if (th) { var k = th.dataset.psort; PAR.sort = { k: k, d: PAR.sort.k === k ? -PAR.sort.d : (k === 'name' ? 1 : -1) }; return parPaint(); }
+    var tr = e.target.closest('#parRows tr[data-pid]'); if (tr) { location.hash = 'partners/' + tr.dataset.pid; return; }
+    if (e.target.closest('#parBack')) { location.hash = 'partners'; return; }
+    if (e.target.closest('#parSee')) return stuOpenPartner(PAR.one.a.id);
+    if (e.target.closest('#parUpd')) { $('#parUpdText').value = parUpdateText(); $('#parDUpd').showModal(); return; }
+  });
+  document.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('#parRows tr[data-pid]'); if (tr && e.key === 'Enter') location.hash = 'partners/' + tr.dataset.pid; });
+  $('#parUpdCopy').onclick = function () {
+    var box = $('#parUpdText');
+    var done = function () { flash('Copied — paste it into WhatsApp or email.'); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(box.value).then(done, function () { box.select(); document.execCommand('copy'); done(); });
+    else { box.select(); try { document.execCommand('copy'); done(); } catch (er) { flash('Select the text and copy it.'); } }
+  };
+  [].forEach.call(document.querySelectorAll('#parDUpd [data-dx]'), function (b) { b.onclick = function () { $('#parDUpd').close(); }; });
 
   /* ------------------------------------------------ booked calls (206) */
   var CALLS = { when: 'upcoming', data: null, admin: false };
@@ -1696,6 +1931,7 @@ body.open{overflow:hidden}
     var u = me.user || me;
     $('#meName').textContent = u.name || ''; $('#meRole').textContent = u.role || '';
     if (u.role !== 'admin' && (u.perms || []).indexOf('marketing') < 0) $('#navMkt').hidden = true;
+    if (u.role === 'admin') { PAR.admin = true; $('#tabPartners').hidden = false; if (/^#partners/.test(location.hash)) tabFromHash(); }
     if (u.role !== 'admin') { $('#navOrg').hidden = true; $('#navOrders').hidden = true; if ($('#navFinance')) $('#navFinance').hidden = (u.perms || []).indexOf('finance') < 0; if ($('#navUsers')) $('#navUsers').hidden = true; }
     /* Patch 215 (QA): each link only for the permission its screen needs. */
     var pm = u.role === 'admin' ? ['content', 'catalogue', 'marketing'] : (u.perms || []);

@@ -133,3 +133,46 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/*
+ * Patch 341: "Partners" in every office menu, under Students — administrators
+ * only, with the number of partner students still waiting for a counsellor.
+ * Added here, once, rather than in the menu of each of the twelve screens.
+ */
+(function () {
+  if (window.__glvPartnersNav) return; window.__glvPartnersNav = true;
+  function add() {
+    var stu = document.querySelector('aside a[href="ops.html#students"]');
+    if (!stu || document.querySelector('aside a[href="ops.html#partners"]')) return;
+    fetch('/api/staff/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+        var u = me && (me.user || me);
+        if (!u || u.role !== 'admin') return;
+        var a = stu.cloneNode(true);
+        a.setAttribute('href', 'ops.html#partners');
+        a.id = 'navPartners'; a.classList.remove('on'); a.removeAttribute('aria-current'); a.hidden = false;
+        var svg = a.querySelector('svg');
+        if (svg) svg.innerHTML = '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6M3 20h18"/>';
+        /* the label is the last text in the link */
+        for (var i = a.childNodes.length - 1; i >= 0; i--) {
+          var n = a.childNodes[i];
+          if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = n.textContent.replace(/\S.*$/, 'Partners'); break; }
+        }
+        var badge = document.createElement('span');
+        badge.className = 'glv-pbadge'; badge.title = 'Partner students who need a counsellor';
+        badge.style.cssText = 'margin-left:auto;background:#c98a1a;color:#fff;border-radius:999px;min-width:20px;padding:0 6px;font:700 11px/18px system-ui,-apple-system,sans-serif;text-align:center;display:none';
+        a.appendChild(badge);
+        stu.parentNode.insertBefore(a, stu.nextSibling);
+        if (/\/ops(\.html)?$/.test(location.pathname) && /^#partners/.test(location.hash)) {
+          [].forEach.call(document.querySelectorAll('aside a.on'), function (x) { x.classList.remove('on'); });
+          a.classList.add('on');
+        }
+        return fetch('/api/staff/partners/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            var n = d && d.totals ? d.totals.noCounsellor : 0;
+            if (n) { badge.textContent = n; badge.style.display = 'inline-block'; }
+          });
+      }).catch(function () { /* no link */ });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
