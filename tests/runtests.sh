@@ -372,6 +372,7 @@ run leadsortdatetest.js 8099
 run bellpushtest.js     8099
 node slaswitchtest.js | tail -1 | sed 's/^/  slaswitchtest.js   /' | tee -a "$REPORT"
 node stucloseddeletetest.js | tail -1 | sed 's/^/  stucloseddeletetest.js /' | tee -a "$REPORT"
+node orgtilestest.js | tail -1 | sed 's/^/  orgtilestest.js /' | tee -a "$REPORT"
 node catalogueviewtest.js | tail -1 | sed 's/^/  catalogueviewtest.js /' | tee -a "$REPORT"
 echo "" | tee -a "$REPORT"
 echo "$PASS suite(s) green, $FAIL red" | tee -a "$REPORT"

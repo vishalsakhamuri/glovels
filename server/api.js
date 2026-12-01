@@ -10877,6 +10877,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         apps: S && S.apps ? { listed: S.apps.listed, applied: S.apps.applied, offers: S.apps.offers } : { listed: 0, applied: 0, offers: 0 },
         counsellor: c ? { id: c.id, name: c.name } : null, steps,
         comment, updated: last, updatedDay: last ? DAYS.istDay(last) : '',
+        /* Patch 340: what the old "Every student" table showed, for the
+           Source filter, the agency under the name and the package. Same
+           values as GET /api/staff/students. */
+        source: (() => { try { return studentSourceOf(st); } catch (e) { return 'direct'; } })(),
+        partner: (() => { try { return partnerOf(st); } catch (e) { return null; } })(),
+        package: (() => { try { return packageOf(db.ordersFor(sid)).package || null; } catch (e) { return null; } })(),
       };
     }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const stages = TASKS.PHASES ? TASKS.PHASES.map(ph => ({ key: ph.key, label: ph.short || ph.label })) : [];

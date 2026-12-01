@@ -993,9 +993,9 @@ select.assign.none:hover{border-color:#a5342b}
       @media (max-width:430px){ .out.tiles{grid-template-columns:1fr} }
     </style>
 
-    <!-- Every count leads somewhere. Three filter the table below, Enquiries
-         opens the enquiry book, and Orders placed scrolls to the order book —
-         which did not exist, which is why this one used to be a plain number. -->
+    <!-- Every count leads somewhere (patch 340): Students and Unassigned open
+         Students on the Command centre, Docs to review opens the "Documents to
+         check" queue, Enquiries opens Leads, Orders placed opens Orders. -->
     <div class="out tiles" id="kTiles" style="--tiles:5;margin:0 0 20px">
       <button type="button" class="outgo" data-go="all">
         <b id="kStudents">—</b><span>Students</span></button>
@@ -1035,7 +1035,7 @@ select.assign.none:hover{border-color:#a5342b}
       body[data-view="orders"] #kTiles, body[data-view="orders"] #teamBlock, body[data-view="orders"] .otabs,
       body[data-view="orders"] .opane, body[data-view="org"] #teamBlock { display:none !important }
       /* Patch 327: shown elsewhere — Students, Orders, Finance, Conversations, Analytics, Command centre. */
-      #kTiles, body[data-view="org"] #o-students, body[data-view="org"] #o-orders,
+      body[data-view="org"] #o-orders,
       body[data-view="org"] #o-money, body[data-view="org"] #o-chats, body[data-view="org"] #o-traffic,
       #funnelSec { display:none !important }
       body[data-view="orders"] #o-orders, body[data-view="orders"] #o-money { display:block !important }
@@ -1325,35 +1325,6 @@ select.assign.none:hover{border-color:#a5342b}
         Settings <span class="n" id="glTabN" hidden>0</span></button>
     </div>
 
-    <div class="opane" id="o-students">
-    <div class="p-sec">
-      <div class="p-sec-head"><h2 id="everyStudent">Every student</h2>
-        <span id="onlyChip" hidden class="st wait" style="text-transform:none;letter-spacing:0;
-          cursor:pointer" title="Show everybody again"></span>
-        <select id="srcFilter" aria-label="Source" title="Where the student came from" style="margin-left:auto;padding:8px 10px;
-          font:600 12.4px/1.4 var(--sans);border:1.5px solid #d8dde4;border-radius:9px;background:var(--paper)">
-          <option value="">Source: all</option>
-          <option value="partner">Source: partner</option>
-          <option value="direct">Source: direct</option>
-          <option value="lead">Source: lead</option>
-        </select>
-        <input id="findStudent" placeholder="Search name, email or phone" style="padding:8px 11px;
-          font:400 12.8px/1.4 var(--sans);border:1.5px solid #d8dde4;border-radius:9px;min-width:220px"></div>
-      <div class="p-card" style="padding:0;overflow-x:auto">
-        <table class="tbl" style="margin:0">
-          <thead><tr><th>Student</th><th>Package</th><th>Shortlist</th><th>Documents</th>
-            <th>Counsellor</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <div id="stuPager"></div>
-      </div>
-    </div>
-
-    <!-- Every order, including the ones placed before the buyer made an account.
-         There was nowhere at all to see these: the screen counted them, showed a
-         rupee total and stopped. Somebody who had just bought four services
-         could not find one of them. -->
-    </div><!-- /o-students -->
 
     <div class="opane" id="o-orders">
     <div class="p-sec">
@@ -2784,7 +2755,7 @@ async function bell(me) {
 })();
 
 
-let STUDENTS = [], COUNSELLORS = [], PEOPLE = [], ME = 0, filter = '';
+let STUDENTS = [], COUNSELLORS = [], PEOPLE = [], ME = 0;
 
 /* The two things an account can be trusted with beyond its own students. */
 /* Patch 314: looking at the universities and changing them are two switches. */
@@ -2829,14 +2800,6 @@ function assignCell(studentId, currentId, who) {
     '">' + opts + '</select></span>';
 }
 
-/* F4: "· +2 add-ons", with the names on hover. */
-function addOnsSaid(s) {
-  const n = Number(s.addOnCount || (s.addOns || []).length || 0);
-  if (!n) return '';
-  return ' <span style="font-size:11.6px;color:var(--muted);white-space:nowrap" title="' +
-    esc((s.addOns || []).join(', ')) + '">\u00b7 +' + n + ' add-on' + (n === 1 ? '' : 's') + '</span>';
-}
-
 /* The name a counsellor id answers to on this screen. */
 const counsellorName = id => {
   if (id === null || id === '' || id === undefined) return 'Unassigned';
@@ -2844,139 +2807,21 @@ const counsellorName = id => {
   return c ? c.name : 'a closed account';
 };
 
-function row(s) {
-  return '<tr data-row="' + s.id + '">' +
-    '<td><b>' + esc(s.name) + '</b><br><span style="font-size:11.8px;color:var(--muted)">' +
-      esc(s.email) + '</span>' +
-      /* Patch 177 (item 5): which agency sent them, when one did. */
-      (s.partner ? '<br><span class="referred" style="font-size:11.4px;color:var(--blue-deep);font-weight:600" title="Added by the partner agency">Referred by ' + esc(s.partner.agency) + '</span>' : '') +
-      '</td>' +
-    /* F4 (8 Oct): the MAIN package, with the add-ons counted beside it —
-       never the newest ₹0 insurance add-on standing in for the ₹49,999 that
-       was paid. */
-    '<td>' + (s.package ? '<span class="sl-chip">' + esc(s.package) + '</span>' + addOnsSaid(s)
-                        : '<span style="color:var(--muted);font-size:12.4px">—</span>') + '</td>' +
-    '<td>' + s.shortlist + '</td>' +
-    '<td>' + s.docsVerified + '/' + s.docsTotal +
-      (s.docsWaiting ? ' <span class="st wait" style="margin-left:5px">' + s.docsWaiting + ' waiting</span>' : '') + '</td>' +
-    '<td>' + assignCell(s.id, s.counsellor ? s.counsellor.id : null, s.name) + '</td>' +
-    '<td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="counsellor.html?student=' + s.id + '">Open' +
-      (s.unread ? ' <span class="st wait" style="margin-left:5px">' + s.unread + '</span>' : '') + '</a>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-invite="' + s.id +
-        '" style="margin-left:6px" title="Email them a link to set their password">' +
-        'Send sign-in link</button>' +
-      /* The link is the polite route and needs a working inbox. This is the one
-         for the student on the phone saying they cannot get in — the office
-         reads them the new password and they choose their own on the way in.
-         The endpoint has existed all along; it was only reachable from the
-         staff list, which does not contain students. */
-      '<button type="button" class="btn btn-ghost btn-sm" data-pwreset="' + s.id +
-        '" style="margin-left:6px" title="Generate a new password and read it to them">' +
-        'Reset password</button>' +
-      /* How a file ends. Two endings, and they are not the same: completed
-         means the work was delivered, left means they stopped part-way and
-         what is still owed becomes lost rather than pending. Nothing else in
-         the application can tell those apart, so if this control does not
-         exist the money screen cannot be honest. */
-      '<select data-close="' + s.id + '" style="margin-left:6px;padding:6px 9px;' +
-        'font:600 12.2px/1.3 var(--sans);border:1.5px solid ' +
-        (s.status === 'left' ? '#e0b4ae' : s.status === 'completed' ? '#c8e3d0' : '#d8dde4') +
-        ';border-radius:8px;background:' +
-        (s.status === 'left' ? '#fdf3f2' : s.status === 'completed' ? '#f1f8f3' : 'var(--paper)') +
-        '">' +
-        [['active', 'On the books'], ['completed', 'Completed \u2014 close'],
-         ['left', 'Left part-way \u2014 close']]
-          .map(function (r) {
-            return '<option value="' + r[0] + '"' +
-              ((s.status || 'active') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>';
-          }).join('') +
-      '</select>' +
-      /* Patch 169 (B2B-03): the partner agency closed this file on their side. */
-      (s.agencyClosed ? ' <span class="st none agency-closed" style="margin-left:6px" ' +
-        'title="The partner agency closed this file on their side">Closed by the agency</span>' : '') +
-      '</td>' +
-    '</tr>';
-}
-
-/* Which subset the counters asked for: '' (everybody), 'unassigned', 'docs'. */
-let only = '';
-
-/* Patch 177 (item 14): a search with seven or more digits in it is a phone
-   number — matched on digits alone, so "9000000228", "+91 90000 00228" and
-   "+919000000228" all find the same person. Words match name, email and
-   the referring agency. The server's ?q= does the same. */
-function phoneDigits(x) {
-  let d = String(x || '').replace(/\D+/g, '');
-  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
-  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
-  return d;
-}
-function studentMatches(s, q) {
-  if (!q) return true;
-  const digits = phoneDigits(q);
-  if (digits.length >= 7 && /^[\d\s()+-]+$/.test(q)) return phoneDigits(s.phone).includes(digits);
-  return [s.name, s.email, s.partner && s.partner.agency].some(v => String(v || '').toLowerCase().includes(q));
-}
-let srcOnly = '';
-function paint() {
-  const q = filter.trim().toLowerCase();
-  const list = STUDENTS
-    .filter(s => only !== 'unassigned' || !s.counsellor)
-    .filter(s => only !== 'docs' || s.docsWaiting > 0)
-    /* Patch 177 (item 5): Source: partner / direct / lead. */
-    .filter(s => !srcOnly || (s.source || 'direct') === srcOnly)
-    .filter(s => studentMatches(s, q));
-
-  const chip = $('#onlyChip');
-  chip.hidden = !only;
-  chip.textContent = only === 'unassigned' ? 'Unassigned only \u00d7'
-    : only === 'docs' ? 'Waiting on documents \u00d7' : '';
-
-  /* Which view you are in, marked on the counter that chose it. Without this the
-     screen gives no clue that the list is filtered once the chip has scrolled out
-     of sight, and pressing Students while already unfiltered looks like a button
-     that does nothing. */
-  $$('[data-go]').forEach(el =>
-    el.classList.toggle('on', el.dataset.go === (only || 'all')));
-
-  $('#rows').innerHTML = paged('stu', list).map(row).join('') ||
-    '<tr><td colspan="6" style="color:var(--muted);padding:22px">' +
-    (only === 'unassigned' ? 'Everybody has a counsellor.'
-      : only === 'docs' ? 'No documents are waiting for review.'
-      : 'Nobody matches that search.') + '</td></tr>';
-  /* The count under the table is of the WHOLE filtered list, not of what is on
-     screen. A table that shows twenty-five and says twenty-five is how a cap
-     hides. */
-  $('#stuPager').innerHTML = pagerHtml('stu', list.length, 'students', paint);
-  const tab = $('.otab[data-o="students"] .n');
-  if (tab) tab.textContent = list.length;
-}
-
-/* The counters are shortcuts into this table, or out to another screen. A
-   number nobody can click through to is a dead end — which is exactly what the
-   first person to use this screen said about it. */
+/* Patch 340: the five counts on Organisation open the screen where that work
+   now lives. "Every student" left this page in patch 327; the counts were still
+   pointing at its hidden table, so a click blanked the screen. */
+const GO_TO = {
+  all: 'ops.html#students',
+  unassigned: 'ops.html?coun=0#students',
+  docs: 'ops.html?queue=docs',
+  enquiries: 'leads.html',
+  orders: 'admin.html#orders',
+};
 document.addEventListener('click', e => {
-  const chip = e.target.closest('#onlyChip');
-  if (chip) { only = ''; paint(); return; }
-
-  const go = e.target.closest('[data-go]');
-  if (!go) return;
-  const what = go.dataset.go;
-
-  /* The enquiry book moved: every lead, from every source, is in one place. */
-  if (what === 'enquiries') { location.href = 'leads.html'; return; }
-  /* These used to scroll. Now they open the tab the number lives on, which is
-     the same promise kept with less travelling. */
-  if (what === 'orders') { location.hash = 'orders'; return; }
-
-  only = what === 'all' ? '' : what;
-  filter = '';
-  $('#findStudent').value = '';
-  /* A counter that filters the student table has to put you on the student
-     table, or it filters something you cannot see. */
-  showTab('students');
-  PAGE_AT.stu = 0;
-  paint();
+  const go = e.target.closest('#kTiles [data-go]');
+  if (!go || !GO_TO[go.dataset.go]) return;
+  if (go.dataset.go === 'orders') { location.hash = 'orders'; return; }
+  location.href = GO_TO[go.dataset.go];
 });
 
 /* ------------------------------------------------------------------- tabs */
@@ -3079,159 +2924,8 @@ try {
   if (asked && viewForHash() === 'org') setTimeout(() => { const bar = $('.otabs'); if (bar) bar.scrollIntoView({ block: 'start' }); }, 400);
 } catch (e) {}
 
-/* --------------------------------------------------- sending a student their way in */
-
-/*
- * A link, not a password.
- *
- * The office could make an account and read its password off one screen, then
- * had to get it to the student somehow. This emails a set-password link — and
- * because email does not leave the building until SMTP is configured, it also
- * puts the link on screen to be copied into WhatsApp. Saying "sent" while the
- * message sits in a folder is a lie the office would only discover when a
- * student says they never got it.
- */
-async function sendInvite(id, btn) {
-  const label = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Sending\u2026';
-  try {
-    const r = await api('POST', '/api/staff/students/' + id + '/invite');
-    const row = btn.closest('tr');
-    const cell = row.querySelector('td');
-    const note = document.createElement('div');
-    note.style.cssText = 'margin-top:7px;padding:9px 11px;border-radius:9px;font:600 11.8px/1.5 '
-      + 'var(--sans);background:' + (r.sent ? '#eef8f2' : '#fbf1da') + ';border:1px solid '
-      + (r.sent ? '#bfe0cc' : '#e6d5a8') + ';color:' + (r.sent ? '#14603a' : '#7a4f08')
-      + ';white-space:normal;max-width:340px';
-    note.innerHTML = r.sent
-      ? 'Emailed to <b>' + esc(r.email) + '</b>. The link lasts ' + r.days + ' days.'
-      : '<b>Email is not connected yet</b>, so this was written to the outbox instead. '
-        + 'Send them this link — it lasts ' + r.days + ' days and works once:'
-        + '<div style="margin-top:7px;display:flex;gap:6px;align-items:center">'
-        + '<input readonly value="' + esc(r.link) + '" style="flex:1;min-width:0;padding:6px 8px;'
-        + 'font:400 11px/1.4 var(--mono,monospace);border:1px solid #e6d5a8;border-radius:7px;'
-        + 'background:#fff">'
-        + '<button type="button" class="btn btn-ghost btn-sm" data-copy>Copy</button></div>';
-
-    const old = cell.querySelector('[data-invite-note]');
-    if (old) old.remove();
-    note.setAttribute('data-invite-note', '1');
-    cell.appendChild(note);
-  } catch (e) {
-    alert(e.message || 'That did not send.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
-  }
-}
-
-/**
- * Reset a student's password, and read it to them.
- *
- * "Send sign-in link" is the polite route and it needs a working inbox. This
- * is the one for the student on the phone who cannot get in: a new password on
- * the screen, every session they had signed out, and a forced change the next
- * time they use it — so what the office reads down the phone stops working the
- * moment they are in.
- *
- * Shown in the row rather than in a dialog, because a dialog is dismissed by
- * accident and the password is shown exactly once.
- */
-async function resetPassword(id, btn) {
-  const row = btn.closest('tr');
-  const who = (row.querySelector('td b') || {}).textContent || 'this student';
-  if (!confirm('Reset the password for ' + who + '?\n\nThey will be signed out '
-    + 'everywhere, and will have to choose a new one the next time they sign in.')) return;
-  const label = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Resetting\u2026';
-  try {
-    const r = await api('POST', '/api/staff/people/' + id + '/password');
-    const cell = row.querySelector('td');
-    const note = document.createElement('div');
-    note.style.cssText = 'margin-top:7px;padding:9px 11px;border-radius:9px;font:600 11.8px/1.6 '
-      + 'var(--sans);background:#eef8f2;border:1px solid #bfe0cc;color:#14603a;'
-      + 'white-space:normal;max-width:340px';
-    note.innerHTML = (r.sent
-        ? 'Emailed to <b>' + esc(r.email) + '</b>. '
-        : '<b>Email is not connected yet</b>, so nothing was sent \u2014 read this to them. ')
-      + 'New password:<div style="margin-top:7px;display:flex;gap:6px;align-items:center">'
-      + '<input readonly value="' + esc(r.password) + '" style="flex:1;min-width:0;padding:6px 8px;'
-      + 'font:700 12px/1.4 var(--mono,ui-monospace,monospace);border:1px solid #bfe0cc;'
-      + 'border-radius:7px;background:#fff">'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-copy>Copy</button></div>'
-      + '<div style="margin-top:6px;font-weight:400;font-size:11.4px">Shown once. They choose '
-      + 'their own the next time they sign in.</div>';
-    const old = cell.querySelector('[data-pw-note]');
-    if (old) old.remove();
-    note.setAttribute('data-pw-note', '1');
-    cell.appendChild(note);
-  } catch (e) {
-    alert(e.message || 'That did not work.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
-  }
-}
-
-/* Re-read the roster and redraw it. The initial load happens inside staffBoot
-   and had no name, so nothing could ask for it again — and a select that
-   changes a row has to be able to put the row back if the change is refused. */
-async function paintRoster() {
-  try {
-    const st = await api('GET', '/api/staff/students');
-    STUDENTS = st.students;
-    paint();
-  } catch (e) { /* leave what is on the screen */ }
-}
-
-document.addEventListener('change', async e => {
-  const sel = e.target.closest('[data-close]');
-  if (!sel) return;
-  const id = sel.dataset.close;
-  const to = sel.value;
-  const row = sel.closest('tr');
-  const who = (row.querySelector('td b') || {}).textContent || 'this student';
-  const words = to === 'completed'
-    ? 'Close ' + who + '\u2019s file as completed?\n\nThey keep read-only access \u2014 their '
-      + 'documents, letters and messages \u2014 but nothing on the file changes any more. Anything still owed stays owed.'
-    : to === 'left'
-      ? 'Close ' + who + '\u2019s file as left part-way?\n\nThey will be signed out, and '
-        + 'anything still owed moves from "still to collect" into "lost to drop-off".'
-      : 'Reopen ' + who + '\u2019s file? They will be able to sign in again.';
-  if (!confirm(words)) { await paintRoster(); return; }
-  const note = to === 'active' ? '' : (prompt('A note, for the record. Optional.') || '');
-  try {
-    await api('PUT', '/api/staff/student/' + id + '/status', { status: to, note });
-    toast(to === 'active' ? 'Reopened.' : 'Closed.');
-    await paintRoster();
-    await paintMoney();
-  } catch (err) {
-    toast('That did not work: ' + err.message);
-    await paintRoster();
-  }
-});
-
-document.addEventListener('click', e => {
-  const inv = e.target.closest('[data-invite]');
-  if (inv) { sendInvite(inv.dataset.invite, inv); return; }
-
-  const pwr = e.target.closest('[data-pwreset]');
-  if (pwr) { resetPassword(pwr.dataset.pwreset, pwr); return; }
-
-  const copy = e.target.closest('[data-copy]');
-  if (copy) {
-    const box = copy.previousElementSibling;
-    box.select();
-    /* execCommand, not navigator.clipboard: the office may well be on plain
-       http on a laptop inside the building, where the clipboard API is not
-       available at all and the button would silently do nothing. */
-    try { document.execCommand('copy'); copy.textContent = 'Copied'; }
-    catch (err) { copy.textContent = 'Press \u2318C'; }
-    setTimeout(() => { copy.textContent = 'Copy'; }, 2200);
-  }
-});
+/* Patch 340: "Send sign-in link", "Reset password" and closing a file live in
+   the student's file (counsellor.html) and on Students (ops.html#students). */
 
 /* ---------------------------------------------------------------- the money
  *
@@ -4059,8 +3753,6 @@ staffBoot(async me => {
       (/^configured/.test(ov.channels.whatsapp) ? 'Configured' : 'Off') + '</span></li>' +
     '<li>' + ico('check') + '<span style="flex:1">Portal messenger (signed-in students and staff)</span>' +
       '<span class="st ok">' + (ov.online.students + ov.online.staff) + ' online</span></li>';
-
-  paint();
 });
 
 /*
@@ -4132,7 +3824,6 @@ document.addEventListener('click', async e => {
     if (conv) conv.counsellor = c ? { id: c.id, name: c.name } : null;
     toast(c ? 'Moved \u2014 ' + who + ' and ' + c.name + ' have been told'
             : 'Moved \u2014 ' + who + ' is unassigned and has been told; only an admin can open the file now.');
-    paint();
     paintOrders();
     paintConvs();
     paintPeople().catch(() => {});
@@ -4145,14 +3836,6 @@ document.addEventListener('click', async e => {
   }
 });
 
-$('#findStudent').addEventListener('input', e => {
-  filter = e.target.value;
-  PAGE_AT.stu = 0;             /* a new search starts at its first page */
-  paint();
-});
-/* Patch 177 (item 5): the Source filter. */
-const srcSel = $('#srcFilter');
-if (srcSel) srcSel.addEventListener('change', e => { srcOnly = e.target.value; PAGE_AT.stu = 0; paint(); });
 
 /* ------------------------------------------------------------------ the team */
 /*
@@ -4251,8 +3934,6 @@ async function paintPeople() {
       '</div></li>';
   }).join('') || '<li class="tm-card"><span>Nobody yet. Add your first counsellor.</span></li>';
   groupTeam();
-
-  paint();
 }
 
 function showPassword(title, name, email, password) {
@@ -4565,7 +4246,6 @@ document.addEventListener('click', async e => {
     try {
       const r = await api('DELETE', '/api/staff/people/' + p.id);
       await paintPeople();
-      await paintRoster();
       toast(r.unassigned
         ? 'Deleted. ' + r.unassigned + ' student(s) now need a counsellor.'
         : 'Deleted.');
@@ -5529,7 +5209,6 @@ $('#qaGo') && $('#qaGo').addEventListener('click', async () => {
       .map(k => (n[k] || 0) + ' ' + k).join(', ') + '. Written to the audit trail.';
     $('#qaDone').hidden = false; $('#qaBox').hidden = true; $('#qaCount').hidden = true;
     paintGolive();
-    if (typeof paint === 'function') { try { paint(); } catch (e) {} }
   } catch (e) { err.textContent = e.message || String(e); err.hidden = false; }
 });
 

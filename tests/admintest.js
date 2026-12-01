@@ -61,11 +61,11 @@ const names = page => page.$$eval('#rows tr',
   await ctx.request.post(BASE + '/api/auth/login',
     { data: { email: 'admin@glovels.com', password: 'glovels123' } });
   /* Patch 327: the student list is the Students page; Organisation no longer
-     repeats it (nor the counters, which Command centre and Students show). */
+     repeats it. Patch 340: the five counts stay, and each opens another screen. */
   await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  check('Organisation has no student table or counters of its own',
-    !(await page.isVisible('#rows')) && !(await page.isVisible('#kTiles')));
+  check('Organisation has no student table; its counts lead to other screens',
+    !(await page.$('#rows')) && !(await page.$('#o-students')) && (await page.isVisible('#kTiles')));
 
   await page.goto(BASE + '/ops.html#students', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#stuRows tr[data-stu]', { timeout: 15000 });

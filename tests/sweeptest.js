@@ -172,10 +172,15 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   check('admin · the assign list offers counsellors, not the administrator',
     !/Glovels Admin/.test(await adm.p.textContent('[data-assign]')) || (await adm.p.$$('[data-assign] option[selected]')).length > 0,
     flat(await adm.p.textContent('[data-assign]')).slice(0, 70));
+  /* Patch 340: Organisation's student table is gone; both live in the file. */
+  const filePg = await adm.c.newPage();
+  await filePg.goto(BASE + '/counsellor.html?student=' + stranger.person.id + '&tab=file', { waitUntil: 'domcontentloaded' });
+  for (let i = 0; i < 40 && !(await filePg.$('#pwReset')); i++) await filePg.waitForTimeout(250);
   check('admin · a way to reset a student’s password',
-    (await adm.p.$$('[data-pwreset]')).length >= 1);
+    !!(await filePg.$('#pwReset')));
   check('admin · and to send a sign-in link',
-    (await adm.p.$$('[data-invite]')).length >= 1);
+    !!(await filePg.$('#inviteLink')));
+  await filePg.close();
 
   check('admin · every conversation is on the screen',
     (await adm.p.$$('#convRows tr')).length >= 1);
