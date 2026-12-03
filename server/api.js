@@ -10903,7 +10903,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    *
    * An agency is a B2B admin account (role 'partner', no partner_id); its
    * students carry partner_id = that account. Each agency can have an ACCOUNT
-   * MANAGER — one of the office's counsellors or admins — kept in content
+   * MANAGER — one of the office's active counsellors — kept in content
    * `partnerAM` as { agencyId: staffId }. Choosing one hands that person every
    * open student of the agency nobody holds yet, and every student the agency
    * adds later goes to them too (POST /api/partner/students).
@@ -10918,8 +10918,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
      same line on the student's thread and the same log line as the single
      PUT …/counsellor. The counsellor is told once per batch by the caller. */
   function handTo(st, c, by) {
+    const was = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
     db.assignCounsellor(st.id, c.id);
-    db.log(by, 'reassigned a counsellor', st.name + ' (' + st.email + '): nobody → ' + c.name);
+    db.log(by, 'reassigned a counsellor', st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' → ' + c.name);
+    /* Patch 342: the new owner's welcome call, as the single assign does. */
+    try { TASKS.syncTasks(db, db.studentById(st.id)); } catch (e) { /* not fatal */ }
     try {
       notice(st.id, 'Your counsellor is now ' + c.name + '. They have your whole file — nothing you have '
         + 'sent is lost, and this is where to reach them.', c.name);
@@ -10978,8 +10981,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (s.role !== 'admin') return json(res, 403, { error: 'Only an admin can choose an account manager' });
     const agency = db.studentById(Number(m[1]));
     if (!agency || agency.role !== 'partner' || Number(agency.partner_id)) return json(res, 404, { error: 'That is not a partner agency.' });
+    if (String(agency.status || 'active') !== 'active') return json(res, 422, { error: 'That agency\u2019s account is closed.' });
     const b = await readJson(req);
-    const cid = b.counsellorId === null || b.counsellorId === '' || b.counsellorId == null ? null : Number(b.counsellorId);
+    /* Patch 342: say who, or say null to clear — never a guess. */
+    if (!b || typeof b !== 'object' || Array.isArray(b) || !('counsellorId' in b)) return json(res, 422, { error: 'Say who: counsellorId, or null to clear.', field: 'counsellorId' });
+    const raw = b.counsellorId;
+    if (!(raw === null || raw === '' || (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) || (typeof raw === 'string' && /^\d+$/.test(raw)))) return json(res, 422, { error: 'Choose an active counsellor.', field: 'counsellorId' });
+    const cid = raw === null || raw === '' ? null : Number(raw);
     let c = null;
     if (cid !== null) {
       c = db.activeCaseworkers().find(x => Number(x.id) === cid) || null;
@@ -11011,7 +11019,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   route('POST', '/api/staff/students/assign', caseworkOnly(async (req, res, s) => {
     if (s.role !== 'admin') return json(res, 403, { error: 'Only an admin can assign counsellors' });
     const b = await readJson(req);
-    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0))];
+    const isId = v => (typeof v === 'number' && Number.isInteger(v) && v > 0) || (typeof v === 'string' && /^\d+$/.test(v));
+    if (!isId(b.counsellorId)) return json(res, 422, { error: 'Choose an active counsellor.', field: 'counsellorId' });
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).filter(isId).map(Number).filter(n => n > 0))];
     if (!ids.length) return json(res, 422, { error: 'Choose at least one student.' });
     if (ids.length > 500) return json(res, 422, { error: '500 at a time is the most.' });
     const c = db.activeCaseworkers().find(x => Number(x.id) === Number(b.counsellorId)) || null;
@@ -11024,6 +11034,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const was = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
       db.assignCounsellor(st.id, c.id);
       db.log(s.name, 'reassigned a counsellor', st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' → ' + c.name);
+      try { TASKS.syncTasks(db, db.studentById(st.id)); } catch (e) { /* not fatal */ }
       try {
         notice(st.id, 'Your counsellor is now ' + c.name + '. They have your whole file — nothing you have '
           + 'sent is lost, and this is where to reach them.', c.name);

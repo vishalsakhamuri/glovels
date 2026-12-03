@@ -94,11 +94,21 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('manager: only an active counsellor or admin', (await call('/api/staff/partners/' + sun + '/manager', { method: 'PUT', headers: { Cookie: admin }, body: { counsellorId: id('Esha Direct') } })).status === 422);
     const setM = await call('/api/staff/partners/' + sun + '/manager', { method: 'PUT', headers: { Cookie: admin }, body: { counsellorId: kavyaId } });
     check('manager: Kavya manages Sunrise, and takes its 3 waiting students', setM.status === 200 && setM.body.assigned === 3 && setM.body.am.id === kavyaId, JSON.stringify(setM.body));
+    /* Patch 342: a request that does not say who never clears the manager. */
+    for (const body of ['{bad json', '{}', 'null', '[1,2]', JSON.stringify({ counsellorId: true }), JSON.stringify({ counsellorId: [kavyaId] }), JSON.stringify({ counsellorId: 1.5 })]) {
+      const r = await call('/api/staff/partners/' + sun + '/manager', { method: 'PUT', headers: { Cookie: admin }, body });
+      check('manager: ' + body + ' is refused (422) and changes nothing', r.status === 422 && ((await call('/api/staff/partners/summary', A)).body.agencies.find(a => a.id === sun).am || {}).id === kavyaId, r.status + '');
+    }
+    { const r = await call('/api/staff/students/assign', { method: 'POST', headers: { Cookie: admin }, body: { ids: [id('Dev Lotus')], counsellorId: true } });
+      check('bulk: counsellorId true is refused', r.status === 422, String(r.status)); }
     const board = async h => (await call('/api/staff/students/board', h || A)).body;
     let b = await board();
     const row = w => b.students.find(r => r.id === id(w));
     check('manager: the students show Kavya on the board', ['Asha One', 'Bina Two', 'Chetan Three'].every(w => row(w).counsellor && row(w).counsellor.id === kavyaId));
     check('manager: Lotus untouched', !row('Dev Lotus').counsellor);
+    { const d4 = new DatabaseSync(path.join(dir, 'glovels.db'));
+      const n4 = d4.prepare('SELECT COUNT(*) n FROM tasks WHERE student_id = ? AND owner_id = ?').get(id('Bina Two'), kavyaId).n; d4.close();
+      check('manager: the manager owns the handed-over files\u2019 tasks at once (patch 342)', n4 > 0, String(n4)); }
     const db2 = new DatabaseSync(path.join(dir, 'glovels.db'));
     const told = db2.prepare("SELECT COUNT(*) n FROM messages WHERE student_id = ? AND body LIKE 'Your counsellor is now Kavya%'").get(id('Asha One')).n;
     const logged = db2.prepare("SELECT COUNT(*) n FROM audit WHERE what = 'chose an account manager'").get().n;
@@ -127,6 +137,10 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const bulk = await call('/api/staff/students/assign', { method: 'POST', headers: { Cookie: admin }, body: { ids: [id('Dev Lotus'), id('Asha One'), id('Esha Direct')], counsellorId: adminId } });
     check('bulk: two moved, a closed file skipped', bulk.status === 200 && bulk.body.assigned === 2 && bulk.body.skipped.length === 1 && /not an open file/.test(bulk.body.skipped[0].why), JSON.stringify(bulk.body));
     b = await board();
+    const db3 = new DatabaseSync(path.join(dir, 'glovels.db'));
+    const tk = db3.prepare('SELECT COUNT(*) n FROM tasks WHERE student_id = ? AND owner_id = ?').get(id('Dev Lotus'), adminId).n;
+    db3.close();
+    check('bulk: the new counsellor owns the file\u2019s tasks at once (patch 342)', tk > 0, String(tk));
     check('bulk: the board agrees', row('Dev Lotus').counsellor && row('Dev Lotus').counsellor.id === adminId && row('Asha One').counsellor.id === adminId);
     const again = await call('/api/staff/students/assign', { method: 'POST', headers: { Cookie: admin }, body: { ids: [id('Dev Lotus')], counsellorId: adminId } });
     check('bulk: already there is skipped, not repeated', again.body.assigned === 0 && /already with/.test(again.body.skipped[0].why));
@@ -193,7 +207,10 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     /* bulk assign on the screen */
     await page.check('[data-ssel="' + id('Bina Two') + '"]');
     await page.check('[data-ssel="' + id('Chetan Three') + '"]');
-    check('the bulk bar offers Assign to', await page.isVisible('#stuBulkAssign') && (await page.$$('#stuBulkWho option')).length >= 2);
+    check('the bulk bar offers Assign to, with nobody chosen yet', await page.isVisible('#stuBulkAssign') && (await page.$$('#stuBulkWho option')).length >= 2 && await page.inputValue('#stuBulkWho') === '');
+    await page.click('#stuBulkAssign'); await sleep(300);
+    b = await board();
+    check('Assign with nobody chosen does nothing', !row('Bina Two').counsellor || row('Bina Two').counsellor.id !== adminId);
     await page.selectOption('#stuBulkWho', String(adminId));
     await page.click('#stuBulkAssign');
     await until(async () => { const bb = await board(); return ['Bina Two', 'Chetan Three'].every(w => { const r = bb.students.find(x => x.id === id(w)); return r.counsellor && r.counsellor.id === adminId; }); });
@@ -223,7 +240,13 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await sleep(2500);
     check('a counsellor gets no Partners tab, link or view', !(await kp.isVisible('#tabPartners')) && !(await kp.$('aside a[href="ops.html#partners"]')) && !(await kp.isVisible('#parView')));
     check('a counsellor sees no partner filter or Assign', !(await kp.isVisible('#stuPartner')));
+    await kp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
+    await until(async () => await kp.$('#stuRows tr[data-stu]'));
+    check('a counsellor sees the agency as a plain label, not a filter (patch 342)', !(await kp.$('#stuRows [data-spartner]')) && (await kp.$$('#stuRows .stuag')).length > 0);
 
+    await page.goto(BASE + '/ops#partners/999999', { waitUntil: 'domcontentloaded' });
+    await until(async () => /#partners$/.test(page.url()));
+    check('an unknown agency falls back to the list (patch 342)', /#partners$/.test(page.url()) && await page.isVisible('#parList'), page.url());
     /* Phone */
     const ph = await ctx.newPage();
     await ph.setViewportSize({ width: 390, height: 844 });
@@ -235,6 +258,10 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('phone: the agency page fits the screen', await ph.evaluate(() => [...document.querySelectorAll('#parOne *')].every(e => e.getBoundingClientRect().right <= window.innerWidth + 1)));
     await ph.screenshot({ path: '/tmp/partners-390.png', fullPage: true });
 
+    { const d5 = new DatabaseSync(path.join(dir, 'glovels.db'));
+      d5.prepare("UPDATE students SET status = 'closed' WHERE id = ?").run(lot); d5.close();
+      const r = await call('/api/staff/partners/' + lot + '/manager', { method: 'PUT', headers: { Cookie: admin }, body: { counsellorId: kavyaId } });
+      check('a closed agency account gets no manager (patch 342)', r.status === 422, String(r.status)); }
     /* Clearing the manager leaves the files where they are */
     const clr = await call('/api/staff/partners/' + sun + '/manager', { method: 'PUT', headers: { Cookie: admin }, body: { counsellorId: null } });
     b = await board();

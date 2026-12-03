@@ -965,7 +965,9 @@ body.open{overflow:hidden}
       var box = admin ? '<td class="cbx"><input type="checkbox" data-ssel="' + r.id + '" aria-label="Select ' + esc(r.name) + '"' + (STUSEL[r.id] ? ' checked' : '') + '></td>' : '';
       var who = '<td><b>' + esc(r.name) + '</b><small>' + esc(sub || r.email) + '</small>'
         + (r.package ? '<span class="stupk" title="Package">' + esc(r.package) + '</span>' : '<span class="stupk nopk">No package</span>')
-        + (r.partner ? '<button type="button" class="stuag" data-spartner="' + r.partner.id + '" title="Only students from ' + esc(r.partner.agency) + '">via ' + esc(r.partner.agency) + '</button>' : '') + '</td>';
+        + (r.partner ? (STU && STU.admin
+          ? '<button type="button" class="stuag" data-spartner="' + r.partner.id + '" title="Only students from ' + esc(r.partner.agency) + '">via ' + esc(r.partner.agency) + '</button>'
+          : '<span class="stuag" style="cursor:default">via ' + esc(r.partner.agency) + '</span>') : '') + '</td>';
       var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage || 'Not started') + '</span></td>';
       if (closed) {
         return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
@@ -1013,6 +1015,10 @@ body.open{overflow:hidden}
       $('#stuNote').hidden = cl;
       stuPartners(d);
       if (first) stuPreset(d);
+      if (STU_PARTNER_WANT) {
+        if (!$('#stuPartner').querySelector('option[value="' + STU_PARTNER_WANT + '"]')) $('#stuPartner').insertAdjacentHTML('beforeend', '<option value="' + Number(STU_PARTNER_WANT) + '">That agency</option>');
+        $('#stuPartner').value = STU_PARTNER_WANT; $('#stuPartner').hidden = !d.admin; STU_PARTNER_WANT = '';
+      }
       paintStudents();
     }).catch(function (e) { if (e.message !== 'signed out') $('#stuRows').innerHTML = '<tr><td colspan="10">' + esc(e.message) + '</td></tr>'; });
   }
@@ -1025,7 +1031,7 @@ body.open{overflow:hidden}
       if (sr && /^(partner|direct|lead)$/.test(sr)) $('#stuSrc').value = sr;
       var pa = u.get('partner'); if (pa && $('#stuPartner').querySelector('option[value="' + pa.replace(/[^\d]/g, '') + '"]')) $('#stuPartner').value = pa.replace(/[^\d]/g, '');
       if (cn != null || sr || pa) history.replaceState(null, '', location.pathname + location.hash);
-      if (STU_PARTNER_WANT) { if ($('#stuPartner').querySelector('option[value="' + STU_PARTNER_WANT + '"]')) $('#stuPartner').value = STU_PARTNER_WANT; STU_PARTNER_WANT = ''; }
+
     } catch (e) { /* no preset */ }
   }
   /* Patch 341: the partner filter lists the agencies on the list on screen,
@@ -1037,13 +1043,17 @@ body.open{overflow:hidden}
     if (keep && !seen[keep]) seen[keep] = (sel.querySelector('option[value="' + keep + '"]') || {}).textContent || 'That agency';
     var ids = Object.keys(seen).sort(function (a, b) { return String(seen[a]).localeCompare(String(seen[b])); });
     sel.innerHTML = '<option value="">Every partner</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(seen[id]) + '</option>'; }).join('');
-    sel.value = keep; sel.hidden = !d.admin || !ids.length;
-    if (d.admin) $('#stuBulkWho').innerHTML = (d.counsellors || []).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
+    sel.value = keep; sel.hidden = !d.admin || (!ids.length && !keep);
+    if (d.admin) { var bw = $('#stuBulkWho'), had = bw.value; bw.innerHTML = '<option value="">Choose…</option>' + (d.counsellors || []).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join(''); bw.value = had; }
   }
-  function stuOpenPartner(id) {
+  function stuOpenPartner(id, name) {
     var sel = $('#stuPartner');
     $('#stuSrc').value = '';
-    if (STU && sel.querySelector('option[value="' + id + '"]')) sel.value = String(id); else STU_PARTNER_WANT = String(id);
+    if (STU) {
+      /* Patch 342: an agency with nobody on this list still gets its filter. */
+      if (!sel.querySelector('option[value="' + id + '"]')) sel.insertAdjacentHTML('beforeend', '<option value="' + Number(id) + '">' + esc(name || 'That agency') + '</option>');
+      sel.value = String(id); sel.hidden = false;
+    } else STU_PARTNER_WANT = String(id);
     if (stuClosed()) setView('');
     if (location.hash !== '#students') location.hash = 'students'; else paintStudents();
   }
@@ -1710,8 +1720,12 @@ body.open{overflow:hidden}
   function parOpen(force) {
     if (!PAR.admin) return;
     var fresh = PAR.sum && !force && Date.now() - PAR.at < 30000;
-    var go = fresh ? Promise.resolve() : Promise.all([api('/api/staff/partners/summary'), api('/api/staff/students/board')]).then(function (r) { PAR.sum = r[0]; PAR.board = r[1]; PAR.at = Date.now(); });
-    return go.then(parPaint).catch(function (e) { if (e.message !== 'signed out') $('#parRows').innerHTML = '<tr><td colspan="6">' + esc(e.message) + '</td></tr>'; });
+    if (!fresh && PAR.busy) return PAR.busy;
+    /* Patch 342: the list needs only the summary (fast); the board (slower) is
+       for one agency's page, which repaints when it arrives. */
+    if (!fresh) { PAR.boardP = api('/api/staff/students/board').then(function (bd) { PAR.board = bd; if (parAgencyId() && document.body.classList.contains('vpar')) parPaint(); return bd; }, function () { return null; }); }
+    var go = fresh ? Promise.resolve() : PAR.busy = api('/api/staff/partners/summary').then(function (r) { PAR.sum = r; PAR.at = Date.now(); });
+    return go.then(function () { PAR.busy = null; parPaint(); }, function (e) { PAR.busy = null; if (e.message !== 'signed out') $('#parRows').innerHTML = '<tr><td colspan="6">' + esc(e.message) + '</td></tr>'; });
   }
   function parAgencyId() { var m = /^#partners\/(\d+)$/.exec(location.hash); return m ? Number(m[1]) : null; }
   function parPaint() {
@@ -1719,13 +1733,14 @@ body.open{overflow:hidden}
     var T = PAR.sum.totals;
     $('#parCount').textContent = T.withStudents || '';
     var id = parAgencyId(), a = id && PAR.sum.agencies.find(function (x) { return Number(x.id) === id; });
+    if (/^#partners\//.test(location.hash) && !a) { history.replaceState(null, '', location.pathname + location.search + '#partners'); if (id) flash('That partner agency is not on the list.'); }
     $('#parList').hidden = !!a; $('#parOne').hidden = !a;
     if (a) return parAgency(a);
     $('#parLede').innerHTML = '<b>' + T.students + '</b> open student' + (T.students === 1 ? '' : 's') + ' from <b>' + T.withStudents + '</b> agenc' + (T.withStudents === 1 ? 'y' : 'ies')
-      + (T.noCounsellor ? ' · <b>' + T.noCounsellor + '</b> need a counsellor' : '') + (T.agencies > T.withStudents ? ' · ' + (T.agencies - T.withStudents) + ' more with no open students' : '');
+      + (T.noCounsellor ? ' · <b>' + T.noCounsellor + '</b> need a counsellor' : '') + (T.agencies > T.withStudents ? ' · ' + (T.agencies - T.withStudents) + ' agenc' + (T.agencies - T.withStudents === 1 ? 'y' : 'ies') + ' with no open students yet' : '');
     $('#parNoAmN').textContent = T.noManager; $('#parNoAm').setAttribute('aria-pressed', String(PAR.noAm));
     var q = PAR.q, rows = PAR.sum.agencies.filter(function (x) {
-      return (!PAR.noAm || (x.open && !x.am)) && (!q || (x.name + ' ' + x.email).toLowerCase().indexOf(q) >= 0) && (x.open || x.closed || q);
+      return (!PAR.noAm || (x.open && !x.am)) && (!q || (x.name + ' ' + x.email).toLowerCase().indexOf(q) >= 0);
     });
     var K = PAR.sort.k, D = PAR.sort.d;
     rows.sort(function (x, y) { var p = K === 'name' ? String(x.name).toLowerCase() : x[K], r = K === 'name' ? String(y.name).toLowerCase() : y[K]; return (p < r ? -1 : p > r ? 1 : 0) * D || String(x.name).localeCompare(String(y.name)); });
@@ -1738,6 +1753,7 @@ body.open{overflow:hidden}
     }).join('') || '<tr><td colspan="6">' + (PAR.sum.agencies.length ? 'No agency matches.' : 'No partner agencies yet. Add one in Users → B2B partner.') + '</td></tr>';
   }
   function parAgency(a) {
+    if (!PAR.board) { PAR.one = null; $('#parOne').innerHTML = '<button type="button" class="pback" id="parBack">← All partner agencies</button><div class="sk" style="height:180px"></div>'; return; }
     var rows = ((PAR.board && PAR.board.students) || []).filter(function (r) { return r.partner && Number(r.partner.id) === Number(a.id); });
     var waitUs = rows.filter(function (r) { return r.counsellor && (r.pendingWith === 'counsellor' || r.pendingWith === 'office'); });
     var needC = rows.filter(function (r) { return !r.counsellor; });
@@ -1783,11 +1799,13 @@ body.open{overflow:hidden}
   }
   function bulkAssign() {
     var ids = selIds(), sel = $('#stuBulkWho'), to = Number(sel.value), name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-    if (!ids.length || !to) return;
+    if (!ids.length) return;
+    if (!to) { flash('Choose who gets the files first.'); sel.focus(); return; }
     if (!window.confirm('Give ' + ids.length + ' file' + (ids.length === 1 ? '' : 's') + ' to ' + name + '? Each student is told, and ' + name + ' gets one message.')) return;
     $('#stuBulkAssign').disabled = true;
     send('POST', '/api/staff/students/assign', { ids: ids, counsellorId: to }).then(function (r) {
-      STUSEL = {}; flash(r.assigned + ' file' + (r.assigned === 1 ? '' : 's') + ' now with ' + name + (r.skipped.length ? ' · ' + r.skipped.length + ' already there' : '') + '.');
+      var already = r.skipped.filter(function (x) { return /already/.test(x.why); }).length, gone = r.skipped.length - already;
+      STUSEL = {}; flash(r.assigned + ' file' + (r.assigned === 1 ? '' : 's') + ' now with ' + name + (already ? ' · ' + already + ' already with them' : '') + (gone ? ' · ' + gone + ' no longer open' : '') + '.');
       PAR.at = 0; return loadStudents();
     }).catch(function (er) { flash(er.message); }).then(function () { $('#stuBulkAssign').disabled = false; });
   }
@@ -1801,7 +1819,7 @@ body.open{overflow:hidden}
     if (th) { var k = th.dataset.psort; PAR.sort = { k: k, d: PAR.sort.k === k ? -PAR.sort.d : (k === 'name' ? 1 : -1) }; return parPaint(); }
     var tr = e.target.closest('#parRows tr[data-pid]'); if (tr) { location.hash = 'partners/' + tr.dataset.pid; return; }
     if (e.target.closest('#parBack')) { location.hash = 'partners'; return; }
-    if (e.target.closest('#parSee')) return stuOpenPartner(PAR.one.a.id);
+    if (e.target.closest('#parSee')) return stuOpenPartner(PAR.one.a.id, PAR.one.a.name);
     if (e.target.closest('#parUpd')) { $('#parUpdText').value = parUpdateText(); $('#parDUpd').showModal(); return; }
   });
   document.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('#parRows tr[data-pid]'); if (tr && e.key === 'Enter') location.hash = 'partners/' + tr.dataset.pid; });

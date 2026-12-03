@@ -717,6 +717,10 @@ function sqliteDriver(file) {
    "ALTER TABLE enquiries ADD COLUMN archived_at TEXT NOT NULL DEFAULT ''",
    "CREATE INDEX IF NOT EXISTS idx_students_partner ON students(partner_id)",
    "CREATE INDEX IF NOT EXISTS idx_orders_gateway ON orders(gateway_order_id)",
+   /* Patch 342: the Students and Partners lists look up each student's
+      orders and converted lead; without these each lookup reads the table. */
+   "CREATE INDEX IF NOT EXISTS idx_orders_student ON orders(student_id)",
+   "CREATE INDEX IF NOT EXISTS idx_enquiries_student ON enquiries(student_id, status)",
    /* The catalogue at the size it is going to be — "200k universities".
       Every question the site asks of it is answered by the database on an
       index, never by reading the table into memory:
