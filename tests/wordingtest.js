@@ -79,7 +79,8 @@ const login = async (email) => {
     check('the tab and its list say applicant', /APPLICANT|Applicant/.test(t2) && /1 open file/.test(t2)  /* patch 338: the count says files */, t2.slice(0, 160));
     check('but what the counsellor wrote is word for word', /Every student must upload the student visa form\./.test(t2), t2.slice(0, 400));
     check('the side menu says Applicants', /Applicants/.test(await p.textContent('#navStudents')));
-    await p.click('#stuRows tr[data-stu="3"]'); await p.waitForTimeout(2500);
+    /* Patch 344: the name opens the file (the Stage, Status and Comments cells are controls). */
+    await p.click('#stuRows tr[data-stu="3"] td:not(.cbx) b'); await p.waitForTimeout(2500);
     check('the address still says student, so links keep working', /student=3/.test(p.url()), p.url());
     const t3 = await p.evaluate(() => document.body.innerText);
     check('the file says applicant in the office\'s own labels', /Where this applicant stands/i.test(t3), (t3.match(/Where this .{0,30}/i) || [''])[0]);

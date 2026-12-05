@@ -66,7 +66,8 @@ const login = async (email) => {
     const kv = (a.body.counsellors || []).find(c => /Kavya/.test(c.name));
     check('Kavya is on the team board with a reply owed', kv && kv.waitingMessages >= 1 && ['behind', 'watch', 'good'].includes(kv.health),
       JSON.stringify(kv));
-    check('the journey has every stage', (a.body.journey || []).length >= 8, String((a.body.journey || []).length));
+    /* Patch 344: the seven stages people set. */
+    check('the journey has every stage', (a.body.journey || []).length === 7, String((a.body.journey || []).length));
     check('the headline adds up', a.body.headline.open === a.body.queues.reduce((n, q) => n + q.total, 0));
 
     /* Patch 201: the SLAs are the office's to set. */

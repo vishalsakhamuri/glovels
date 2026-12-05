@@ -88,6 +88,21 @@ h1,h2,h3,h4{font-family:var(--disp);font-weight:600;letter-spacing:-.01em;margin
 .tab .n{font:800 10.4px/1 var(--sans);padding:4px 7px;border-radius:var(--r-pill);
   background:color-mix(in srgb,var(--tabc) 12%,transparent);color:var(--tabc)}
 .tab:hover{border-color:var(--tabc)}
+/* Patch 344: stage and status on the file */
+.s7head{display:inline-flex}
+.s7card{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fbfcfe}
+.s7c-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font:500 13px var(--sans)}
+.s7c-h b{font:800 13.5px var(--sans)}
+.s7c-of{color:var(--muted);font-size:12px}
+.s7c-ro{margin-left:auto;padding:2px 9px;border-radius:999px;background:#eef1f5;color:#5b6676;font:700 11.5px var(--sans)}
+.s7a-h{margin:0 0 8px;font:800 13.5px var(--sans)}.s7a-h small{color:var(--muted);font-weight:600}
+.s7a{list-style:none;margin:0 0 18px;padding:0}
+.s7a li{padding:9px 0;border-bottom:1px solid var(--line);font:500 13px var(--sans)}
+.s7a-m{color:var(--muted)}.s7a-m b{color:var(--ink)}
+.s7a-p{margin-top:5px}.s7a-n{margin-top:4px;white-space:pre-wrap}
+.s7toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);z-index:95;display:flex;align-items:center;gap:12px;background:#0b1e31;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px var(--sans);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.s7toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.s7toast button{border:0;background:#fff;color:#0b1e31;border-radius:8px;padding:5px 11px;font:800 12.5px var(--sans);cursor:pointer}
 /* Patch 343: comments */
 .cm-wrap{max-width:760px}
 .cm-form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
@@ -2587,6 +2602,8 @@ function paintRecord(r) {
     '<div class="p-card" style="margin-bottom:16px">' +
       '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">' +
         '<h3 style="margin:0;font-size:17px">' + esc(r.student.name) + '</h3>' +
+        /* Patch 344: the stage, changeable here as on the Students list. */
+        '<span id="s7Head" class="s7head"></span>' +
         (r.counsellor ? '<span class="pill">' + esc(r.counsellor.name) + '</span>' : '') +
         /* Patch 177 (item 5): which agency sent this student, if one did. */
         (r.partner ? '<span class="pill referred" title="Added by the partner agency' + (r.partner.closed ? ' (account closed)' : '') + '">Referred by ' + esc(r.partner.agency) + '</span>' : '') +
@@ -2617,6 +2634,8 @@ function paintRecord(r) {
             + '</select>'
           : '') +
       '</div>' +
+      /* Patch 344: "Status in <stage>" — the same control as the list. */
+      '<div id="s7Card" class="s7card" hidden></div>' +
       '<p id="pwOut" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:10px;'
         + 'background:#f1f8f3;border:1px solid #c8e3d0;color:#14603a;'
         + 'font:600 13px/1.6 var(--sans)"></p>' +
@@ -2751,7 +2770,7 @@ function paintRecord(r) {
         '</div>' +
       '</section>' +
 
-      '<section class="pane" id="t-activity">' + activityHtml(r) + '</section>' +
+      '<section class="pane" id="t-activity"><div id="s7Act"></div>' + activityHtml(r) + '</section>' +
 
       '<section class="pane" id="t-comments"><div class="cm-wrap">' +
         '<div class="cm-form"><label for="cmText" class="sr-only" style="position:absolute;left:-9999px">Comment for the team</label>' +
@@ -4297,6 +4316,55 @@ document.addEventListener('click', e => {
   if (e.target.closest('#noBack')) { $('#noAsk').hidden = true; $('#noButtons').hidden = false; return; }
 });
 
+/* ---------------------------------------------- stage and status (patch 344) */
+let S7 = null;
+function s7Paint() {
+  if (!S7 || !window.GlvS7) return;
+  const s = S7.s, r = s.stage7;
+  const head = $('#s7Head'), card = $('#s7Card'), act = $('#s7Act');
+  if (head) head.innerHTML = GlvS7.stageCell(s).replace(/<span class="s7bar"[\s\S]*$/, '');
+  if (card) {
+    card.hidden = false;
+    /* The old tasks-phase banner said the same thing in the nine old phases
+       and could disagree with the stage people set; the card replaces it. */
+    const old = document.querySelector('#pane .p-card > .phase'); if (old) old.style.display = 'none';
+    card.innerHTML = '<div class="s7c-h"><b>Status in ' + esc(r.stageLabel) + '</b><span class="s7c-of">Stage ' + r.stageIndex + ' of ' + r.of + '</span>'
+      + (r.canEdit ? '' : '<span class="s7c-ro">View only — ' + esc(r.holderName || 'another counsellor') + '’s student</span>') + '</div>'
+      + '<div class="s7c-b">' + GlvS7.statusCell(s) + '</div>';
+  }
+  if (act) {
+    const a = S7.activity || [];
+    act.innerHTML = a.length ? '<h4 class="s7a-h">Stage and status changes <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
+      '<li><div class="s7a-m"><b>' + esc(x.what) + '</b> · ' + esc(x.by || 'Glovels') + ' · ' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })) + (x.undone ? ' · <i>undone</i>' : '') + '</div>'
+      + ((x.from || x.to) ? '<div class="s7a-p">' + (x.from ? '<span class="s7pill c-grey">' + esc(x.from) + '</span> → ' : '') + '<span class="s7pill c-blue">' + esc(x.to) + '</span></div>' : '')
+      + (x.note ? '<div class="s7a-n" data-own-words>' + esc(x.note) + '</div>' : '') + '</li>').join('') + '</ol>' : '';
+  }
+}
+async function s7Load(id) {
+  try {
+    const j = await api('GET', '/api/staff/student/' + id + '/stage');
+    if (openId !== id || !window.GlvS7) return;
+    if (!GlvS7.ready()) GlvS7.init({ model: j.model, meName: ME_NAME || '', toast: s7Toast, onRow: function () { if (openId) s7Load(openId); } });
+    S7 = { s: { id, name: (CASE && CASE.student && CASE.student.name) || '', stage7: j.row }, activity: j.activity || [] };
+    GlvS7.register(S7.s);
+    s7Paint();
+  } catch (e) { /* the file still opens */ }
+}
+/* Every repaint of the file (a document checked, a payment, a refresh)
+   rebuilds the pane; the stage card is drawn again with fresh figures. */
+{ const _paintRecord = paintRecord; paintRecord = function () { const out = _paintRecord.apply(this, arguments); if (openId) s7Load(openId); return out; }; }
+/* The bottom-of-screen message with Undo, as on the Students list. */
+let s7Undo = null;
+function s7Toast(msg, undo) {
+  let t = document.getElementById('s7Toast');
+  if (!t) { t = document.createElement('div'); t.id = 's7Toast'; t.setAttribute('role', 'status'); t.className = 's7toast'; document.body.appendChild(t); }
+  t.innerHTML = '<span></span>' + (undo ? '<button type="button">Undo</button>' : '');
+  t.firstChild.textContent = msg;
+  if (undo) t.querySelector('button').onclick = () => { t.classList.remove('show'); undo(); };
+  t.classList.add('show');
+  clearTimeout(s7Undo); s7Undo = setTimeout(() => t.classList.remove('show'), undo ? 6000 : 3800);
+}
+
 /* ---------------------------------------------------- comments (patch 343)
  * Staff only. Anyone who can open the file can read and add; the author can
  * delete their own, with Undo. Shown as plain text, line breaks kept. */
@@ -4879,6 +4947,7 @@ if (location.protocol === 'file:') {
 })();
 </script>
 <script src="/staff-menu.js?v=329" defer></script>
+<script src="/staff-stage7.js?v=344"></script>
 <script src="/staff-attend.js?v=331" defer></script>
 </body>
 </html>

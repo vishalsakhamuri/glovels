@@ -342,7 +342,21 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .stutbl td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .stutbl .cm{max-width:360px;min-width:220px}
 /* Patch 343: Comments — staff only. */
-.stutbl td.cmt{min-width:190px;max-width:230px}
+.stutbl td.cmt{min-width:180px;max-width:206px}
+/* Patch 344: Stage and Status columns. */
+.stutbl td.s7s{width:164px;min-width:150px}
+.stutbl td.s7t{width:200px;min-width:180px}
+/* At 1366 px the columns fit without sideways scrolling. */
+#stuView .stutbl th,#stuView .stutbl td{padding:10px 8px}
+#stuView .stutbl td.cm{min-width:130px;max-width:170px}
+#stuView .stutbl td.cm small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#stuView .stutbl td select[data-scoun]{max-width:126px}
+#stuView .stutbl td.cmt{min-width:150px;max-width:180px}
+#stuView .stutbl td.s7s .s7btn{max-width:160px;overflow:hidden;text-overflow:ellipsis}
+#stuView .stutbl td.s7t .s7btn{max-width:196px}
+#stuView .stutbl td.s7t .s7pill{max-width:160px;overflow:hidden;text-overflow:ellipsis}
+#stuView .stutbl td.s7t .s7src{max-width:196px}
+#stuView .stutbl td.km{width:40px;padding:8px 6px}
 .cmt-head{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;font:700 12px var(--sans);color:var(--ink);text-align:left}
 .cmt-head svg{flex:none;color:#5b6b80}
 .cmt-head{max-width:100%}
@@ -598,6 +612,8 @@ body.open{overflow:hidden}
       <div class="stubar">
         <input type="search" id="stuQ" placeholder="Search a student, email or university country" aria-label="Search students">
         <select id="stuStage" aria-label="Stage"><option value="">Every stage</option></select>
+        <select id="stuStat" aria-label="Status"><option value="">Every status</option></select>
+        <select id="stuFill" aria-label="Status filled in"><option value="">Filled in any way</option><option value="auto">Filled in automatically</option><option value="manual">Set by hand</option><option value="override">Overridden</option></select>
         <select id="stuPend" aria-label="Pending from"><option value="">Pending from anybody</option><option value="student">Pending from the student</option><option value="counsellor">Pending from the counsellor</option><option value="university">Pending from the university</option><option value="consulate">Pending from the consulate</option></select>
         <select id="stuUpd" aria-label="Updated"><option value="">Updated any time</option><option value="today">Changed today</option><option value="yesterday">Changed yesterday</option><option value="both">Changed yesterday or today</option><option value="quiet">No change for 7 days or more</option></select>
         <select id="stuCoun" aria-label="Counsellor" hidden><option value="">Every counsellor</option></select>
@@ -619,7 +635,7 @@ body.open{overflow:hidden}
         <button type="button" id="stuBulkClear">Clear</button>
       </div>
       <div class="stutbl"><table>
-        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Comments</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th></tr></thead>
+        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Status</th><th>Comments</th><th>Pending from</th><th data-ssort="counsellor">Counsellor</th></tr></thead>
         <tbody id="stuRows"><tr><td colspan="8"><div class="sk" style="height:40px"></div></td></tr></tbody>
       </table></div>
       <p class="wnote" id="stuNote">Comments are for staff only — students and partner agencies never see them. Type @ and a name to tell a colleague. Click a student to open the file.</p>
@@ -957,17 +973,20 @@ body.open{overflow:hidden}
   function paintStudents() {
     if (!STU) return;
     var admin = !!STU.admin, closed = stuClosed();
-    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value, src = $('#stuSrc').value, pt = $('#stuPartner').value;
+    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value, src = $('#stuSrc').value, pt = $('#stuPartner').value, stt = $('#stuStat').value, fil = $('#stuFill').value;
+    var s7k = function (r) { return r.stage7 ? r.stage7.stageKey : ''; };
     var quiet = new Date(Date.now() - 7 * 864e5).toISOString();
     var upOk = function (r) { return !up || (up === 'today' && r.updatedDay === STU.today) || (up === 'yesterday' && r.updatedDay === STU.yesterday)
       || (up === 'both' && (r.updatedDay === STU.today || r.updatedDay === STU.yesterday)) || (up === 'quiet' && String(r.updated) < quiet); };
     var list = STU.students.filter(function (r) {
-      return upOk(r) && (!sg || r.stageKey === sg) && (closed || !pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
+      return upOk(r) && (!sg || s7k(r) === sg)
+        && (!stt || (r.stage7 && !r.stage7.onHold && (r.stage7.stageKey + ':' + r.stage7.status.key) === stt))
+        && (!fil || (r.stage7 && r.stage7.status.source === fil)) && (closed || !pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
         && (!src || (r.source || 'direct') === src)
         && (!pt || (r.partner && String(r.partner.id) === pt))
         && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '') + ' ' + (r.closeNote || '') + ' ' + (r.partner ? r.partner.agency : '') + ' ' + (r.package || '')).toLowerCase().indexOf(q) >= 0);
     });
-    var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { var i = STU.stages.findIndex(function (x) { return x.key === r.stageKey; }); return i < 0 ? 99 : i; },
+    var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { return r.stage7 ? r.stage7.stageIndex : 99; },
       steps: function (r) { return r.steps.total ? r.steps.done / r.steps.total : -1; }, counsellor: function (r) { return r.counsellor ? r.counsellor.name.toLowerCase() : '~'; },
       updated: function (r) { return r.updated; }, closed: function (r) { return r.closedAt || ''; },
       comments: function (r) { return r.latestComment ? r.latestComment.at : ''; } }[STUSORT.key] || function (r) { return r.updated; };
@@ -984,9 +1003,9 @@ body.open{overflow:hidden}
     $('#stuHead').innerHTML = '<tr>' + cb + '<th data-ssort="name">Student</th>'
       + (closed
         ? '<th data-ssort="closed">Closed as</th><th data-ssort="stage">Stage reached</th><th>Applications</th><th>Note</th><th data-ssort="counsellor">Counsellor</th>'
-        : '<th data-ssort="stage">Stage</th><th data-ssort="comments">Comments</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th>')
+        : '<th data-ssort="stage">Stage</th><th>Status</th><th data-ssort="comments">Comments</th><th>Pending from</th><th data-ssort="counsellor">Counsellor</th>')
       + '<th class="km"><span class="sr-only" style="position:absolute;left:-9999px">Actions</span></th></tr>';
-    var cols = (admin ? 1 : 0) + (closed ? 7 : 9);
+    var cols = (admin ? 1 : 0) + (closed ? 7 : 7);
     var apps = function (r) { return r.apps.listed ? '<b>' + r.apps.applied + ' / ' + r.apps.listed + '</b><small>applied' + (r.apps.offers ? ' · ' + r.apps.offers + (r.apps.offers === 1 ? ' offer' : ' offers') : '') + '</small>' : '<small>No shortlist yet</small>'; };
     var kebab = function (r) { return '<td class="km"><button type="button" class="kebab" data-skebab="' + r.id + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(r.name) + '">'
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></td>'; };
@@ -998,7 +1017,8 @@ body.open{overflow:hidden}
         + (r.partner ? (STU && STU.admin
           ? '<button type="button" class="stuag" data-spartner="' + r.partner.id + '" title="Only students from ' + esc(r.partner.agency) + '">via ' + esc(r.partner.agency) + '</button>'
           : '<span class="stuag" style="cursor:default">via ' + esc(r.partner.agency) + '</span>') : '') + '</td>';
-      var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage || 'Not started') + '</span></td>';
+      var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage7 ? r.stage7.stageLabel : (r.stage || 'Not started')) + '</span></td>';
+      var s7 = { id: r.id, name: r.name, stage7: r.stage7 };
       if (closed) {
         return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
           + '<td class="nw"><span class="closedtag ' + (r.status === 'left' ? 'ct-left' : 'ct-done') + '">' + (r.status === 'left' ? 'Left part-way' : 'Completed') + '</span>'
@@ -1008,17 +1028,17 @@ body.open{overflow:hidden}
           + '<td class="nw">' + (r.counsellor ? esc(r.counsellor.name) : '<small>Nobody assigned</small>') + '</td>'
           + kebab(r) + '</tr>';
       }
-      return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who + stage
+      return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
+        + '<td class="s7s">' + (window.GlvS7 && GlvS7.ready() ? GlvS7.stageCell(s7) : esc(r.stage)) + '</td>'
+        + '<td class="s7t">' + (window.GlvS7 && GlvS7.ready() ? GlvS7.statusCell(s7) : '') + '</td>'
         + cmtCell(r)
         + '<td class="cm">' + (r.pendingWith ? '<span class="pw ' + esc(r.pendingWith) + '">' + esc(r.pendingLabel) + '</span><small>' + esc(r.pendingWhat) + '</small>' : '<small>Nothing pending</small>') + '</td>'
-        + '<td class="nw"><b>' + r.steps.done + ' / ' + r.steps.total + '</b>' + (r.steps.late ? '<small style="color:var(--late)">' + r.steps.late + ' late</small>' : '') + '</td>'
-        + '<td class="nw">' + apps(r) + '</td>'
         + '<td class="nw">' + (admin && STU.counsellors
             /* Patch 327: choosing the counsellor moved here from Organisation → Every student. */
             ? '<select data-scoun="' + r.id + '" data-was="' + (r.counsellor ? r.counsellor.id : '') + '" data-who="' + esc(r.name) + '" aria-label="Counsellor for ' + esc(r.name) + '"' + (r.counsellor ? '' : ' style="color:var(--late)"') + '><option value="">Nobody assigned</option>'
               + STU.counsellors.map(function (x) { return '<option value="' + x.id + '"' + (r.counsellor && Number(r.counsellor.id) === Number(x.id) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>'
             : (r.counsellor ? esc(r.counsellor.name) : '<span style="color:var(--late)">Nobody assigned</span>')) + '</td>'
-        + '<td class="nw">' + esc(stuDay(r.updated)) + '</td>' + kebab(r) + '</tr>';
+        + kebab(r) + '</tr>';
     }).join('') || '<tr><td colspan="' + cols + '">' + (closed
         ? (STU.total ? 'No closed file matches.' : 'No closed files yet. Closed files appear here and can be reopened.')
         : 'No student matches.') + '</td></tr>';
@@ -1038,7 +1058,11 @@ body.open{overflow:hidden}
     return api('/api/staff/students/board' + (cl ? '?closed=1' : '')).then(function (d) {
       var first = !STU; STU = d;
       if (first) {
-        $('#stuStage').insertAdjacentHTML('beforeend', d.stages.map(function (x) { return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join(''));
+        /* Patch 344: the seven stages; the Status filter grouped by stage. */
+        var M7 = d.model7 || { stages: [], statuses: {} };
+        $('#stuStage').insertAdjacentHTML('beforeend', M7.stages.map(function (x, i) { return '<option value="' + esc(x.key) + '">' + (i + 1) + ' \u00b7 ' + esc(x.label) + '</option>'; }).join(''));
+        stuStatOptions();
+        if (window.GlvS7) GlvS7.init({ model: M7, meName: d.me ? d.me.name : '', toast: stuToast, onRow: stuRowChanged });
         if (d.admin) { $('#stuSeg').hidden = false; $('#stuCoun').hidden = false; $('#stuCoun').insertAdjacentHTML('beforeend', d.counsellors.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="0">Nobody assigned</option>'); }
       }
       $('#stuPend').hidden = cl;
@@ -1086,6 +1110,24 @@ body.open{overflow:hidden}
     } else STU_PARTNER_WANT = String(id);
     if (stuClosed()) setView('');
     if (location.hash !== '#students') location.hash = 'students'; else paintStudents();
+  }
+  /* Patch 344 */
+  function stuStatOptions() {
+    if (!STU || !STU.model7) return;
+    var M7 = STU.model7, sg = $('#stuStage').value, keep = $('#stuStat').value;
+    var group = function (st) { return '<optgroup label="' + esc(st.label) + '">' + (M7.statuses[st.key] || []).map(function (x) { return '<option value="' + esc(st.key + ':' + x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</optgroup>'; };
+    $('#stuStat').innerHTML = '<option value="">Every status</option>' + M7.stages.filter(function (st) { return !sg || st.key === sg; }).map(group).join('');
+    $('#stuStat').value = keep && (!sg || keep.indexOf(sg + ':') === 0) ? keep : '';
+  }
+  function stuRowChanged(id, row) {
+    var r = stuById(id); if (!r) return;
+    r.stage7 = row;
+    var tr = document.querySelector('#stuRows tr[data-stu="' + id + '"]');
+    if (!tr) return;
+    var a = tr.querySelector('td.s7s'), b = tr.querySelector('td.s7t');
+    var s7 = { id: r.id, name: r.name, stage7: row };
+    if (a) a.innerHTML = GlvS7.stageCell(s7);
+    if (b) b.innerHTML = GlvS7.statusCell(s7);
   }
   function setView(v) {
     if (v === STUVIEW) return;
@@ -1400,7 +1442,7 @@ body.open{overflow:hidden}
     if (tb) { if (tb.dataset.optab === 'students' || tb.dataset.optab === 'partners') location.hash = tb.dataset.optab; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
     var sh = e.target.closest('.stutbl th[data-ssort]');
     if (sh) { STUSORT = { key: sh.dataset.ssort, dir: STUSORT.key === sh.dataset.ssort ? -STUSORT.dir : (sh.dataset.ssort === 'updated' ? -1 : 1) }; return paintStudents(); }
-    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]') || e.target.closest('td.cmt')) return;
+    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]') || e.target.closest('td.cmt') || e.target.closest('td.s7s') || e.target.closest('td.s7t')) return;
     var sr = e.target.closest('tr[data-stu]');
     if (sr) location.href = 'counsellor.html?student=' + sr.dataset.stu + '&tab=file';
   });
@@ -1416,7 +1458,8 @@ body.open{overflow:hidden}
       return loadStudents();
     }).catch(function (er) { flash(er.message || 'That did not save.'); sel.value = sel.dataset.was; sel.disabled = false; });
   });
-  ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
+  $('#stuStage').addEventListener('input', stuStatOptions);
+  ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner', 'stuStat', 'stuFill'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
 
   /* Patch 293: the work board. One row a person, one column a kind of work;
      each cell says done of total, and what is left. */
@@ -2136,6 +2179,7 @@ body.open{overflow:hidden}
 })();
 </script>
 <script src="/staff-menu.js?v=329" defer></script>
+<script src="/staff-stage7.js?v=344"></script>
 <script src="/staff-attend.js?v=331" defer></script>
 </body>
 </html>

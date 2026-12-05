@@ -87,7 +87,8 @@ const login = async (email) => {
     check('one row a student', rows.length === b0.total, rows.length + ' vs ' + b0.total);
     const txt = await p.textContent('#stuRows tr[data-stu="' + r0.id + '"]');
     /* Patch 343: "Latest from the counsellor" became the Comments column. */
-    check('with stage, pending from, steps, applications, comments and the counsellor', txt.includes(r2.stage) && txt.includes(r2.pendingLabel) && txt.includes(r2.steps.done + ' / ' + r2.steps.total) && /No comments|Add comment/.test(txt) && /Kavya Menon/.test(txt), txt.slice(0, 300));
+    /* Patch 344: Stage · Status · Comments · Pending from · Counsellor (steps and applications left the list). */
+    check('with stage, status, comments, pending from and the counsellor', txt.includes(r2.stage7.stageLabel) && txt.includes(r2.stage7.status.label) && txt.includes(r2.pendingLabel) && /No comments|Add comment/.test(txt) && /Kavya Menon/.test(txt), txt.slice(0, 300));
     await p.screenshot({ path: '/tmp/students-tab.png' });
     await p.fill('#stuQ', 'zzzz-nobody'); await p.waitForTimeout(200);
     check('search narrows the list', (await p.$$('#stuRows tr[data-stu]')).length === 0 && /No student matches/.test(await p.textContent('#stuRows')));
@@ -102,7 +103,8 @@ const login = async (email) => {
     await p.selectOption('#stuUpd', '');
     await p.goto('http://localhost:' + PORT + '/ops.html#students'); await p.waitForTimeout(1500);
     check('the side-menu address opens straight on the tab', await p.isVisible('#stuView') && (await p.$$('#stuRows tr[data-stu]')).length === b0.total);
-    await p.click('#stuRows tr[data-stu="' + r0.id + '"]'); await p.waitForTimeout(1500);
+    /* Patch 344: the Stage and Status cells are controls; the name opens the file. */
+    await p.click('#stuRows tr[data-stu="' + r0.id + '"] td:not(.cbx) b'); await p.waitForTimeout(1500);
     check('a row opens the student\'s file', new RegExp('counsellor(\\.html)?\\?student=' + r0.id).test(p.url()), p.url());
     await p.goBack(); await p.waitForTimeout(1200);
     await p.click('#optabs [data-optab="overview"]'); await p.waitForTimeout(500);

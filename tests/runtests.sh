@@ -375,6 +375,7 @@ node stucloseddeletetest.js | tail -1 | sed 's/^/  stucloseddeletetest.js /' | t
 node orgtilestest.js | tail -1 | sed 's/^/  orgtilestest.js /' | tee -a "$REPORT"
 node partnerstest.js | tail -1 | sed 's/^/  partnerstest.js /' | tee -a "$REPORT"
 node commentstest.js | tail -1 | sed 's/^/  commentstest.js /' | tee -a "$REPORT"
+node stage7test.js | tail -1 | sed 's/^/  stage7test.js /' | tee -a "$REPORT"
 node catalogueviewtest.js | tail -1 | sed 's/^/  catalogueviewtest.js /' | tee -a "$REPORT"
 echo "" | tee -a "$REPORT"
 echo "$PASS suite(s) green, $FAIL red" | tee -a "$REPORT"

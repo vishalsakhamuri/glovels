@@ -735,6 +735,27 @@ function sqliteDriver(file) {
       deleted_at TEXT
     )`,
    "CREATE INDEX IF NOT EXISTS idx_comments_student ON student_comments(student_id)",
+   "ALTER TABLE student_comments ADD COLUMN from_note_id INTEGER",
+   "CREATE INDEX IF NOT EXISTS idx_comments_note ON student_comments(from_note_id)",
+   /* Patch 344: the seven stages. The student's stage and status, and every
+      change made to them (the staff Activity and Undo). */
+   "ALTER TABLE students ADD COLUMN stage7 TEXT",
+   `CREATE TABLE IF NOT EXISTS stage_changes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      by_id INTEGER,
+      by_name TEXT NOT NULL DEFAULT '',
+      at TEXT NOT NULL,
+      what TEXT NOT NULL,
+      from_label TEXT NOT NULL DEFAULT '',
+      to_label TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      batch TEXT NOT NULL DEFAULT '',
+      before_json TEXT,
+      after_json TEXT,
+      undone INTEGER NOT NULL DEFAULT 0
+    )`,
+   "CREATE INDEX IF NOT EXISTS idx_stage_changes_student ON stage_changes(student_id)",
    /* The catalogue at the size it is going to be — "200k universities".
       Every question the site asks of it is answered by the database on an
       index, never by reading the table into memory:
@@ -1216,7 +1237,7 @@ function jsonDriver(file) {
   const TABLES = ['students', 'sessions', 'profiles', 'shortlist', 'applications',
     'documents', 'messages', 'saved_scholarships', 'orders', 'enquiries',
     'password_resets', 'programmes', 'countries', 'audit', 'content', 'drafts',
-    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments',
+    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments', 'stage_changes',
     /* Missing from this list, so on the fallback driver the table was not
        there at all and subscribing a device threw rather than registering
        one. Every table the code touches has to be named here. */
@@ -3659,7 +3680,7 @@ function open(dir) {
 
       ['documents', 'profiles', 'shortlist', 'applications', 'messages',
        'saved_scholarships', 'drafts', 'sessions', 'password_resets',
-       'staff_notes', 'chats', 'tasks', 'application_events', 'student_comments']
+       'staff_notes', 'chats', 'tasks', 'application_events', 'student_comments', 'stage_changes']
         .forEach(t => {
           try { db.run('DELETE FROM ' + t + ' WHERE student_id = ?', sid); }
           catch (e) { /* table without that column, or nothing to remove */ }
@@ -3982,6 +4003,26 @@ function open(dir) {
     allAccounts: () => db.all('SELECT * FROM students WHERE id > ?', 0),
 
     /* ---- the blog ---- */
+
+    /* ---- patch 344: the seven stages ---- */
+    setStage7: (id, v) => db.run('UPDATE students SET stage7 = ? WHERE id = ?', v == null ? null : JSON.stringify(v), Number(id)),
+    stageChanges: sid => db.all('SELECT * FROM stage_changes WHERE student_id = ? ORDER BY id desc', Number(sid)),
+    getStageChange: id => db.one('SELECT * FROM stage_changes WHERE id = ?', Number(id)),
+    addStageChange(o) {
+      db.run(`INSERT INTO stage_changes (student_id, by_id, by_name, at, what, from_label, to_label, note, batch, before_json, after_json)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        Number(o.studentId), o.byId == null ? null : Number(o.byId), String(o.byName || ''), o.at || now(), String(o.what),
+        String(o.from || ''), String(o.to || ''), String(o.note || ''), String(o.batch || ''),
+        o.before == null ? null : JSON.stringify(o.before), o.after == null ? null : JSON.stringify(o.after));
+      return db.one('SELECT * FROM stage_changes WHERE student_id = ? ORDER BY id desc LIMIT 1', Number(o.studentId));
+    },
+    stageBatch: (sid, batch) => db.all('SELECT * FROM stage_changes WHERE student_id = ? AND batch = ? ORDER BY id asc', Number(sid), String(batch)),
+    markStageUndone: batch => db.run('UPDATE stage_changes SET undone = 1 WHERE batch = ?', String(batch)),
+    commentFromNote: noteId => db.one('SELECT id FROM student_comments WHERE from_note_id = ?', Number(noteId)),
+    addCommentFromNote(o) {
+      db.run(`INSERT INTO student_comments (student_id, author_id, author_name, body, mentions, seen_by, created_at, from_note_id)
+              VALUES (?, ?, ?, ?, '[]', '[]', ?, ?)`, Number(o.studentId), Number(o.authorId || 0), String(o.authorName || ''), String(o.body), String(o.at), Number(o.noteId));
+    },
 
     /* ---- patch 343: comments, staff only ---- */
 

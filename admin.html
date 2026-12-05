@@ -1947,6 +1947,15 @@ select.assign.none:hover{border-color:#a5342b}
     </div>
 
     <div class="opane" id="o-settings">
+    <!-- Patch 344: the one-off move to the seven stages, dry run first. -->
+    <div class="p-sec" id="s7Mig">
+      <div class="p-sec-head"><h2>New stage list (7 stages)</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="s7Dry" style="margin-left:auto">Run the dry run</button></div>
+      <div class="p-card">
+        <p id="s7MigSays" style="margin:0;font-size:12.8px;line-height:1.65;color:var(--navy-800)">Students show the new stages already, worked out from their files. Moving them stores each student's stage and status, writes one Activity line each, and turns the old notes on files into comments. Run the dry run first to see what would change &mdash; nothing changes until you press <b>Move the students</b>.</p>
+        <div id="s7MigOut"></div>
+      </div>
+    </div>
     <div class="p-sec">
       <div class="p-sec-head"><h2>Go-live readiness</h2>
         <button type="button" class="btn btn-ghost btn-sm" id="glRefresh" style="margin-left:auto">Check again</button></div>
@@ -5957,5 +5966,32 @@ if (location.protocol === 'file:') {
 <script src="/js/shrink.js?v=276" defer></script>
 <script src="/staff-menu.js?v=329" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
+
+<script>
+/* Patch 344: the move to the seven stages — dry run, then confirm. */
+(function () {
+  var dry = document.getElementById('s7Dry'), out = document.getElementById('s7MigOut');
+  if (!dry || !out) return;
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var get = function (m, b) { return fetch('/api/staff/stage7/migration', { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not available'); return j; }); }); };
+  function paint(j) {
+    out.innerHTML = '<p style="margin:12px 0 8px;font:700 13px var(--sans)">' + (j.dryRun
+        ? (j.toMove ? j.toMove + ' of ' + j.students + ' students would move' : 'Every student is already on the new list') + (j.notesToImport ? ' · ' + j.notesToImport + ' notes would become comments' : '')
+        : 'Done: ' + j.moved + ' students moved · ' + j.notesImported + ' notes became comments') + ' · ' + j.open + ' open, ' + j.closed + ' closed (unchanged)</p>'
+      + (j.counts.length ? '<table class="p-table" style="width:100%;font-size:12.6px"><thead><tr><th style="text-align:left">Today → new stage · starting status</th><th style="text-align:right">Students</th></tr></thead><tbody>'
+        + j.counts.map(function (c) { return '<tr><td>' + esc(c.change) + '</td><td style="text-align:right">' + c.students + '</td></tr>'; }).join('') + '</tbody></table>' : '')
+      + (j.toClose.length ? '<p style="margin:12px 0 4px;font:700 12.8px var(--sans)">In Services or Departed today — they become Visa · Approved; close them as Completed:</p><ul style="margin:0;padding-left:18px;font-size:12.6px">'
+        + j.toClose.map(function (t) { return '<li><a href="counsellor.html?student=' + t.id + '&tab=file">' + esc(t.name) + '</a> (' + esc(t.was) + ')</li>'; }).join('') + '</ul>' : '')
+      + (j.dryRun && (j.toMove || j.notesToImport) ? '<p style="margin:14px 0 0"><button type="button" class="btn btn-sm" id="s7Go">Move the students</button></p>' : '');
+    var go = document.getElementById('s7Go');
+    if (go) go.onclick = function () {
+      if (!confirm('Move ' + j.toMove + ' students to the new stage list now? This writes one Activity line on each file. No student is messaged.')) return;
+      go.disabled = true;
+      get('POST', { confirm: true }).then(paint).catch(function (e) { go.disabled = false; alert(e.message); });
+    };
+  }
+  dry.onclick = function () { dry.disabled = true; out.innerHTML = '<p style="margin:10px 0 0;font-size:12.6px">Working it out…</p>'; get('GET').then(paint).catch(function (e) { out.innerHTML = '<p style="color:#a8343a">' + esc(e.message) + '</p>'; }).then(function () { dry.disabled = false; }); };
+})();
+</script>
 </body>
 </html>

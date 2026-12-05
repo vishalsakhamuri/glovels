@@ -10724,11 +10724,14 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         const was = openTask.get(sid);
         if (!was || String(t.due_at || '9') < String(was.due_at || '9')) openTask.set(sid, t);
       });
+      /* Patch 344 (owner, 5 Dec): the journey is the seven stages people set
+         — the stored stage — so the stops and the Students list agree. */
       files.forEach(st => {
         if (!withWork.has(Number(st.id))) return;
         let ph = null;
         try { ph = TASKS.phaseOf(db, st, now); } catch (e) { ph = null; }
-        if (!ph || !ph.key) return;
+        const k7 = (STG.readStored(st) || {}).key || STG.FROM_PHASE[ph && ph.key] || 'onboarding';
+        ph = Object.assign({}, ph || {}, { key: k7 });
         const next = openTask.get(Number(st.id));
         const over = next ? TASKS.lateness(next, now) : null;
         (byPhase[ph.key] = byPhase[ph.key] || []).push({
@@ -10741,12 +10744,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         });
       });
       const rankS = { late: 0, soon: 1, ok: 2 };
-      journey = TASKS.funnel(db, now, admin ? null : fileIds)
+      journey = STG.STAGES
         .map(p => {
           const rows = (byPhase[p.key] || []).sort((x, y) => rankS[x.state] - rankS[y.state] || (y.late - x.late));
           /* Counted from the same open files the list shows, so the number on
              the stop and the list it opens always agree. */
-          return { key: p.key, label: p.short || p.label, students: rows.length,
+          return { key: p.key, label: p.label, students: rows.length,
             late: rows.filter(r => r.state === 'late').length, rows: rows.slice(0, 100) };
         });
     } catch (e) { journey = []; }
@@ -10887,6 +10890,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         source: (() => { try { return studentSourceOf(st); } catch (e) { return 'direct'; } })(),
         partner: (() => { try { return partnerOf(st); } catch (e) { return null; } })(),
         package: (() => { try { return packageOf(db.ordersFor(sid)).package || null; } catch (e) { return null; } })(),
+        /* Patch 344: the seven-stage stage and status (stage/stageKey above keep
+           the office's nine phases for the screens that still read them). */
+        stage7: (() => { try { const C = stgView(s, st, now, S ? S.key : null); delete C.universities; return C; } catch (e) { return null; } })(),
         commentCount: CS[String(sid)] ? CS[String(sid)].count : 0,
         latestComment: CS[String(sid)] && CS[String(sid)].latest ? { by: CS[String(sid)].latest.author_name || 'Staff', at: CS[String(sid)].latest.created_at, text: String(CS[String(sid)].latest.body || '').slice(0, 600) } : null,
       };
@@ -10899,6 +10905,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     json(res, 200, { at: new Date(now).toISOString(), admin, closed, total: rows.length, stages, students: rows, counts,
       canDelete: admin,
       today: DAYS.istDay(now), yesterday: DAYS.addDays(DAYS.istDay(now), -1),
+      /* Patch 344: the seven stages and their statuses, and who is looking. */
+      model7: { stages: STG.STAGES, statuses: STG.STATUSES, ends: STG.ENDS, requests: STG.REQUESTS, centres: STG.CENTRES },
+      me: { id: s.id, name: s.name || s.email },
       counsellors: admin ? db.activeCaseworkers().map(c => ({ id: c.id, name: c.name })) : [] });
   }));
 
@@ -11143,6 +11152,323 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (Date.now() - new Date(c.deleted_at).getTime() > 600000) return json(res, 409, { error: 'Too late to undo.' });
     db.restoreComment(c.id);
     return json(res, 200, { comment: commentOut(db.getComment(c.id), s), summary: commentSummaryOf(r.st.id) });
+  }));
+
+  /*
+   * Patch 344: STAGE AND STATUS on the Students list and the file (owner's
+   * spec, part 2). The model lives in stage7.js; these routes change it.
+   *
+   * Who: an admin, or the student's own counsellor. Moving BACK a stage is
+   * admin only. Skipping ahead, moving back, holding, overriding an automatic
+   * status and Visa · Refused need a reason. Every change is written to the
+   * file's staff Activity (stage_changes) as one batch, which Undo reverses
+   * exactly — the stage, the status, its details and any university outcome
+   * it changed. Nothing here messages a student or a partner.
+   */
+  const STG = require('./stage7.js');
+  const STG_UNDO_MS = 60000;   /* the screen offers Undo for 6 s; the server allows a minute */
+  const stgSays = (stage, key) => { const x = STG.statusOf(stage, key); return x ? x.label : key; };
+  const stgStageLabel = k => (STG.stageOf(k) || {}).label || k;
+  const stgCanEdit = (s, st) => s.role === 'admin' || Number(st.counsellor_id) === Number(s.id);
+  function stgView(s, st, now, phaseKey) {
+    const C = STG.current(db, st, now, phaseKey);
+    const holder = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
+    C.canEdit = stgCanEdit(s, st);
+    C.canMoveBack = s.role === 'admin';
+    C.holderName = holder ? holder.name : '';
+    return C;
+  }
+  /* What is stored, made whole from what is shown (so the first change on a
+     file that was never migrated keeps what the screen said). */
+  function stgBase(st) {
+    const had = STG.readStored(st);
+    if (had) return JSON.parse(JSON.stringify(had));
+    const C = STG.current(db, st, Date.now());
+    return { key: C.stageKey, status: C.status.source === 'auto' ? null : { key: C.status.key, source: C.status.source, by: C.status.by, byId: null, at: C.status.at, note: C.status.note, details: C.status.details || {} }, hold: null, v: 0 };
+  }
+  const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone); return c ? c.by_name : 'somebody'; };
+  function stgGuard(req, res, s, m, b) {
+    const st = db.studentById(Number(m[1]));
+    if (!st || st.role !== 'student') { json(res, 404, { error: 'No such student.' }); return null; }
+    if (s.role !== 'admin' && !db.canSee(s, st.id)) { json(res, 403, { error: 'That student is not one of yours.' }); return null; }
+    if (!stgCanEdit(s, st)) {
+      const h = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
+      json(res, 403, { error: 'View only — ' + (h ? h.name + '’s' : 'somebody else’s') + ' student. Ask an admin or the counsellor.' }); return null;
+    }
+    if (!db.openFile(st)) { json(res, 409, { error: 'The file is closed. Reopen it first.' }); return null; }
+    const cur = (STG.readStored(st) || { v: 0 }).v || 0;
+    if (b && b.v !== undefined && b.v !== null && Number(b.v) !== Number(cur)) {
+      json(res, 409, { error: 'This student was just updated by ' + stgLastBy(st) + ' — refresh to see the change.', conflict: true }); return null;
+    }
+    return st;
+  }
+  const stgText = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max || 1000) : '');
+  const stgDay = v => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v ? v : ''; };
+  /* Save a new value, write the Activity lines, answer with the fresh row. */
+  function stgCommit(res, s, st, before, after, lines, appsBefore, extra) {
+    after.v = Number(before.v || 0) + 1;
+    db.setStage7(st.id, after);
+    const batch = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const at = new Date().toISOString();
+    let first = null;
+    lines.forEach((l, i) => {
+      const c = db.addStageChange({ studentId: st.id, byId: s.id, byName: s.name || s.email, at, what: l.what, from: l.from, to: l.to, note: l.note || '', batch,
+        before: i === 0 ? { stage7: before, apps: appsBefore || [] } : null, after: i === 0 ? { stage7: after } : null });
+      if (!first) first = c;
+    });
+    const fresh = db.studentById(st.id);
+    return json(res, 200, Object.assign({ changeId: first ? first.id : null, batch, row: stgView(s, fresh, Date.now()), changes: lines.length }, extra || {}));
+  }
+  /* The next stage the package does not skip, or null at the end. */
+  function stgNext(key, skips) {
+    for (let i = STG.stageAt(key) + 1; i < STG.STAGE_KEYS.length; i++) if (!skips.includes(STG.STAGE_KEYS[i])) return STG.STAGE_KEYS[i];
+    return null;
+  }
+  function stgEnter(after, to, s) {
+    after.key = to;
+    after.status = STG.stageOf(to).auto ? null
+      : { key: STG.firstStatus(to), source: 'manual', by: s.name || s.email, byId: s.id, at: new Date().toISOString(), note: '', details: {} };
+  }
+
+  route('GET', /^\/api\/staff\/student\/(\d+)\/stage$/, caseworkOnly(async (req, res, s, m) => {
+    const st = db.studentById(Number(m[1]));
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student.' });
+    if (s.role !== 'admin' && !db.canSee(s, st.id)) return json(res, 403, { error: 'That student is not one of yours.' });
+    return json(res, 200, {
+      row: stgView(s, st, Date.now()),
+      model: { stages: STG.STAGES, statuses: STG.STATUSES, ends: STG.ENDS, requests: STG.REQUESTS, centres: STG.CENTRES },
+      activity: (db.stageChanges(st.id) || []).map(c => ({ id: c.id, at: c.at, by: c.by_name, what: c.what, from: c.from_label, to: c.to_label, note: c.note, undone: !!c.undone })),
+    });
+  }));
+
+  route('PUT', /^\/api\/staff\/student\/(\d+)\/stage$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const st = stgGuard(req, res, s, m, b); if (!st) return;
+    const to = String((b && b.to) || '');
+    if (STG.stageAt(to) < 0) return json(res, 400, { error: 'Choose one of the seven stages.', field: 'to' });
+    const C = STG.current(db, st, Date.now());
+    if (C.skips.includes(to)) return json(res, 400, { error: stgStageLabel(to) + ' is not in this student’s package.', field: 'to' });
+    if (to === C.stageKey) return json(res, 200, { unchanged: true, row: stgView(s, st, Date.now()) });
+    const reason = stgText(b && b.reason, 500);
+    const back = STG.stageAt(to) < STG.stageAt(C.stageKey);
+    if (back && s.role !== 'admin') return json(res, 403, { error: 'Only an admin can move a file back a stage.' });
+    const skip = !back && to !== stgNext(C.stageKey, C.skips);
+    if ((back || skip) && !reason) return json(res, 400, { error: back ? 'Say why the file is moving back.' : 'Say why the file is skipping ahead.', field: 'reason' });
+    const before = stgBase(st), after = JSON.parse(JSON.stringify(before));
+    stgEnter(after, to, s);
+    return stgCommit(res, s, st, before, after, [{ what: 'Stage changed', from: stgStageLabel(C.stageKey), to: stgStageLabel(to), note: reason }]);
+  }));
+
+  route('PUT', /^\/api\/staff\/student\/(\d+)\/hold$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const st = stgGuard(req, res, s, m, b); if (!st) return;
+    const on = !!(b && b.on === true), reason = stgText(b && b.reason, 500);
+    const before = stgBase(st), after = JSON.parse(JSON.stringify(before));
+    if (on) {
+      if (!reason) return json(res, 400, { error: 'Say why the file is on hold.', field: 'reason' });
+      if (before.hold) return json(res, 200, { unchanged: true, row: stgView(s, st, Date.now()) });
+      after.hold = { reason, by: s.name || s.email, byId: s.id, at: new Date().toISOString() };
+      return stgCommit(res, s, st, before, after, [{ what: 'File put on hold', from: '', to: 'On hold', note: reason }]);
+    }
+    if (!before.hold) return json(res, 200, { unchanged: true, row: stgView(s, st, Date.now()) });
+    after.hold = null;
+    return stgCommit(res, s, st, before, after, [{ what: 'File resumed', from: 'On hold', to: stgStageLabel(before.key), note: '' }]);
+  }));
+
+  route('PUT', /^\/api\/staff\/student\/(\d+)\/stage-status$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req) || {};
+    const st = stgGuard(req, res, s, m, b); if (!st) return;
+    const C = STG.current(db, st, Date.now());
+    if (C.onHold) return json(res, 409, { error: 'Resume the file first.' });
+    const stage = C.stageKey, S = STG.stageOf(stage), want = String(b.status || '');
+    const before = stgBase(st), after = JSON.parse(JSON.stringify(before));
+    const note = stgText(b.note, 1000), reason = stgText(b.reason, 500);
+    const who = { by: s.name || s.email, byId: s.id, at: new Date().toISOString() };
+    const fromLabel = C.status.label;
+    if (want === 'auto') {
+      if (!S.auto) return json(res, 400, { error: S.label + ' is set by hand — it has no automatic status.', field: 'status' });
+      if (C.status.source !== 'override') return json(res, 200, { unchanged: true, row: stgView(s, st, Date.now()) });
+      after.status = null;
+      const autoNow = (STG.autoStatus(stage, STG.factsFor(db, st, Date.now())) || {}).key;
+      return stgCommit(res, s, st, before, after, [{ what: 'Status returned to automatic', from: fromLabel, to: stgSays(stage, autoNow), note: '' }]);
+    }
+    const meta = STG.statusOf(stage, want);
+    if (!meta) return json(res, 400, { error: '“' + want + '” is not a status of ' + S.label + '.', field: 'status' });
+    if (want === C.status.key && !(S.auto && C.status.source !== 'override') && stage !== 'applying' && stage !== 'offers' && stage !== 'visa') {
+      return json(res, 200, { unchanged: true, row: stgView(s, st, Date.now()) });
+    }
+    const d = b.details && typeof b.details === 'object' && !Array.isArray(b.details) ? b.details : {};
+    const details = {};
+    const uniOf = pid => C.universities.find(u => u.progId === String(pid || ''));
+    const lines = [], appsBefore = [];
+    let moveTo = null, extra = {};
+    if (S.auto) {
+      if (!reason) return json(res, 400, { error: 'Say why you are overriding the automatic status.', field: 'reason' });
+      after.status = Object.assign({ key: want, source: 'override', note: reason, details: {} }, who);
+      lines.push({ what: 'Status overridden in ' + S.label, from: fromLabel, to: meta.label, note: reason });
+      if (want === STG.ENDS[stage] && b.moveToNextStage !== false) moveTo = stgNext(stage, C.skips);
+    } else {
+      /* What each hand-set status needs. */
+      const need = (ok, msg, field) => { if (!ok) { json(res, 400, { error: msg, field }); return false; } return true; };
+      if (stage === 'applying' && want === 'action') {
+        const u = uniOf(d.progId);
+        if (!need(u, 'Choose the university.', 'progId') || !need(STG.REQUESTS.includes(String(d.request || '')), 'Choose what the university asked for.', 'request')) return;
+        Object.assign(details, { progId: u.progId, university: u.university, request: String(d.request) });
+      }
+      if (stage === 'applying' && want === 'submitted' && b.moveToNextStage === true) moveTo = stgNext(stage, C.skips);
+      if (stage === 'offers' && want === 'cond') {
+        const u = uniOf(d.progId);
+        const conds = (Array.isArray(d.conditions) ? d.conditions : String(d.conditions || '').split('\n')).map(x => stgText(String(x), 300)).filter(Boolean).slice(0, 20);
+        if (!need(u, 'Choose the university.', 'progId') || !need(conds.length, 'Write at least one condition.', 'conditions') || !need(stgDay(d.deadline), 'Give the date the conditions must be met by.', 'deadline')) return;
+        Object.assign(details, { progId: u.progId, university: u.university, conditions: conds, deadline: stgDay(d.deadline) });
+      }
+      if (stage === 'offers' && want === 'uncond') {
+        const u = uniOf(d.progId);
+        if (!need(u, 'Choose the university.', 'progId') || !need(stgDay(d.deadline), 'Give the date to accept or decline by.', 'deadline')) return;
+        Object.assign(details, { progId: u.progId, university: u.university, deadline: stgDay(d.deadline) });
+      }
+      if (stage === 'offers' && want === 'accepted') {
+        const u = uniOf(d.progId);
+        if (!need(u, 'Choose the university whose offer was accepted.', 'progId')) return;
+        Object.assign(details, { progId: u.progId, university: u.university });
+        /* That university: an offer (taken). Every other open offer: withdrawn. */
+        /* An outcome only ever sits on an application at Decision (N17-03),
+           so the stage moves with it. No application is created here. */
+        const DEC = APPS.STAGES.findIndex(x => x.k === 'decided');
+        const who2 = { name: s.name, role: s.role };
+        (db.getApplications(st.id) || []).forEach(a => {
+          const pid = String(a.prog_id), o = String(a.outcome || ''), stg = Number(a.stage) || 0;
+          if (pid === u.progId && o === '') { appsBefore.push({ progId: pid, stage: stg, outcome: '', wrote: 'offer' }); db.putApplication(st.id, pid, DEC, 'offer', undefined, who2); }
+          else if (pid !== u.progId && o === 'offer') { appsBefore.push({ progId: pid, stage: stg, outcome: 'offer', wrote: 'relinquished' }); db.putApplication(st.id, pid, DEC, 'relinquished', undefined, who2); }
+        });
+        if (b.moveToNextStage !== false) moveTo = stgNext(stage, C.skips);
+        if (!stgNext(stage, C.skips)) extra.endsHere = 'The package ends here — close the file as Completed from the Closed list.';
+      }
+      if (stage === 'offers' && want === 'rejected') {
+        const SENT = APPS.STAGES.findIndex(x => x.k === 'sent'), DEC = APPS.STAGES.findIndex(x => x.k === 'decided');
+        (db.getApplications(st.id) || []).forEach(a => {
+          const o = String(a.outcome || '');
+          if (o === 'offer' || (o === '' && Number(a.stage || 0) >= SENT) || o === 'waitlist' || o === 'deferred') {
+            appsBefore.push({ progId: String(a.prog_id), stage: Number(a.stage) || 0, outcome: o, wrote: 'rejected' });
+            db.putApplication(st.id, String(a.prog_id), DEC, 'rejected', undefined, { name: s.name, role: s.role });
+          }
+        });
+        extra.warning = 'The file shows as Blocked until a new plan is agreed.';
+      }
+      if (stage === 'visa' && want === 'booked') {
+        if (!need(stgDay(d.appointmentAt), 'Give the appointment date.', 'appointmentAt') || !need(STG.CENTRES.includes(String(d.centre || '')), 'Choose the centre.', 'centre')) return;
+        Object.assign(details, { appointmentAt: stgDay(d.appointmentAt), centre: String(d.centre) });
+      }
+      if (stage === 'visa' && want === 'more') {
+        const r = stgText(d.requested, 500);
+        if (!need(r, 'Say what the embassy asked for.', 'requested')) return;
+        details.requested = r;
+      }
+      if (stage === 'visa' && want === 'refused') {
+        const r = stgText(d.reason || reason, 500);
+        if (!need(r, 'Give the reason for the refusal.', 'reason')) return;
+        details.reason = r;
+      }
+      if (stage === 'visa' && want === 'approved') extra.endsHere = 'The journey ends here — close the file as Completed from the Closed list.';
+      after.status = Object.assign({ key: want, source: 'manual', note, details }, who);
+      lines.push({ what: 'Status changed in ' + S.label, from: fromLabel, to: meta.label, note: note || details.reason || '' });
+    }
+    if (moveTo) {
+      const fromStage = stgStageLabel(stage);
+      stgEnter(after, moveTo, s);
+      lines.push({ what: 'Stage changed', from: fromStage, to: stgStageLabel(moveTo), note: '' });
+    }
+    return stgCommit(res, s, st, before, after, lines, appsBefore, extra);
+  }));
+
+  route('POST', /^\/api\/staff\/student\/(\d+)\/undo$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req) || {};
+    const st = db.studentById(Number(m[1]));
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student.' });
+    const c = db.getStageChange(Number(b.changeId));
+    if (!c || Number(c.student_id) !== Number(st.id) || !c.before_json) return json(res, 404, { error: 'Nothing to undo.' });
+    if (Number(c.by_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who made a change can undo it.' });
+    if (c.undone) return json(res, 409, { error: 'That change was already undone.' });
+    if (Date.now() - new Date(c.at).getTime() > STG_UNDO_MS) return json(res, 409, { error: 'Too late to undo — change it back instead.' });
+    if (!db.openFile(st)) return json(res, 409, { error: 'The file is closed. Reopen it first.' });
+    const was = JSON.parse(c.before_json), now7 = STG.readStored(st), aft = JSON.parse(c.after_json || '{}').stage7;
+    if (!now7 || !aft || Number(now7.v) !== Number(aft.v)) return json(res, 409, { error: 'This student was changed again since — refresh to see it.' });
+    /* And the universities it changed are still as it left them. */
+    const appsNow = db.getApplications(st.id) || [];
+    if ((was.apps || []).some(a => { const cur = appsNow.find(x => String(x.prog_id) === String(a.progId)); return !cur || (a.wrote && String(cur.outcome || '') !== a.wrote); })) {
+      return json(res, 409, { error: 'An application was changed since — change it back by hand.' });
+    }
+    (was.apps || []).forEach(a => {
+      const cur = (db.getApplications(st.id) || []).find(x => String(x.prog_id) === String(a.progId));
+      db.putApplication(st.id, a.progId, a.stage, a.outcome, undefined, { name: s.name, role: s.role });
+    });
+    const restore = was.stage7 ? Object.assign({}, was.stage7, { v: Number(now7.v) + 1 }) : null;
+    db.setStage7(st.id, restore);
+    db.markStageUndone(c.batch);
+    const first = (db.stageBatch(st.id, c.batch) || [])[0] || c;
+    db.addStageChange({ studentId: st.id, byId: s.id, byName: s.name || s.email, what: 'Change undone', from: first.to_label, to: first.from_label, note: first.what });
+    return json(res, 200, { undone: true, row: stgView(s, db.studentById(st.id), Date.now()) });
+  }));
+
+  /* ------ the one-off move to the new stage list (dry run first) ------ */
+  function stgMigrationPlan(apply, who) {
+    const all = (db.allStudents() || []).filter(st => st.role === 'student');
+    const counts = {}, toClose = [], now = Date.now();
+    let already = 0, moved = 0, notes = 0, notesNew = 0;
+    all.forEach(st => {
+      const open = db.openFile(st);
+      if (STG.readStored(st)) { already++; return; }
+      let ph = null; try { ph = TASKS.phaseOf(db, st, now); } catch (e) { ph = null; }
+      const old = ph ? ph.label : 'Enrolled', oldKey = ph ? ph.key : 'enrolled';
+      let C = null;
+      try { C = STG.current(db, st, now, oldKey); } catch (e) { counts['Could not be worked out (left as it is)'] = (counts['Could not be worked out (left as it is)'] || 0) + 1; return; }
+      /* A stage the package leaves out: the last stage it does have, finished. */
+      if (C.skips.includes(C.stageKey)) {
+        let i = STG.stageAt(C.stageKey); while (i > 0 && C.skips.includes(STG.STAGE_KEYS[i])) i--;
+        const k = STG.STAGE_KEYS[i], e = STG.ENDS[k], m = STG.statusOf(k, e);
+        C = Object.assign({}, C, { stageKey: k, stageLabel: STG.stageOf(k).label, status: Object.assign({}, C.status, { key: e, label: m.label, source: STG.stageOf(k).auto ? 'override' : 'manual' }) });
+      }
+      const k = old + ' → ' + C.stageLabel + ' · ' + C.status.label + (C.status.source === 'auto' ? ' (automatic)' : '');
+      counts[k] = (counts[k] || 0) + 1;
+      if (open && (oldKey === 'service' || oldKey === 'departed')) toClose.push({ id: st.id, name: st.name, was: old });
+      if (apply) {
+        const auto = STG.stageOf(C.stageKey).auto && C.status.source === 'auto';
+        const v = { key: C.stageKey, status: auto ? null : { key: C.status.key, source: STG.stageOf(C.stageKey).auto ? 'override' : 'manual', by: 'Migration', byId: null, at: new Date().toISOString(), note: STG.stageOf(C.stageKey).auto ? 'Moved to the new stage list' : '', details: {} }, hold: null, v: 1, migrated: true };
+        try {
+          db.setStage7(st.id, v);
+          db.addStageChange({ studentId: st.id, byId: null, byName: 'Migration', what: 'Moved to the new stage list', from: old, to: C.stageLabel + ' · ' + C.status.label, note: '' });
+          moved++;
+        } catch (e) { counts['Could not be saved (run again)'] = (counts['Could not be saved (run again)'] || 0) + 1; }
+      }
+    });
+    /* Existing notes on the file (staff notes of kind "note") become comments. */
+    all.forEach(st => {
+      (db.staffNotes(st.id) || []).filter(n => String(n.kind || 'note') === 'note' && String(n.body || '').trim()).forEach(n => {
+        notes++;
+        if (db.commentFromNote(n.id)) return;
+        notesNew++;
+        if (apply) {
+          const a = n.from_id ? db.studentById(Number(n.from_id)) : null;
+          db.addCommentFromNote({ studentId: st.id, authorId: n.from_id || 0, authorName: a ? a.name : 'Staff', body: String(n.body), at: n.created_at, noteId: n.id });
+        }
+      });
+    });
+    return { students: all.length, alreadyMoved: already, toMove: apply ? 0 : all.length - already, moved,
+      counts: Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ change: k, students: n })),
+      toClose, notes, notesToImport: apply ? 0 : notesNew, notesImported: apply ? notesNew : 0,
+      open: all.filter(st => db.openFile(st)).length, closed: all.filter(st => !db.openFile(st)).length };
+  }
+  route('GET', '/api/staff/stage7/migration', caseworkOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    return json(res, 200, Object.assign({ dryRun: true }, stgMigrationPlan(false)));
+  }));
+  route('POST', '/api/staff/stage7/migration', caseworkOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
+    const b = await readJson(req) || {};
+    if (b.confirm !== true) return json(res, 400, { error: 'Look at the dry run first, then confirm.' });
+    const r = stgMigrationPlan(true, s);
+    db.log(s.name, 'moved students to the seven stages', r.moved + ' students, ' + r.notesImported + ' notes as comments');
+    return json(res, 200, Object.assign({ dryRun: false }, r));
   }));
 
   /* Patch 293: the pieces of work behind one number on the work board.

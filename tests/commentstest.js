@@ -139,7 +139,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await page.$('#stuRows tr[data-stu="' + id('Mina QA') + '"] td.cmt'));
     const heads = await page.$$eval('#stuHead th', t => t.map(x => x.textContent.trim()));
-    check('a Comments column, after Stage', heads.indexOf('Comments') === heads.indexOf('Stage') + 1 && !heads.some(h => /Latest from the counsellor/.test(h)), heads.join('|'));
+    check('a Comments column, after Status (patch 344)', heads.indexOf('Comments') === heads.indexOf('Status') + 1 && !heads.some(h => /Latest from the counsellor/.test(h)), heads.join('|'));
     const minaCell = await page.textContent('#stuRows tr[data-stu="' + id('Mina QA') + '"] td.cmt');
     check('CM-01: with comments — count, latest author and date, text, + Add, View all', /3/.test(minaCell) && /Glovels Admin/.test(minaCell) && /today/.test(minaCell) && /side-effect check/.test(minaCell) && /\+ Add comment/.test(minaCell) && /View all 3/.test(minaCell), minaCell.replace(/\s+/g, ' '));
     const noraCell = await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt');
