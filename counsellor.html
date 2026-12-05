@@ -88,6 +88,28 @@ h1,h2,h3,h4{font-family:var(--disp);font-weight:600;letter-spacing:-.01em;margin
 .tab .n{font:800 10.4px/1 var(--sans);padding:4px 7px;border-radius:var(--r-pill);
   background:color-mix(in srgb,var(--tabc) 12%,transparent);color:var(--tabc)}
 .tab:hover{border-color:var(--tabc)}
+/* Patch 343: comments */
+.cm-wrap{max-width:760px}
+.cm-form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.cm-form textarea{width:100%;box-sizing:border-box;min-height:84px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:500 14px/1.5 var(--sans);resize:vertical}
+.cm-form textarea.cm-bad{border-color:#a8343a}
+.cm-foot{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cm-foot small{flex:1;color:var(--muted);font-size:12px}
+.cm-err{margin:6px 0 0;color:#a8343a;font:600 12.5px var(--sans)}
+.cm-undo{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#0b1e31;color:#fff;font:600 13px var(--sans)}
+.cm-undo button{margin-left:8px;border:0;background:none;color:#9fc3ff;font:800 13px var(--sans);cursor:pointer;text-decoration:underline}
+.cm-item{display:flex;gap:11px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.cm-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#eef2fb;color:#2f4b86;font:800 11.5px var(--sans)}
+.cm-body{min-width:0;flex:1}
+.cm-meta{font:500 12.5px var(--sans);color:var(--muted)}
+.cm-meta b{color:var(--ink)}
+.cm-text{margin-top:3px;white-space:pre-wrap;word-break:break-word;font:500 14px/1.55 var(--sans);color:var(--ink)}
+.cm-at{color:#1a4fb4;background:#eef3fb;border-radius:4px;padding:0 2px}
+.cm-del{margin-top:4px;border:0;background:none;padding:0;color:#a8343a;font:700 12px var(--sans);cursor:pointer}
+.cm-empty{color:var(--muted);font-size:13.5px}
+.cm-ment{position:absolute;z-index:80;min-width:180px;max-height:200px;overflow:auto;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -12px rgba(11,30,49,.4)}
+.cm-ment li{padding:6px 9px;border-radius:7px;font:600 13px var(--sans);cursor:pointer}
+.cm-ment li[aria-selected="true"],.cm-ment li:hover{background:#eef3fb}
 .tab[aria-selected="true"]{background:var(--tabc);border-color:var(--tabc);color:#fff;
   box-shadow:0 8px 18px color-mix(in srgb,var(--tabc) 30%,transparent)}
 .tab[aria-selected="true"] .ico{color:#fff}
@@ -2667,6 +2689,8 @@ function paintRecord(r) {
           ((r.activity || []).length ? ' <span class="pill" style="margin-left:4px">' + r.activity.length + '</span>' : '') + '</button>' +
         /* The third tab, and the number on it is the thing worth seeing from
            the other two: how much of this file is past its date. */
+        /* Patch 343: staff-only comments on the student. */
+        '<button class="tab" data-t="comments" aria-selected="false">' + ico('chat') + ' Comments <span class="pill" id="cmN" style="margin-left:4px" hidden></span></button>' +
         '<button class="tab" data-t="tasks" aria-selected="false">' + ico('check') +
           ' Tasks' + (tkLate(r) ? ' <span style="display:inline-block;min-width:18px;' +
             'padding:1px 6px;border-radius:9px;background:#a8343a;color:#fff;' +
@@ -2728,6 +2752,16 @@ function paintRecord(r) {
       '</section>' +
 
       '<section class="pane" id="t-activity">' + activityHtml(r) + '</section>' +
+
+      '<section class="pane" id="t-comments"><div class="cm-wrap">' +
+        '<div class="cm-form"><label for="cmText" class="sr-only" style="position:absolute;left:-9999px">Comment for the team</label>' +
+          '<textarea id="cmText" rows="3" maxlength="2400" placeholder="Write a comment for the team. Type @ to mention someone."></textarea>' +
+          '<p class="cm-err" id="cmErr" hidden></p>' +
+          '<div class="cm-foot"><small id="cmHint">Visible to admins and counsellors only \u00b7 Ctrl + Enter to post</small><button type="button" class="btn" id="cmPost">Post comment</button></div>' +
+        '</div>' +
+        '<div id="cmUndo" class="cm-undo" hidden></div>' +
+        '<div id="cmList"><p class="cm-empty">Loading comments\u2026</p></div>' +
+      '</div></section>' +
 
       '<section class="pane" id="t-file">' +
         /* Patch 296: the profile runs across the top and the documents sit
@@ -3847,6 +3881,7 @@ async function open(id) {
     paintRecord(await api('GET', '/api/staff/student/' + id));
     const s = STUDENTS.find(x => x.id === id);
     if (s) { s.unread = 0; paintCase(); }
+    cmLoad(id, true);
   } catch (e) {
     $('#pane').innerHTML = '<div class="sl-empty"><b>Could not open that record</b><p>' + esc(e.message) + '</p></div>';
   }
@@ -4262,6 +4297,119 @@ document.addEventListener('click', e => {
   if (e.target.closest('#noBack')) { $('#noAsk').hidden = true; $('#noButtons').hidden = false; return; }
 });
 
+/* ---------------------------------------------------- comments (patch 343)
+ * Staff only. Anyone who can open the file can read and add; the author can
+ * delete their own, with Undo. Shown as plain text, line breaks kept. */
+let CM = { id: null, people: [], list: [] };
+const cmInit = n => String(n || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+function cmDay(at) {
+  const d = new Date(at); if (isNaN(d)) return '';
+  const f = x => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return f(d) === f(new Date()) ? 'today, ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : f(d);
+}
+function cmText(c) {
+  let h = esc(c.text);
+  const names = CM.people.map(p => p.name).sort((a, b) => b.length - a.length);
+  names.forEach(n => { const e = esc('@' + n); h = h.split(e).join('<b class="cm-at">' + e + '</b>'); });
+  return h;
+}
+function cmPaint() {
+  const n = CM.list.length, pill = $('#cmN');
+  if (pill) { pill.textContent = n; pill.hidden = !n; }
+  const box = $('#cmList'); if (!box) return;
+  box.innerHTML = n ? CM.list.map(c => '<div class="cm-item" data-cmid="' + c.id + '"><span class="cm-av" aria-hidden="true">' + esc(cmInit(c.by)) + '</span><div class="cm-body">'
+      + '<div class="cm-meta"><b>' + esc(c.by) + '</b> · <span>' + esc(cmDay(c.at)) + '</span></div>'
+      + '<div class="cm-text" data-own-words>' + cmText(c) + '</div>'
+      + (c.mine ? '<button type="button" class="cm-del" data-cmdel="' + c.id + '">Delete</button>' : '') + '</div></div>').join('')
+    : '<p class="cm-empty">No comments yet. Comments are for the team — the student never sees them.</p>';
+}
+async function cmLoad(id, quiet) {
+  try {
+    const j = await api('GET', '/api/staff/student/' + id + '/comments' + (quiet ? '?peek=1' : ''));
+    if (openId !== id) return;
+    CM = { id, people: j.people || [], list: j.comments || [] };
+    cmPaint();
+  } catch (e) { const box = $('#cmList'); if (box && openId === id) box.innerHTML = '<p class="cm-empty">' + esc(e.message) + '</p>'; }
+}
+async function cmPost() {
+  const ta = $('#cmText'), btn = $('#cmPost'), err = $('#cmErr'); if (!ta || !openId) return;
+  const say = m => { err.textContent = m; err.hidden = false; ta.classList.add('cm-bad'); ta.focus(); };
+  const t = ta.value;
+  if (!t.trim()) return say('Write something first.');
+  if (t.trim().length > 2000) return say('A comment can be at most 2,000 characters.');
+  btn.disabled = true;
+  try {
+    const j = await api('POST', '/api/staff/student/' + openId + '/comments', { text: t });
+    ta.value = ''; err.hidden = true; ta.classList.remove('cm-bad');
+    CM.list.unshift(j.comment); cmPaint();
+    toast('Comment posted · staff only' + (j.mentioned && j.mentioned.length ? ' · ' + j.mentioned.join(', ') + ' notified' : ''));
+  } catch (e) { say(e.message || 'That did not post.'); }
+  btn.disabled = false;
+}
+async function cmDelete(cid) {
+  const at = CM.list.findIndex(c => Number(c.id) === Number(cid)); if (at < 0) return;
+  const was = CM.list[at], sid = openId;
+  try {
+    await api('DELETE', '/api/staff/student/' + sid + '/comments/' + cid);
+    CM.list.splice(at, 1); cmPaint();
+    const u = $('#cmUndo');
+    if (u) {
+      u.innerHTML = 'Comment deleted. <button type="button" id="cmUndoBtn">Undo</button>'; u.hidden = false;
+      clearTimeout(cmDelete.t); cmDelete.t = setTimeout(() => { u.hidden = true; }, 6000);
+      $('#cmUndoBtn').onclick = async () => {
+        u.hidden = true;
+        try { await api('POST', '/api/staff/student/' + sid + '/comments/' + cid + '/restore'); if (openId === sid) { CM.list.splice(Math.min(at, CM.list.length), 0, was); cmPaint(); } }
+        catch (e) { toast(e.message || 'That did not undo.'); }
+      };
+    }
+  } catch (e) { toast(e.message || 'That did not delete.'); }
+}
+/* @mentions: the people who can open this file, under the box. */
+function cmMentions(ta) {
+  let ml = null, items = [], at = -1, sel = 0;
+  const hide = () => { if (ml) { ml.remove(); ml = null; } at = -1; };
+  const show = () => {
+    const v = ta.value, c = ta.selectionStart || 0;
+    const m = /(^|[^\w@])@([^\n@]{0,30})$/.exec(v.slice(0, c));
+    if (!m) return hide();
+    const q = m[2].toLowerCase();
+    items = CM.people.filter(p => p.name.toLowerCase().startsWith(q) || p.name.toLowerCase().includes(' ' + q)).slice(0, 8);
+    if (!items.length) return hide();
+    at = c - m[2].length - 1; sel = Math.min(sel, items.length - 1);
+    if (!ml) {
+      ml = document.createElement('ul'); ml.className = 'cm-ment'; ml.setAttribute('role', 'listbox'); document.body.appendChild(ml);
+      ml.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); pick(Number(li.dataset.i)); } });
+    }
+    ml.innerHTML = items.map((p, i) => '<li role="option" data-i="' + i + '" aria-selected="' + (i === sel) + '">' + esc(p.name) + '</li>').join('');
+    const b = ta.getBoundingClientRect();
+    ml.style.left = (b.left + window.scrollX) + 'px'; ml.style.top = (b.bottom + window.scrollY + 4) + 'px';
+  };
+  const pick = i => {
+    const p = items[i]; if (!p || at < 0) return;
+    const v = ta.value, c = ta.selectionStart || 0;
+    ta.value = v.slice(0, at) + '@' + p.name + ' ' + v.slice(c);
+    const pos = at + p.name.length + 2; ta.setSelectionRange(pos, pos); hide(); ta.focus();
+  };
+  ta.addEventListener('input', () => { sel = 0; show(); });
+  ta.addEventListener('blur', () => setTimeout(hide, 150));
+  ta.addEventListener('keydown', e => {
+    if (ml) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; show(); return; }
+      if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') { e.preventDefault(); pick(sel); return; }
+      if (e.key === 'Escape') { e.preventDefault(); hide(); return; }
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); cmPost(); }
+  });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#cmPost')) return cmPost();
+  const d = e.target.closest('[data-cmdel]'); if (d) return cmDelete(Number(d.dataset.cmdel));
+});
+document.addEventListener('focusin', e => {
+  const ta = e.target.closest && e.target.closest('#cmText');
+  if (ta && !ta._cm) { ta._cm = true; cmMentions(ta); ta.addEventListener('input', () => { const er = $('#cmErr'); if (er) er.hidden = true; ta.classList.remove('cm-bad'); }); }
+});
+
 /* --------------------------------------------------------------- behaviour */
 
 document.addEventListener('click', async e => {
@@ -4272,6 +4420,7 @@ document.addEventListener('click', async e => {
   if (t) {
     $$('.tab[data-t]').forEach(x => x.setAttribute('aria-selected', String(x === t)));
     $$('#pane .pane').forEach(x => x.classList.toggle('active', x.id === 't-' + t.dataset.t));
+    if (t.dataset.t === 'comments' && openId) { cmLoad(openId, false); setTimeout(() => { const ta = $('#cmText'); if (ta) ta.focus(); }, 30); }
     /* CNS-07 (2): a new tab starts at its top. Keeping the old scroll left a
        short tab (Tasks) blank until the counsellor scrolled up. */
     const pn = $('#pane'); if (pn) pn.scrollTop = 0;
@@ -4527,7 +4676,7 @@ staffBoot(async me => {
     const wantTab = new URLSearchParams(location.search).get('tab') || '';
     if (opened && typeof opened.then === 'function') opened.then(() => {
       if (wantDoc) return showDoc(wantDoc);
-      const tb = /^(file|tasks|activity|chat)$/.test(wantTab) ? document.querySelector('.tab[data-t="' + wantTab + '"]') : null;
+      const tb = /^(file|tasks|activity|chat|comments)$/.test(wantTab) ? document.querySelector('.tab[data-t="' + wantTab + '"]') : null;
       if (tb) tb.click();
     }).catch(() => {});
   }

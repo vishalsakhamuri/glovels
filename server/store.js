@@ -721,6 +721,20 @@ function sqliteDriver(file) {
       orders and converted lead; without these each lookup reads the table. */
    "CREATE INDEX IF NOT EXISTS idx_orders_student ON orders(student_id)",
    "CREATE INDEX IF NOT EXISTS idx_enquiries_student ON enquiries(student_id, status)",
+   /* Patch 343: COMMENTS — staff-only notes about a student, on the Students
+      list and in the file. Never in a student's or a partner's response. */
+   `CREATE TABLE IF NOT EXISTS student_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      mentions TEXT NOT NULL DEFAULT '[]',
+      seen_by TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+   "CREATE INDEX IF NOT EXISTS idx_comments_student ON student_comments(student_id)",
    /* The catalogue at the size it is going to be — "200k universities".
       Every question the site asks of it is answered by the database on an
       index, never by reading the table into memory:
@@ -1202,7 +1216,7 @@ function jsonDriver(file) {
   const TABLES = ['students', 'sessions', 'profiles', 'shortlist', 'applications',
     'documents', 'messages', 'saved_scholarships', 'orders', 'enquiries',
     'password_resets', 'programmes', 'countries', 'audit', 'content', 'drafts',
-    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed',
+    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments',
     /* Missing from this list, so on the fallback driver the table was not
        there at all and subscribing a device threw rather than registering
        one. Every table the code touches has to be named here. */
@@ -3645,7 +3659,7 @@ function open(dir) {
 
       ['documents', 'profiles', 'shortlist', 'applications', 'messages',
        'saved_scholarships', 'drafts', 'sessions', 'password_resets',
-       'staff_notes', 'chats', 'tasks', 'application_events']
+       'staff_notes', 'chats', 'tasks', 'application_events', 'student_comments']
         .forEach(t => {
           try { db.run('DELETE FROM ' + t + ' WHERE student_id = ?', sid); }
           catch (e) { /* table without that column, or nothing to remove */ }
@@ -3968,6 +3982,46 @@ function open(dir) {
     allAccounts: () => db.all('SELECT * FROM students WHERE id > ?', 0),
 
     /* ---- the blog ---- */
+
+    /* ---- patch 343: comments, staff only ---- */
+
+    commentsFor: sid => db.all('SELECT * FROM student_comments WHERE student_id = ? AND deleted_at IS NULL ORDER BY id desc', Number(sid)),
+    getComment: id => db.one('SELECT * FROM student_comments WHERE id = ?', Number(id)),
+    addComment(o) {
+      db.run(`INSERT INTO student_comments (student_id, author_id, author_name, body, mentions, seen_by, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        Number(o.studentId), Number(o.authorId), String(o.authorName || ''), String(o.body),
+        JSON.stringify(o.mentions || []), '[]', o.at || now());
+      return db.one('SELECT * FROM student_comments WHERE student_id = ? AND author_id = ? ORDER BY id desc LIMIT 1',
+        Number(o.studentId), Number(o.authorId));
+    },
+    deleteComment: id => db.run('UPDATE student_comments SET deleted_at = ? WHERE id = ?', now(), Number(id)),
+    restoreComment: id => db.run('UPDATE student_comments SET deleted_at = NULL WHERE id = ?', Number(id)),
+    /** Everyone's comments at once, for the list: { sid: { count, latest } }. */
+    commentSummary() {
+      const out = {};
+      db.all('SELECT id, student_id, author_name, body, created_at FROM student_comments WHERE deleted_at IS NULL ORDER BY id asc')
+        .forEach(c => {
+          const k = String(c.student_id);
+          const o = out[k] || (out[k] = { count: 0, latest: null });
+          o.count++; o.latest = c;
+        });
+      return out;
+    },
+    /** Comments that mention this person and they have not opened yet. */
+    unseenMentions(staffId) {
+      const id = Number(staffId);
+      return db.all("SELECT * FROM student_comments WHERE deleted_at IS NULL AND mentions LIKE ? ORDER BY id desc LIMIT 200", '%' + id + '%')
+        .filter(c => { try { return JSON.parse(c.mentions || '[]').map(Number).includes(id) && !JSON.parse(c.seen_by || '[]').map(Number).includes(id); } catch (e) { return false; } });
+    },
+    markMentionsSeen(sid, staffId) {
+      const id = Number(staffId);
+      db.all("SELECT id, mentions, seen_by FROM student_comments WHERE student_id = ? AND mentions LIKE ?", Number(sid), '%' + id + '%').forEach(c => {
+        let m = [], seen = [];
+        try { m = JSON.parse(c.mentions || '[]').map(Number); seen = JSON.parse(c.seen_by || '[]').map(Number); } catch (e) { return; }
+        if (m.includes(id) && !seen.includes(id)) { seen.push(id); db.run('UPDATE student_comments SET seen_by = ? WHERE id = ?', JSON.stringify(seen), c.id); }
+      });
+    },
 
     /* ---- what an administrator has said to a counsellor ---- */
 

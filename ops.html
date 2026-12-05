@@ -341,6 +341,35 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .stutbl td b{font:700 14px var(--sans);display:block}
 .stutbl td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .stutbl .cm{max-width:360px;min-width:220px}
+/* Patch 343: Comments — staff only. */
+.stutbl td.cmt{min-width:190px;max-width:230px}
+.cmt-head{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;font:700 12px var(--sans);color:var(--ink);text-align:left}
+.cmt-head svg{flex:none;color:#5b6b80}
+.cmt-head{max-width:100%}
+.cmt-head span{font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cmt-txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:3px 0 4px;font:500 12.6px/1.45 var(--sans);color:var(--ink);cursor:pointer;white-space:pre-line;word-break:break-word}
+.cmt-none{display:block;color:#9aa5b4;font:500 12.5px var(--sans);margin-bottom:3px}
+.cmt-acts{display:flex;gap:10px;flex-wrap:wrap}
+.cmt-acts button,.cmt-acts a{border:0;background:none;padding:0;font:700 12px var(--sans);color:#1a4fb4;cursor:pointer;text-decoration:none}
+.cmt-acts button:hover,.cmt-acts a:hover{text-decoration:underline}
+.cmtpop{position:absolute;z-index:60;width:340px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--rule);border-radius:14px;box-shadow:0 24px 60px -20px rgba(11,30,49,.45);padding:14px}
+.cmtpop h4{margin:0;font:800 14px var(--sans);color:var(--ink)}
+.cmtpop .cp-staff{display:inline-block;margin:4px 0 8px;padding:1px 8px;border-radius:999px;background:#fdf1dc;color:#8a5a14;font:700 11px/1.6 var(--sans)}
+.cmtpop .cp-last{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#f4f7fb;font:500 12.3px/1.45 var(--sans);color:var(--ink);max-height:90px;overflow:auto;white-space:pre-line;word-break:break-word}
+.cmtpop .cp-last small{display:block;color:var(--muted);font-size:11.3px;margin-bottom:2px}
+.cmtpop textarea{width:100%;box-sizing:border-box;min-height:84px;border:1px solid var(--rule);border-radius:10px;padding:9px 10px;font:500 13px/1.45 var(--sans);resize:vertical}
+.cmtpop textarea:focus{outline:none;border-color:#7d97c2;box-shadow:0 0 0 3px rgba(26,79,180,.12)}
+.cmtpop .cp-bad{border-color:#c0473f!important}
+.cmtpop .cp-foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.cmtpop .cp-foot small{flex:1;color:var(--muted);font:500 11.3px var(--sans)}
+.cmtpop .cp-foot small.over{color:#a8343a;font-weight:700}
+.cmtpop .cp-foot button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:7px 13px;font:700 12.5px var(--sans);cursor:pointer}
+.cmtpop .cp-foot button.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.cmtpop .cp-foot button:disabled{opacity:.5;cursor:default}
+.cmtpop .cp-err{margin:6px 0 0;color:#a8343a;font:600 12px var(--sans)}
+.mentlist{position:absolute;z-index:61;min-width:180px;max-height:200px;overflow:auto;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 12px 30px -12px rgba(11,30,49,.4)}
+.mentlist li{padding:6px 9px;border-radius:7px;font:600 12.8px var(--sans);cursor:pointer}
+.mentlist li[aria-selected="true"],.mentlist li:hover{background:#eef3fb}
 .stutbl .nw{white-space:nowrap}
 /* Patch 340: the agency that sent the student, and the package bought. */
 .stutbl .stuag{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:#eaf1fb;color:#1a4fb4;font:700 10.8px/1.6 var(--sans)}
@@ -590,10 +619,10 @@ body.open{overflow:hidden}
         <button type="button" id="stuBulkClear">Clear</button>
       </div>
       <div class="stutbl"><table>
-        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th>Latest from the counsellor</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th></tr></thead>
+        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Comments</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th></tr></thead>
         <tbody id="stuRows"><tr><td colspan="8"><div class="sk" style="height:40px"></div></td></tr></tbody>
       </table></div>
-      <p class="wnote" id="stuNote">"Latest from the counsellor" is the newest thing the counsellor wrote: a message to the student, or a note to the office on the file. Click a student to open the file.</p>
+      <p class="wnote" id="stuNote">Comments are for staff only — students and partner agencies never see them. Type @ and a name to tell a colleague. Click a student to open the file.</p>
     </section>
     <!-- Patch 341: Partners. -->
     <section id="parView" hidden>
@@ -940,7 +969,8 @@ body.open{overflow:hidden}
     });
     var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { var i = STU.stages.findIndex(function (x) { return x.key === r.stageKey; }); return i < 0 ? 99 : i; },
       steps: function (r) { return r.steps.total ? r.steps.done / r.steps.total : -1; }, counsellor: function (r) { return r.counsellor ? r.counsellor.name.toLowerCase() : '~'; },
-      updated: function (r) { return r.updated; }, closed: function (r) { return r.closedAt || ''; } }[STUSORT.key] || function (r) { return r.updated; };
+      updated: function (r) { return r.updated; }, closed: function (r) { return r.closedAt || ''; },
+      comments: function (r) { return r.latestComment ? r.latestComment.at : ''; } }[STUSORT.key] || function (r) { return r.updated; };
     list.sort(function (a, b) { var x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * STUSORT.dir; });
     /* The counts on the switch, and on the tab. */
     var C = STU.counts || { open: closed ? 0 : STU.total, closed: closed ? STU.total : 0 };
@@ -954,7 +984,7 @@ body.open{overflow:hidden}
     $('#stuHead').innerHTML = '<tr>' + cb + '<th data-ssort="name">Student</th>'
       + (closed
         ? '<th data-ssort="closed">Closed as</th><th data-ssort="stage">Stage reached</th><th>Applications</th><th>Note</th><th data-ssort="counsellor">Counsellor</th>'
-        : '<th data-ssort="stage">Stage</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th>Latest from the counsellor</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th>')
+        : '<th data-ssort="stage">Stage</th><th data-ssort="comments">Comments</th><th>Pending from</th><th data-ssort="steps">Steps done</th><th>Applications</th><th data-ssort="counsellor">Counsellor</th><th data-ssort="updated">Updated</th>')
       + '<th class="km"><span class="sr-only" style="position:absolute;left:-9999px">Actions</span></th></tr>';
     var cols = (admin ? 1 : 0) + (closed ? 7 : 9);
     var apps = function (r) { return r.apps.listed ? '<b>' + r.apps.applied + ' / ' + r.apps.listed + '</b><small>applied' + (r.apps.offers ? ' · ' + r.apps.offers + (r.apps.offers === 1 ? ' offer' : ' offers') : '') + '</small>' : '<small>No shortlist yet</small>'; };
@@ -979,10 +1009,10 @@ body.open{overflow:hidden}
           + kebab(r) + '</tr>';
       }
       return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who + stage
+        + cmtCell(r)
         + '<td class="cm">' + (r.pendingWith ? '<span class="pw ' + esc(r.pendingWith) + '">' + esc(r.pendingLabel) + '</span><small>' + esc(r.pendingWhat) + '</small>' : '<small>Nothing pending</small>') + '</td>'
         + '<td class="nw"><b>' + r.steps.done + ' / ' + r.steps.total + '</b>' + (r.steps.late ? '<small style="color:var(--late)">' + r.steps.late + ' late</small>' : '') + '</td>'
         + '<td class="nw">' + apps(r) + '</td>'
-        + '<td class="cm">' + (c ? '<span data-own-words>' + esc(c.text) + '</span><small>' + esc(c.by) + ' · ' + (c.kind === 'note' ? 'note to the office' : 'message to the student') + ' · ' + esc(stuDay(c.at)) + '</small>' : '<small>Nothing written yet</small>') + '</td>'
         + '<td class="nw">' + (admin && STU.counsellors
             /* Patch 327: choosing the counsellor moved here from Organisation → Every student. */
             ? '<select data-scoun="' + r.id + '" data-was="' + (r.counsellor ? r.counsellor.id : '') + '" data-who="' + esc(r.name) + '" aria-label="Counsellor for ' + esc(r.name) + '"' + (r.counsellor ? '' : ' style="color:var(--late)"') + '><option value="">Nobody assigned</option>'
@@ -1114,6 +1144,129 @@ body.open{overflow:hidden}
     t.classList.add('show');
     clearTimeout(stuTT); stuTT = setTimeout(function () { t.classList.remove('show'); }, undo ? 6000 : 3800);
   }
+
+  /* ------------------------------------------------ comments (343) */
+  var BUBBLE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg>';
+  function cmtDay(at) {
+    var d = new Date(at); if (isNaN(d)) return '';
+    var t = function (x) { return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); };
+    return t(d) === t(new Date()) ? 'today' : t(d);
+  }
+  function cmtCell(r) {
+    var n = r.commentCount || 0, l = r.latestComment;
+    var add = '<button type="button" data-cadd="' + r.id + '" aria-label="Add a comment on ' + esc(r.name) + '">+ Add comment</button>';
+    if (!n || !l) return '<td class="cmt"><span class="cmt-none">No comments</span><span class="cmt-acts">' + add + '</span></td>';
+    return '<td class="cmt"><button type="button" class="cmt-head" data-cview="' + r.id + '" aria-label="Read the ' + n + ' comment' + (n === 1 ? '' : 's') + ' on ' + esc(r.name) + '">' + BUBBLE + '<b>' + n + '</b><span>· ' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</span></button>'
+      + '<span class="cmt-txt" data-own-words data-cview="' + r.id + '" title="' + esc(l.text) + '">' + esc(l.text) + '</span>'
+      + '<span class="cmt-acts">' + add + '<a href="counsellor.html?student=' + r.id + '&tab=comments" data-cview="' + r.id + '">View all ' + n + '</a></span></td>';
+  }
+  var CPOP = null;
+  function cmtClose() {
+    if (!CPOP) return;
+    var back = CPOP.from; CPOP.el.remove(); if (CPOP.ml) CPOP.ml.remove(); CPOP = null;
+    if (back && document.body.contains(back)) back.focus();
+  }
+  function cmtOpen(btn, id) {
+    cmtClose();
+    var r = stuById(id); if (!r) return;
+    var el = document.createElement('div');
+    el.className = 'cmtpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Comment on ' + r.name);
+    var l = r.latestComment;
+    el.innerHTML = '<h4>Comment on ' + esc(r.name) + '</h4><span class="cp-staff">Staff only</span>'
+      + (l ? '<div class="cp-last" data-own-words><small>Latest · ' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</small>' + esc(l.text) + '</div>' : '')
+      + '<textarea aria-label="Your comment" maxlength="2400" placeholder="Write a comment for the team. Type @ to mention someone."></textarea>'
+      + '<p class="cp-err" hidden></p>'
+      + '<div class="cp-foot"><small class="cp-n">Ctrl + Enter to post</small><button type="button" class="cp-x">Cancel</button><button type="button" class="pri cp-go">Post</button></div>';
+    document.body.appendChild(el);
+    var b = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    var left = Math.min(Math.max(8, b.left + window.scrollX), window.scrollX + document.documentElement.clientWidth - w - 8);
+    var top = b.bottom + window.scrollY + 6;
+    if (b.bottom + h + 12 > window.innerHeight && b.top - h - 6 > 0) top = b.top + window.scrollY - h - 6;
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    CPOP = { el: el, id: Number(id), from: btn, people: null };
+    var ta = el.querySelector('textarea'); ta.focus();
+    send0('GET', '/api/staff/student/' + id + '/comments?peek=1').then(function (j) { if (CPOP && CPOP.id === Number(id)) CPOP.people = j.people || []; }).catch(function () {});
+    mentionWire(ta, function () { return CPOP && CPOP.people; }, function (ml) { if (CPOP) CPOP.ml = ml; });
+    ta.addEventListener('input', function () {
+      var n = ta.value.trim().length, sm = el.querySelector('.cp-n');
+      sm.textContent = n > 2000 ? n.toLocaleString('en-IN') + ' / 2,000 — too long' : n > 1800 ? n.toLocaleString('en-IN') + ' / 2,000' : 'Ctrl + Enter to post';
+      sm.classList.toggle('over', n > 2000); ta.classList.remove('cp-bad'); el.querySelector('.cp-err').hidden = true;
+    });
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); cmtPost(); }
+    });
+    el.querySelector('.cp-x').onclick = cmtClose;
+    el.querySelector('.cp-go').onclick = cmtPost;
+  }
+  function cmtPost() {
+    if (!CPOP) return;
+    var el = CPOP.el, ta = el.querySelector('textarea'), go = el.querySelector('.cp-go'), id = CPOP.id, text = ta.value;
+    var err = function (m) { var p = el.querySelector('.cp-err'); p.textContent = m; p.hidden = false; ta.classList.add('cp-bad'); ta.focus(); };
+    if (!text.trim()) return err('Write something first.');
+    if (text.trim().length > 2000) return err('A comment can be at most 2,000 characters.');
+    go.disabled = true;
+    send('POST', '/api/staff/student/' + id + '/comments', { text: text }).then(function (j) {
+      cmtApply(id, j.summary);
+      var r = stuById(id), nm = r ? r.name : 'the student';
+      cmtClose();
+      stuToast('Comment posted on ' + nm + ' · staff only' + (j.mentioned && j.mentioned.length ? ' · ' + j.mentioned.join(', ') + ' notified' : ''), function () {
+        send('DELETE', '/api/staff/student/' + id + '/comments/' + j.comment.id, {}).then(function (k) { cmtApply(id, k.summary); stuToast('Comment removed.'); })
+          .catch(function (er) { stuToast(er.message || 'That did not undo.'); });
+      });
+    }).catch(function (er) { go.disabled = false; err(er.message || 'That did not post.'); });
+  }
+  function cmtApply(id, sum) {
+    var r = stuById(id); if (!r || !sum) return;
+    r.commentCount = sum.count; r.latestComment = sum.latest ? { by: sum.latest.by, at: sum.latest.at, text: sum.latest.text } : null;
+    var tr = document.querySelector('#stuRows tr[data-stu="' + id + '"] td.cmt');
+    if (tr) tr.outerHTML = cmtCell(r); else paintStudents();
+  }
+  function send0(method, path) {
+    return fetch(path, { method: method, credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not available'); return j; }); });
+  }
+  /* @mentions: a list of the people who can open this file, under the box. */
+  function mentionWire(ta, getPeople, keep) {
+    var ml = null, items = [], at = -1, sel = 0;
+    function hide() { if (ml) { ml.remove(); ml = null; keep(null); } at = -1; }
+    function show() {
+      var people = getPeople() || [], v = ta.value, c = ta.selectionStart || 0;
+      var m = /(^|[^\w@])@([^\n@]{0,30})$/.exec(v.slice(0, c));
+      if (!m) return hide();
+      var q = m[2].toLowerCase();
+      items = people.filter(function (p) { return p.name.toLowerCase().indexOf(q) === 0 || p.name.toLowerCase().indexOf(' ' + q) >= 0; }).slice(0, 8);
+      if (!items.length) return hide();
+      at = c - m[2].length - 1; sel = Math.min(sel, items.length - 1);
+      if (!ml) { ml = document.createElement('ul'); ml.className = 'mentlist'; ml.setAttribute('role', 'listbox'); document.body.appendChild(ml); keep(ml);
+        ml.addEventListener('mousedown', function (e) { var li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); pick(Number(li.dataset.i)); } }); }
+      ml.innerHTML = items.map(function (p, i) { return '<li role="option" data-i="' + i + '" aria-selected="' + (i === sel) + '">' + esc(p.name) + '</li>'; }).join('');
+      var b = ta.getBoundingClientRect();
+      ml.style.left = (b.left + window.scrollX) + 'px'; ml.style.top = (b.bottom + window.scrollY + 4) + 'px';
+    }
+    function pick(i) {
+      var p = items[i]; if (!p || at < 0) return;
+      var v = ta.value, c = ta.selectionStart || 0;
+      ta.value = v.slice(0, at) + '@' + p.name + ' ' + v.slice(c);
+      var pos = at + p.name.length + 2; ta.setSelectionRange(pos, pos); hide(); ta.focus();
+      ta.dispatchEvent(new Event('input'));
+    }
+    ta.addEventListener('input', function () { sel = 0; show(); });
+    ta.addEventListener('click', show);
+    ta.addEventListener('blur', function () { setTimeout(hide, 150); });
+    ta.addEventListener('keydown', function (e) {
+      if (!ml) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; show(); }
+      else if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); pick(sel); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var add = e.target.closest('[data-cadd]');
+    if (add) { e.preventDefault(); e.stopPropagation(); return cmtOpen(add, Number(add.dataset.cadd)); }
+    var v = e.target.closest('[data-cview]');
+    if (v && e.target.closest('td.cmt')) { e.preventDefault(); location.href = 'counsellor.html?student=' + v.dataset.cview + '&tab=comments'; return; }
+    if (CPOP && !e.target.closest('.cmtpop') && !e.target.closest('.mentlist')) cmtClose();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && CPOP) { e.preventDefault(); cmtClose(); } });
 
   /* ------------------------------------------------ the actions */
   /* What a file was before a change, so Undo can put exactly that back. */
@@ -1247,7 +1400,7 @@ body.open{overflow:hidden}
     if (tb) { if (tb.dataset.optab === 'students' || tb.dataset.optab === 'partners') location.hash = tb.dataset.optab; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
     var sh = e.target.closest('.stutbl th[data-ssort]');
     if (sh) { STUSORT = { key: sh.dataset.ssort, dir: STUSORT.key === sh.dataset.ssort ? -STUSORT.dir : (sh.dataset.ssort === 'updated' ? -1 : 1) }; return paintStudents(); }
-    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]')) return;
+    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]') || e.target.closest('td.cmt')) return;
     var sr = e.target.closest('tr[data-stu]');
     if (sr) location.href = 'counsellor.html?student=' + sr.dataset.stu + '&tab=file';
   });

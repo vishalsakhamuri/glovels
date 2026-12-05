@@ -10837,6 +10837,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const files = (db.allStudents() || []).filter(st => st.role === 'student' && (closed ? !db.openFile(st) : db.openFile(st))
       && (admin || db.canSee(s, Number(st.id))));
     const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 180 ? x.slice(0, 177) + '\u2026' : x; };
+    /* Patch 343: the comment count and the latest comment, for everybody at once. */
+    let CS = {}; try { CS = db.commentSummary() || {}; } catch (e) { CS = {}; }
     const rows = files.map(st => {
       const sid = Number(st.id);
       let S = null, prof = {}, c = null, comment = null, last = String(st.created_at || '');
@@ -10885,6 +10887,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         source: (() => { try { return studentSourceOf(st); } catch (e) { return 'direct'; } })(),
         partner: (() => { try { return partnerOf(st); } catch (e) { return null; } })(),
         package: (() => { try { return packageOf(db.ordersFor(sid)).package || null; } catch (e) { return null; } })(),
+        commentCount: CS[String(sid)] ? CS[String(sid)].count : 0,
+        latestComment: CS[String(sid)] && CS[String(sid)].latest ? { by: CS[String(sid)].latest.author_name || 'Staff', at: CS[String(sid)].latest.created_at, text: String(CS[String(sid)].latest.body || '').slice(0, 600) } : null,
       };
     }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const stages = TASKS.PHASES ? TASKS.PHASES.map(ph => ({ key: ph.key, label: ph.short || ph.label })) : [];
@@ -11044,6 +11048,101 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     });
     if (Number(c.id) !== Number(s.id)) tellCounsellor(c, s.name, done.map(d => d.name), 'assigned by ' + s.name);
     return json(res, 200, { assigned: done.length, skipped, counsellor: { id: c.id, name: c.name } });
+  }));
+
+  /*
+   * Patch 343: COMMENTS on a student — staff only (owner's "Stage, Status &
+   * Comments" spec, part 1). Anyone who can open the student's file may read
+   * and add; only the author may delete (and undo the delete). Text only, at
+   * most 2,000 characters, kept and shown as plain text. @Name mentions a
+   * member of staff who can open the file; they see it in their bell until
+   * they open the student's Comments. Never logged in Activity, never sent to
+   * the student or a partner, and changes no stage, status or task.
+   */
+  const COMMENT_MAX = 2000;
+  function commentPeople(sid) {
+    return (db.caseworkers() || []).filter(p => (p.role === 'admin' || p.role === 'counsellor')
+      && String(p.status || 'active') === 'active'
+      && (p.role === 'admin' || (() => { try { return db.canSee(p, Number(sid)); } catch (e) { return false; } })()))
+      .map(p => ({ id: Number(p.id), name: String(p.name || '').trim() })).filter(p => p.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  /* "@Meera S please check" → Meera S, if Meera S is somebody who can open the
+     file. Longest name first, so "@Meera S" wins over "@Meera". */
+  function mentionsIn(text, people) {
+    const t = String(text || ''), out = [];
+    const byLen = people.slice().sort((a, b) => b.name.length - a.name.length);
+    const re = /(^|[^\w@])@/g; let m;
+    while ((m = re.exec(t))) {
+      const at = m.index + m[0].length, rest = t.slice(at).toLowerCase();
+      const hit = byLen.find(p => rest.startsWith(p.name.toLowerCase()) && !/[\w]/.test(rest.charAt(p.name.length) || ''));
+      if (hit && !out.some(x => x.id === hit.id)) out.push(hit);
+    }
+    return out;
+  }
+  const commentOut = (c, me) => ({
+    id: c.id, by: c.author_name || 'Staff', byId: Number(c.author_id), at: c.created_at, text: String(c.body || ''),
+    mine: Number(c.author_id) === Number(me.id),
+    mentions: (() => { try { return JSON.parse(c.mentions || '[]'); } catch (e) { return []; } })(),
+  });
+  const commentSummaryOf = sid => {
+    const all = db.commentsFor(sid) || [];
+    const l = all[0];
+    return { count: all.length, latest: l ? { id: l.id, by: l.author_name || 'Staff', at: l.created_at, text: String(l.body || '').slice(0, 600) } : null };
+  };
+  const commentStudent = (s, id) => {
+    const st = db.studentById(Number(id));
+    if (!st || st.role !== 'student') return { err: [404, { error: 'No such student.' }] };
+    if (s.role !== 'admin' && !db.canSee(s, st.id)) return { err: [403, { error: 'That student is not one of yours.' }] };
+    return { st };
+  };
+
+  route('GET', /^\/api\/staff\/student\/(\d+)\/comments$/, caseworkOnly(async (req, res, s, m) => {
+    const r = commentStudent(s, m[1]); if (r.err) return json(res, r.err[0], r.err[1]);
+    /* ?peek=1 is the list's small "Add comment" box: it needs the names for
+       @mentions, and opening it is not reading the comments. */
+    const peek = String((url.parse(req.url, true).query || {}).peek || '') === '1';
+    if (!peek) { try { db.markMentionsSeen(r.st.id, s.id); } catch (e) { /* not fatal */ } }
+    return json(res, 200, {
+      studentId: r.st.id, studentName: r.st.name,
+      comments: (db.commentsFor(r.st.id) || []).map(c => commentOut(c, s)),
+      people: commentPeople(r.st.id), max: COMMENT_MAX,
+    });
+  }));
+
+  route('POST', /^\/api\/staff\/student\/(\d+)\/comments$/, caseworkOnly(async (req, res, s, m) => {
+    const r = commentStudent(s, m[1]); if (r.err) return json(res, r.err[0], r.err[1]);
+    const b = await readJson(req);
+    const text = typeof (b && b.text) === 'string' ? b.text.replace(/\r\n?/g, '\n').replace(/^\s+|\s+$/g, '') : '';
+    if (!text) return json(res, 422, { error: 'Write something first.', field: 'text' });
+    if (text.length > COMMENT_MAX) return json(res, 422, { error: 'A comment can be at most ' + COMMENT_MAX.toLocaleString('en-IN') + ' characters — this one is ' + text.length.toLocaleString('en-IN') + '.', field: 'text' });
+    const people = commentPeople(r.st.id);
+    const mentioned = mentionsIn(text, people).filter(p => p.id !== Number(s.id));
+    const c = db.addComment({ studentId: r.st.id, authorId: s.id, authorName: s.name || s.email, body: text, mentions: mentioned.map(p => p.id) });
+    mentioned.forEach(p => {
+      try { live.toStaff(p.id, 'mention', { studentId: r.st.id, studentName: r.st.name }); } catch (e) { /* the bell will show it */ }
+    });
+    return json(res, 200, { comment: commentOut(c, s), summary: commentSummaryOf(r.st.id), mentioned: mentioned.map(p => p.name) });
+  }));
+
+  route('DELETE', /^\/api\/staff\/student\/(\d+)\/comments\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
+    const r = commentStudent(s, m[1]); if (r.err) return json(res, r.err[0], r.err[1]);
+    const c = db.getComment(Number(m[2]));
+    if (!c || Number(c.student_id) !== Number(r.st.id) || c.deleted_at) return json(res, 404, { error: 'That comment is not there.' });
+    if (Number(c.author_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who wrote a comment can delete it.' });
+    db.deleteComment(c.id);
+    return json(res, 200, { deleted: c.id, summary: commentSummaryOf(r.st.id) });
+  }));
+
+  /* Undo of a delete — the author, within ten minutes (the screen offers it for six seconds). */
+  route('POST', /^\/api\/staff\/student\/(\d+)\/comments\/(\d+)\/restore$/, caseworkOnly(async (req, res, s, m) => {
+    const r = commentStudent(s, m[1]); if (r.err) return json(res, r.err[0], r.err[1]);
+    const c = db.getComment(Number(m[2]));
+    if (!c || Number(c.student_id) !== Number(r.st.id) || !c.deleted_at) return json(res, 404, { error: 'That comment is not there.' });
+    if (Number(c.author_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who wrote a comment can bring it back.' });
+    if (Date.now() - new Date(c.deleted_at).getTime() > 600000) return json(res, 409, { error: 'Too late to undo.' });
+    db.restoreComment(c.id);
+    return json(res, 200, { comment: commentOut(db.getComment(c.id), s), summary: commentSummaryOf(r.st.id) });
   }));
 
   /* Patch 293: the pieces of work behind one number on the work board.
@@ -17135,6 +17234,17 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    */
   route('GET', '/api/staff/alerts', leadsOnly(async (req, res, s) => {
     const list = ALERTS.forStaff(db, s);
+    /* Patch 343: "Admin mentioned you on Priya" — until they open her Comments. */
+    try {
+      (db.unseenMentions(s.id) || []).forEach(c => {
+        if (s.role !== 'admin' && !db.canSee(s, Number(c.student_id))) return;
+        const st = db.studentById(Number(c.student_id)); if (!st) return;
+        list.unshift({ kind: 'mention', urgency: 'soon', who: s.id,
+          title: (c.author_name || 'Staff') + ' mentioned you on ' + st.name,
+          detail: String(c.body || '').replace(/\s+/g, ' ').slice(0, 140) + ' \u2014 open their Comments',
+          subject: { studentId: st.id }, at: c.created_at });
+      });
+    } catch (e) { /* no mentions */ }
     /* Round 178 (BUG-095): ONE ENTRY PER STUDENT. 77 alerts read as a flat
        list, up to nine for one student. `groups` folds them: one per student
        (or lead), its most urgent alert first and the rest behind "+N more";

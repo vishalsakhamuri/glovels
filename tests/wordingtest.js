@@ -57,6 +57,8 @@ const login = async (email) => {
     check('the script is served', js.status === 200 && /glvStaffNoun/.test(js.body.raw || ''), String(js.status));
     /* a message with the word in it, written by a person */
     await call('/api/staff/student/3/message', { method: 'POST', headers: K, body: { body: 'Every student must upload the student visa form.' } });
+    /* Patch 343: the list's Comments column replaced "Latest from the counsellor" — a comment is staff words too. */
+    await call('/api/staff/student/3/comments', { method: 'POST', headers: K, body: { text: 'Every student must upload the student visa form.' } });
 
     const br = await chromium.launch();
     const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });

@@ -86,7 +86,8 @@ const login = async (email) => {
     const rows = await p.$$('#stuRows tr[data-stu]');
     check('one row a student', rows.length === b0.total, rows.length + ' vs ' + b0.total);
     const txt = await p.textContent('#stuRows tr[data-stu="' + r0.id + '"]');
-    check('with stage, pending from, steps, applications, the latest comment and the counsellor', txt.includes(r2.stage) && txt.includes(r2.pendingLabel) && txt.includes(r2.steps.done + ' / ' + r2.steps.total) && txt.includes(r2.comment.text.slice(0, 30)) && /Kavya Menon/.test(txt), txt.slice(0, 300));
+    /* Patch 343: "Latest from the counsellor" became the Comments column. */
+    check('with stage, pending from, steps, applications, comments and the counsellor', txt.includes(r2.stage) && txt.includes(r2.pendingLabel) && txt.includes(r2.steps.done + ' / ' + r2.steps.total) && /No comments|Add comment/.test(txt) && /Kavya Menon/.test(txt), txt.slice(0, 300));
     await p.screenshot({ path: '/tmp/students-tab.png' });
     await p.fill('#stuQ', 'zzzz-nobody'); await p.waitForTimeout(200);
     check('search narrows the list', (await p.$$('#stuRows tr[data-stu]')).length === 0 && /No student matches/.test(await p.textContent('#stuRows')));

@@ -94,7 +94,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const old = list.find(r => r.id === made['Dina Direct'].id);
     check('board package is the same value the old Package column used', old && old.package === dina.package, (old && old.package) + ' vs ' + dina.package);
     const keys = Object.keys(dina).sort().join(',');
-    check('board rows: only source, partner, package added', keys === 'apps,closeNote,closedAt,closedBy,comment,counsellor,destination,email,id,intake,name,package,partner,pendingLabel,pendingWhat,pendingWith,source,stage,stageKey,status,steps,updated,updatedDay', keys);
+    check('board rows: only source, partner, package added', keys === 'apps,closeNote,closedAt,closedBy,comment,commentCount,counsellor,destination,email,id,intake,latestComment,name,package,partner,pendingLabel,pendingWhat,pendingWith,source,stage,stageKey,status,steps,updated,updatedDay', keys);
     const top = Object.keys(b).sort().join(',');
     check('board response: same top-level keys as before', top === 'admin,at,canDelete,closed,counsellors,counts,stages,students,today,total,yesterday', top);
 
