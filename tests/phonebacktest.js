@@ -32,20 +32,23 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   await p.click('.glv-mm-btn'); await p.waitForTimeout(300);
   await p.click('.glv-mm nav a[href*="leads"]:not([href*="command"])'); await p.waitForLoadState('domcontentloaded'); await p.waitForTimeout(1000);
   check('went to leads', /leads/.test(p.url()), p.url());
-  const row = p.locator('[data-lead]:visible').first();
+  /* Patch 346: on a phone the Leads page is cards; a card's name opens the
+     History & comments panel. */
+  await p.waitForTimeout(800);
+  const row = p.locator('#lbPhone [data-open]:visible').first();
   check('there is a lead to open', (await row.count()) > 0);
   if (await row.count()) {
     await row.click(); await p.waitForTimeout(1200);
-    check('patch 339: the lead opened', await p.evaluate(() => document.getElementById('leadPane').classList.contains('open')));
+    check('patch 339: the lead opened', await p.evaluate(() => !!document.querySelector('#lbPanel.open')));
     await p.click('.glv-mm-back'); await p.waitForTimeout(900);
     check('back from a lead stays on leads', /leads/.test(p.url()), p.url());
-    check('patch 339: and closes the lead', await p.evaluate(() => !document.getElementById('leadPane').classList.contains('open')));
+    check('patch 339: and closes the lead', await p.evaluate(() => !document.querySelector('#lbPanel.open')));
     await row.click(); await p.waitForTimeout(1000);
-    check('patch 339: on a phone the open lead\'s × is below the menu bar, not under it', await p.evaluate(() => {
-      const x = document.querySelector('#leadPane .lclose').getBoundingClientRect(), bar = document.querySelector('.glv-mm').getBoundingClientRect();
-      return x.top >= bar.bottom - 1 && document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2).closest('.lclose'); }));
-    await p.click('#leadPane .lclose'); await p.waitForTimeout(600);
-    check('patch 339: closing a lead with its × leaves no dead Back step', await p.evaluate(() => !(history.state && history.state.glvScreen)));
+    check('patch 339: on a phone the open lead\'s \u00d7 is below the menu bar, not under it', await p.evaluate(() => {
+      const x = document.querySelector('#lbPanel [data-pclose]').getBoundingClientRect(), bar = document.querySelector('.glv-mm').getBoundingClientRect();
+      return x.top >= bar.bottom - 1 && document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2).closest('[data-pclose]'); }));
+    await p.click('#lbPanel [data-pclose]'); await p.waitForTimeout(600);
+    check('patch 339: closing a lead with its \u00d7 leaves no dead Back step', await p.evaluate(() => !(history.state && history.state.glvScreen)));
   }
   await p.click('.glv-mm-back'); await p.waitForTimeout(1500);
   check('back on leads goes to the screen you came from', /counsellor/.test(p.url()), p.url());

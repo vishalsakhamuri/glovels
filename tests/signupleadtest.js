@@ -133,7 +133,7 @@ function listen(cookie) {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto('http://localhost:' + PORT + '/counsellor?student=' + pav.id, { waitUntil: 'networkidle' });
+    await page.goto('http://localhost:' + PORT + '/counsellor?student=' + pav.id, { waitUntil: 'domcontentloaded' }); await wait(2500);
     await wait(800);
     const list = await page.evaluate(() => Array.from(document.querySelectorAll('[data-open]')).map(b => b.textContent.replace(/\s+/g, ' ')));
     const mine = list.find(t => /Pavithra Test/.test(t)) || '';
@@ -148,16 +148,16 @@ function listen(cookie) {
     cs = (await call('/api/staff/students', { headers: { Cookie: admin } })).body;
     s1 = (cs.students || []).find(s => s.email === 'pavithra.t@mail.test');
     check('now somebody has spoken, and the last line is theirs', s1 && s1.spoken === true && s1.lastMessage.auto === false && s1.lastMessage.from === cs.name, JSON.stringify(s1 && { spoken: s1.spoken, last: s1.lastMessage, me: cs.name }));
-    await page.reload({ waitUntil: 'networkidle' }); await wait(600);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await wait(2500); await wait(600);
     const list2 = await page.evaluate(() => Array.from(document.querySelectorAll('[data-open]')).map(b => b.textContent.replace(/\s+/g, ' ')));
     const mine2 = list2.find(t => /Pavithra Test/.test(t)) || '';
     check('the thread list now reads "You: Hi Pavithra…"', /You: Hi Pavithra/.test(mine2), mine2);
 
     /* ------------------------------ the Leads screen draws the chip */
-    await page.goto('http://localhost:' + PORT + '/leads', { waitUntil: 'networkidle' });
+    await page.goto('http://localhost:' + PORT + '/leads', { waitUntil: 'domcontentloaded' }); await wait(2500);
     await wait(800);
-    const lrow = await page.evaluate(() => { const tr = Array.from(document.querySelectorAll('tr[data-lead]')).find(r => /Pavithra Test/.test(r.textContent)); return tr ? tr.innerText.replace(/\s+/g, ' ') : ''; });
-    check('Leads screen: the row carries "Signed up"', /Signed up/.test(lrow), lrow);
+    const lrow = await page.evaluate(() => { const tr = Array.from(document.querySelectorAll('#lbRows tr[data-row]')).find(r => /Pavithra Test/.test(r.textContent)); return tr ? tr.innerText.replace(/\s+/g, ' ') : ''; });
+    check('Leads screen: the row carries "Signed up"', /Signed up/i.test(lrow), lrow);
     check('and "Looking for: Germany …"', /Looking for: Germany/.test(lrow), lrow);
     const srcOpts = await page.evaluate(() => Array.from(document.querySelectorAll('#fSource option')).map(o => o.textContent));
     check('the source filter offers "Signed up on the website"', srcOpts.includes('Signed up on the website'), srcOpts.join('|'));
@@ -194,7 +194,7 @@ function listen(cookie) {
 
     /* ---------------------------------------- the sign-up page itself */
     const guest = await (await browser.newContext()).newPage();   // signed out: /login would send the admin on
-    await guest.goto('http://localhost:' + PORT + '/login', { waitUntil: 'networkidle' });
+    await guest.goto('http://localhost:' + PORT + '/login', { waitUntil: 'domcontentloaded' }); await wait(2500);
     const hasWhy = await guest.evaluate(() => !!document.querySelector('#lWhy'));
     check('the sign-up form asks what they want help with', hasWhy);
     check('no script errors on the three screens', errors.length === 0, errors.join(' | '));

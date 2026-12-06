@@ -756,6 +756,40 @@ function sqliteDriver(file) {
       undone INTEGER NOT NULL DEFAULT 0
     )`,
    "CREATE INDEX IF NOT EXISTS idx_stage_changes_student ON stage_changes(student_id)",
+   /* Patch 346: THE LEADS PAGE AS A WORK QUEUE. One stage per lead (the
+      status column: new, contacted, interested, converted, lost), what was
+      agreed next, why it closed, why it was archived and which lead a
+      duplicate was folded into. Contacts, comments and history stay on the
+      lead_notes thread, with the outcome of a contact, who wrote it (by id,
+      for "only the author deletes"), @mentions, and where a copied entry came
+      from. lead_changes holds what one action did, so Undo puts it back. */
+   "ALTER TABLE enquiries ADD COLUMN next_what TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN close_note TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN close_by TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN close_at TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN archive_reason TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN archive_by TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN archive_by_id INTEGER",
+   "ALTER TABLE enquiries ADD COLUMN dup_of INTEGER",
+   "ALTER TABLE enquiries ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE enquiries ADD COLUMN lb_migrated TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE lead_notes ADD COLUMN outcome TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE lead_notes ADD COLUMN by_id INTEGER",
+   "ALTER TABLE lead_notes ADD COLUMN mentions TEXT NOT NULL DEFAULT '[]'",
+   "ALTER TABLE lead_notes ADD COLUMN seen_by TEXT NOT NULL DEFAULT '[]'",
+   "ALTER TABLE lead_notes ADD COLUMN from_dup TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE lead_notes ADD COLUMN deleted_at TEXT",
+   `CREATE TABLE IF NOT EXISTS lead_changes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      by_id INTEGER,
+      at TEXT NOT NULL,
+      what TEXT NOT NULL DEFAULT '',
+      before_json TEXT NOT NULL DEFAULT '[]',
+      after_json TEXT NOT NULL DEFAULT '{}',
+      added_notes TEXT NOT NULL DEFAULT '[]',
+      hidden_notes TEXT NOT NULL DEFAULT '[]',
+      undone INTEGER NOT NULL DEFAULT 0
+    )`,
    /* The catalogue at the size it is going to be — "200k universities".
       Every question the site asks of it is answered by the database on an
       index, never by reading the table into memory:
@@ -1237,7 +1271,7 @@ function jsonDriver(file) {
   const TABLES = ['students', 'sessions', 'profiles', 'shortlist', 'applications',
     'documents', 'messages', 'saved_scholarships', 'orders', 'enquiries',
     'password_resets', 'programmes', 'countries', 'audit', 'content', 'drafts',
-    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments', 'stage_changes',
+    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments', 'stage_changes', 'lead_changes',
     /* Missing from this list, so on the fallback driver the table was not
        there at all and subscribing a device threw rather than registering
        one. Every table the code touches has to be named here. */
@@ -3930,9 +3964,11 @@ function open(dir) {
     },
     enquiryById: id => db.one('SELECT * FROM enquiries WHERE id = ?', Number(id)),
     updateEnquiry(id, e) {
+      /* Patch 346: updated_by is the new Leads page's; a change made here is
+         not theirs, so the "just updated by" message does not name them. */
       db.run(`UPDATE enquiries SET source = ?, campaign = ?, owner_id = ?, status = ?,
                 lost_reason = ?, next_at = ?, student_id = ?, note = ?, destination = ?,
-                updated_at = ? WHERE id = ?`,
+                updated_at = ?, updated_by = '' WHERE id = ?`,
         e.source || '', e.campaign || '', e.ownerId == null ? null : Number(e.ownerId),
         e.status || 'new', e.lostReason || '', e.nextAt || '',
         e.studentId == null ? null : Number(e.studentId), e.note || '',
@@ -3940,7 +3976,7 @@ function open(dir) {
       return db.one('SELECT * FROM enquiries WHERE id = ?', Number(id));
     },
     leadNotes: id => db.all('SELECT * FROM lead_notes WHERE lead_id = ? ORDER BY id asc',
-      Number(id)),
+      Number(id)).filter(n => !n.deleted_at),
     addLeadNote(leadId, who, kind, body) {
       db.run(`INSERT INTO lead_notes (lead_id, who, kind, body, created_at)
               VALUES (?, ?, ?, ?, ?)`,
@@ -3958,6 +3994,7 @@ function open(dir) {
     leadNoteCounts() {
       const out = {};
       db.all('SELECT * FROM lead_notes WHERE id > ?', 0).forEach(n => {
+        if (n.deleted_at) return;   // patch 346: a comment its author deleted
         const k = String(n.lead_id);
         if (!out[k]) out[k] = { n: 0, last: '', lastWho: '', all: 0, lastAny: '' };
         out[k].all++;
@@ -4018,6 +4055,64 @@ function open(dir) {
     },
     stageBatch: (sid, batch) => db.all('SELECT * FROM stage_changes WHERE student_id = ? AND batch = ? ORDER BY id asc', Number(sid), String(batch)),
     markStageUndone: batch => db.run('UPDATE stage_changes SET undone = 1 WHERE batch = ?', String(batch)),
+    /* ---- patch 346: the leads work queue ---- */
+    lbNotes: () => db.all('SELECT * FROM lead_notes WHERE id > ?', 0).filter(n => !n.deleted_at),
+    lbNotesFor: id => db.all('SELECT * FROM lead_notes WHERE lead_id = ? ORDER BY id asc', Number(id)).filter(n => !n.deleted_at),
+    lbNote: id => db.one('SELECT * FROM lead_notes WHERE id = ?', Number(id)),
+    lbAddNote(o) {
+      db.run(`INSERT INTO lead_notes (lead_id, who, kind, body, created_at, outcome, by_id, mentions, seen_by, from_dup)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?)`,
+        Number(o.leadId), String(o.who || ''), String(o.kind || 'comment'), String(o.body || ''), String(o.at || now()),
+        String(o.outcome || ''), o.byId == null ? null : Number(o.byId), JSON.stringify(o.mentions || []), String(o.fromDup || ''));
+      return db.all('SELECT * FROM lead_notes WHERE lead_id = ? ORDER BY id desc LIMIT 1', Number(o.leadId))[0] || null;
+    },
+    lbHideNote: (id, on) => db.run('UPDATE lead_notes SET deleted_at = ? WHERE id = ?', on ? now() : null, Number(id)),
+    lbDropNote: id => db.run('DELETE FROM lead_notes WHERE id = ?', Number(id)),
+    lbSetNote(id, f) {
+      const ok = ['kind', 'outcome', 'by_id', 'body'];
+      Object.keys(f).filter(k => ok.includes(k)).forEach(k => db.run('UPDATE lead_notes SET ' + k + ' = ? WHERE id = ?', f[k], Number(id)));
+    },
+    lbSeeMentions(leadId, staffId) {
+      const me = Number(staffId);
+      db.all('SELECT * FROM lead_notes WHERE lead_id = ?', Number(leadId)).forEach(n => {
+        let m = [], seen = [];
+        try { m = JSON.parse(n.mentions || '[]').map(Number); seen = JSON.parse(n.seen_by || '[]').map(Number); } catch (e) { return; }
+        if (m.includes(me) && !seen.includes(me)) { seen.push(me); db.run('UPDATE lead_notes SET seen_by = ? WHERE id = ?', JSON.stringify(seen), Number(n.id)); }
+      });
+    },
+    lbUnseenMentions(staffId) {
+      const me = Number(staffId);
+      return db.all('SELECT * FROM lead_notes WHERE id > ?', 0).filter(n => {
+        if (n.deleted_at || !n.mentions || n.mentions === '[]') return false;
+        try { return JSON.parse(n.mentions).map(Number).includes(me) && !JSON.parse(n.seen_by || '[]').map(Number).includes(me); } catch (e) { return false; }
+      });
+    },
+    /** The columns of a lead this page writes, and nothing else. */
+    LB_COLS: ['status', 'lost_reason', 'next_at', 'next_what', 'owner_id', 'close_note', 'close_by', 'close_at',
+      'archived_at', 'archive_reason', 'archive_by', 'archive_by_id', 'dup_of', 'name', 'student_id',
+      'updated_at', 'updated_by', 'lb_migrated'],
+    lbSnap(id) {
+      const e = db.one('SELECT * FROM enquiries WHERE id = ?', Number(id));
+      if (!e) return null;
+      const o = { id: Number(e.id) };
+      this.LB_COLS.forEach(k => { o[k] = e[k] === undefined ? null : e[k]; });
+      return o;
+    },
+    lbWrite(id, f) {
+      const keys = Object.keys(f).filter(k => this.LB_COLS.includes(k));
+      if (!keys.length) return db.one('SELECT * FROM enquiries WHERE id = ?', Number(id));
+      db.run('UPDATE enquiries SET ' + keys.map(k => k + ' = ?').join(', ') + ' WHERE id = ?',
+        ...keys.map(k => (f[k] === undefined ? null : f[k])), Number(id));
+      return db.one('SELECT * FROM enquiries WHERE id = ?', Number(id));
+    },
+    lbAddChange(o) {
+      db.run(`INSERT INTO lead_changes (by_id, at, what, before_json, after_json, added_notes, hidden_notes)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`, Number(o.byId || 0), now(), String(o.what || ''),
+        JSON.stringify(o.before || []), JSON.stringify(o.after || {}), JSON.stringify(o.added || []), JSON.stringify(o.hidden || []));
+      return db.all('SELECT * FROM lead_changes WHERE by_id = ? ORDER BY id desc LIMIT 1', Number(o.byId || 0))[0] || null;
+    },
+    lbChange: id => db.one('SELECT * FROM lead_changes WHERE id = ?', Number(id)),
+    lbChangeUndone: id => db.run('UPDATE lead_changes SET undone = 1 WHERE id = ?', Number(id)),
     commentFromNote: noteId => db.one('SELECT id FROM student_comments WHERE from_note_id = ?', Number(noteId)),
     addCommentFromNote(o) {
       db.run(`INSERT INTO student_comments (student_id, author_id, author_name, body, mentions, seen_by, created_at, from_note_id)

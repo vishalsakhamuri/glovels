@@ -348,36 +348,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const kp = await kctx.newPage();
   const lerrs = [];
   kp.on('pageerror', e => lerrs.push(String(e)));
+  /* Patch 346: the lead opens in its History & comments panel; Archive
+     there asks for a reason; the Archived tab lists it with Restore. Nothing
+     is deleted for good from the screen. */
+  const refQ = 'GLV-E-' + String(L2.id).padStart(5, '0');
+  const openIt = async pg => {
+    await pg.waitForSelector('#lbRows tr[data-row]', { timeout: 15000 }).catch(() => {});
+    await pg.fill('#fQ', refQ); await pg.waitForTimeout(1300);
+    await pg.click('#lbRows tr[data-row="' + L2.id + '"] .lbname').catch(e => lerrs.push(e.message));
+    await pg.waitForTimeout(1200);
+  };
   await kp.goto(BASE + '/leads.html', { waitUntil: 'domcontentloaded' });
-  await kp.waitForSelector('tr[data-lead="' + L2.id + '"]', { timeout: 15000 }).catch(() => {});
-  await kp.click('tr[data-lead="' + L2.id + '"]').catch(e => lerrs.push(e.message));
-  await kp.waitForTimeout(900);
-  const kHas = await kp.evaluate(() => ({ del: !!document.querySelector('#dDel'), save: !!document.querySelector('#dSave'),
-    archivedOpt: !![...document.querySelectorAll('#fStatus option')].find(o => o.value === 'archived') }));
-  ok('Item 7 screen: a counsellor sees no Delete/Archive button on an unowned lead', kHas.save && !kHas.del && !kHas.archivedOpt, J(kHas));
+  await openIt(kp);
+  const kHas = await kp.evaluate(() => ({ arch: !!document.querySelector('#lbPanel.open [data-parch]'), comment: !!document.querySelector('#lbPanel.open #pnText') }));
+  ok('Item 7 screen: a counsellor sees no Archive on an unowned lead, but can comment', kHas.comment && !kHas.arch, J(kHas));
   await kp.close();
   const ap = await admin.newPage();
   ap.on('pageerror', e => lerrs.push(String(e)));
-  ap.on('dialog', d => d.accept());
   await ap.goto(BASE + '/leads.html', { waitUntil: 'domcontentloaded' });
-  await ap.waitForSelector('tr[data-lead="' + L2.id + '"]', { timeout: 15000 }).catch(() => {});
-  await ap.click('tr[data-lead="' + L2.id + '"]').catch(e => lerrs.push(e.message));
-  await ap.waitForTimeout(900);
-  const aBtn = await ap.$eval('#dDel', b => b.textContent.trim()).catch(() => '');
-  ok('Item 7 screen: an administrator sees "Archive" instead of Delete', aBtn === 'Archive', aBtn);
-  await ap.click('#dDel').catch(() => {});
-  await ap.waitForTimeout(1300);
-  ok('Item 7 screen: Archive takes it out of the book', !(await ap.$('tr[data-lead="' + L2.id + '"]')), '');
-  await ap.selectOption('#fStatus', 'archived').catch(e => lerrs.push(e.message));
-  await ap.waitForTimeout(1300);
-  const inArch = !!(await ap.$('tr[data-lead="' + L2.id + '"]'));
-  ok('Item 7 screen: the "Archived" filter lists it', inArch);
+  await openIt(ap);
+  const aBtn = await ap.$eval('#lbPanel [data-parch]', b => b.textContent.trim()).catch(() => '');
+  ok('Item 7 screen: an administrator sees "Archive…"', /^Archive/.test(aBtn), aBtn);
+  await ap.click('#lbPanel [data-parch]').catch(() => {});
+  await ap.waitForTimeout(400);
+  await ap.click('.lbdlg input[value=test]').catch(() => {});
+  await ap.click('.lbdlg [data-go]').catch(() => {});
+  await ap.waitForTimeout(1500);
+  ok('Item 7 screen: Archive takes it out of the book', !(await ap.$('#lbRows tr[data-row="' + L2.id + '"]')), '');
+  await ap.click('.tab[data-t="archived"]').catch(e => lerrs.push(e.message));
+  await ap.fill('#arQ', refQ).catch(() => {});
+  await ap.waitForTimeout(1500);
+  const inArch = !!(await ap.$('#arRows tr[data-row="' + L2.id + '"]'));
+  ok('Item 7 screen: the Archived tab lists it', inArch);
   if (inArch) {
-    await ap.click('tr[data-lead="' + L2.id + '"]');
-    await ap.waitForTimeout(900);
-    const btns = await ap.evaluate(() => ({ restore: !!document.querySelector('#dRestore'), good: (document.querySelector('#dDel') || {}).textContent }));
-    ok('Item 7 screen: an archived lead offers Restore and "Delete for good"', btns.restore && /Delete for good/.test(btns.good || ''), J(btns));
-    await ap.click('#dRestore').catch(() => {});
+    const btns = await ap.evaluate(id => ({ restore: !!document.querySelector('#arRows [data-restore="' + id + '"]'), good: /Delete for good/.test(document.querySelector('#t-archived').innerText) }), L2.id);
+    ok('Item 7 screen: an archived lead offers Restore (and no "Delete for good" on the screen)', btns.restore && !btns.good, J(btns));
+    await ap.click('#arRows [data-restore="' + L2.id + '"]').catch(() => {});
     await ap.waitForTimeout(1200);
     const back = ((await req('a', 'GET', '/api/staff/leads')).body.leads || []).some(l => l.id === L2.id);
     ok('Item 7 screen: Restore puts it back in the book', back);

@@ -95,11 +95,12 @@ const check = (n, p, note) => (p ? ok : bad).push(n + (note ? ' — ' + note : '
   check('the enquiry book is a screen, not a scroll',
     (await page.evaluate(() => document.body.scrollHeight)) < 4000,
     (await page.evaluate(() => document.body.scrollHeight)) + 'px');
-  check('and counts every enquiry', /of \d+ enquiries/.test(await page.textContent('#leadPager')),
-    (await page.textContent('#leadPager')).replace(/\s+/g, ' ').trim());
+  /* Patch 346: 15 a page, with "n of N leads" above and a pager below. */
+  check('and counts every enquiry', /\d+ of \d+ leads/.test(await page.textContent('#lbShow')) && /of \d+/.test(await page.textContent('#lbPager')),
+    (await page.textContent('#lbShow')).replace(/\s+/g, ' ').trim());
   await page.fill('#fQ', 'Lead 01');
-  await page.waitForTimeout(600);
-  check('its search finds rows', (await page.$$eval('#leadRows tr', e => e.length)) > 0);
+  await page.waitForTimeout(1200);
+  check('its search finds rows', (await page.$$eval('#lbRows tr[data-row]', e => e.length)) > 0);
 
   /* =================================================== the catalogue screen */
   await page.goto(BASE + '/catalogue.html', { waitUntil: 'domcontentloaded' });

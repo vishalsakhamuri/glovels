@@ -175,8 +175,11 @@ const CHANNEL_LABEL = {
    "enquired again" line and "added by hand" are not. */
 /* Patch 241: handing a lead to somebody is not answering it — a change note
    counts only when it moved the lead's status. */
-const isTouch = n => String(n.who || '') !== 'website' && !['enquiry', 'added'].includes(String(n.kind || ''))
-  && !(String(n.kind || '') === 'change' && !/Moved to /.test(String(n.body || '')));
+/* Patch 346: a comment for colleagues, a CLOSED entry, an entry copied from
+   a duplicate and a deleted comment are not anybody answering the lead. */
+const isTouch = n => String(n.who || '') !== 'website' && !['enquiry', 'added', 'comment', 'closed'].includes(String(n.kind || ''))
+  && !n.deleted_at && !String(n.from_dup || '')
+  && !(String(n.kind || '') === 'change' && (!/Moved to /.test(String(n.body || '')) || /Moved to the new stage list/.test(String(n.body || ''))));
 
 function open({ db, live, push, mail, emails, siteUrl, log }) {
   const say = log || console;

@@ -162,67 +162,60 @@ const stamp = Date.now();
   /* ========================================================= the leads ==== */
   const lead = await page.context().newPage();
   await lead.goto(BASE + '/leads.html');
-  await lead.waitForSelector('#leadRows tr');
+  await lead.waitForSelector('#lbRows tr[data-row]');
+  /* Patch 346: 15 a page — find the lead by searching for it. */
+  await lead.fill('#fQ', 'Asker ' + stamp);
+  await lead.waitForTimeout(1200);
 
-  const ownSel = await lead.$('#leadRows tr:has-text("Asker ' + stamp + '") select[data-own]');
+  const ownSel = await lead.$('#lbRows tr[data-row]:has-text("Asker ' + stamp + '") select[data-owner]');
   check('a lead can be given to somebody from the book', !!ownSel);
 
   if (ownSel) {
     await ownSel.selectOption(String(counsellor.id));
-    /* CNS-03: the choice asks first — Move / Keep — before anything is sent. */
-    await lead.waitForSelector('.lead-ask [data-lmove]');
-    await lead.click('.lead-ask [data-lmove]');
-    await lead.waitForTimeout(600);
+    /* Patch 346: the choice saves at once, with Undo. */
+    await lead.waitForTimeout(900);
     const leads = await (await staff.request.get(BASE + '/api/staff/leads')).json();
     const mine = (leads.leads || []).find(l => l.name === 'Asker ' + stamp);
     check('and that reaches the server too',
       mine && Number(mine.ownerId) === Number(counsellor.id),
       mine ? 'ownerId=' + mine.ownerId : 'lead not found');
+    check('with Undo offered', /Undo/.test(await lead.textContent('#lbToast')));
 
-    /* Choosing an owner must not also open the lead — the select sits inside a
-       row whose click opens the panel. */
-    const paneOpen = await lead.$eval('#leadPane', el => /Pick a lead/.test(el.textContent))
-      .catch(() => false);
-    check('choosing an owner does not swap the panel out underneath', paneOpen === true);
+    /* Choosing an owner must not also open the lead. */
+    check('choosing an owner does not open the lead underneath', !(await lead.$('#lbPanel.open')));
   }
+  await lead.fill('#fQ', '');
+  await lead.waitForTimeout(1200);
 
-  /* ------------------------------------------------- the counter tiles ---- */
-  const tiles = await lead.$$('.outgo[data-tile]');
-  check('the five counters on the leads screen are buttons', tiles.length === 5,
+  /* ------------------------------------------------- the four counts ----- */
+  const tiles = await lead.$$('.lbcount[data-count]');
+  check('the four counts on the leads screen are buttons', tiles.length === 4,
     tiles.length + ' found');
 
-  for (const key of ['open', 'follow', 'won', 'cold']) {
-    const btn = await lead.$('.outgo[data-tile="' + key + '"]');
-    if (!btn) { check('tile ' + key + ' exists', false); continue; }
+  for (const key of ['contact', 'due', 'unassigned', 'won']) {
+    const btn = await lead.$('.lbcount[data-count="' + key + '"]');
+    if (!btn) { check('count ' + key + ' exists', false); continue; }
     const said = Number(await btn.$eval('b', b => b.textContent.trim()));
     await btn.click();
-    await lead.waitForTimeout(250);
-    const rows = Number(await lead.$eval('#nBook', b => b.textContent.trim()));
+    await lead.waitForTimeout(900);
+    const rows = Number(((await lead.textContent('#lbShow')).match(/^\s*(\d+)/) || [])[1]);
     check('pressing "' + key + '" opens exactly the rows it counted',
-      said === rows, 'tile said ' + said + ', book shows ' + rows);
-    /* And pressing it again gives the whole book back. */
+      said === rows, 'count said ' + said + ', list shows ' + rows);
     await btn.click();
-    await lead.waitForTimeout(200);
+    await lead.waitForTimeout(700);
   }
 
-  /* A filter you cannot see is a filter that makes the screen look broken ten
-     minutes later, so pressing a tile has to say so and offer the way out. */
-  await lead.click('.outgo[data-tile="open"]');
-  await lead.waitForTimeout(250);
-  const chipShown = await lead.$eval('#tileChip', el => !el.hidden && el.textContent.trim());
-  check('a pressed tile says which one is holding the book down',
-    /Still open/.test(chipShown || ''), String(chipShown));
-  const pressed = await lead.$eval('.outgo[data-tile="open"]', b => b.classList.contains('on'));
-  check('and the tile itself looks pressed', pressed === true);
-  await lead.click('#tileChip');
-  await lead.waitForTimeout(250);
-  const chipGone = await lead.$eval('#tileChip', el => el.hidden);
-  check('and pressing it clears the filter', chipGone === true);
-
-  const back = Number(await lead.$eval('#nBook', b => b.textContent.trim()));
-  const all = Number(await lead.$eval('#kAll', b => b.textContent.trim()));
-  check('pressing a tile twice gives the whole book back', back === all,
-    back + ' of ' + all);
+  await lead.click('.lbcount[data-count="unassigned"]');
+  await lead.waitForTimeout(900);
+  check('a pressed count says which one is holding the book down',
+    /Unassigned/.test(await lead.textContent('#lbShow')), await lead.textContent('#lbShow'));
+  const pressed = await lead.$eval('.lbcount[data-count="unassigned"]', b => b.classList.contains('on'));
+  check('and the count itself looks pressed', pressed === true);
+  await lead.click('.lbcount[data-count="unassigned"]');
+  await lead.waitForTimeout(900);
+  const shown = await lead.textContent('#lbShow');
+  const m = shown.match(/^\s*(\d+) of (\d+)/) || [];
+  check('pressing it again gives the whole book back', m[1] && m[1] === m[2] && !/Unassigned/.test(shown), shown);
 
   /* ------------------- a lost lead can still be handed to somebody -------- */
   const leads2 = await (await staff.request.get(BASE + '/api/staff/leads')).json();

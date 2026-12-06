@@ -73,57 +73,56 @@ const stamp = Date.now();
   await page.goto(BASE + '/leads', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2400);
 
-  check('the leads screen lists them', (await page.$$('#leadRows tr[data-lead]')).length >= 5,
-    (await page.$$('#leadRows tr[data-lead]')).length + ' rows');
-  check('the counters are filled', (await page.textContent('#kAll')) !== '—',
-    await page.textContent('#kAll'));
-  check('and it says how many nobody has called',
-    /^\d+$/.test(await page.textContent('#kCold')), await page.textContent('#kCold'));
+  /* Patch 346: the Leads page is a work queue — four counts, one Stage per
+     lead, Log contact from the row, a History & comments panel. */
+  check('the leads screen lists them', (await page.$$('#lbRows tr[data-row]')).length >= 5,
+    (await page.$$('#lbRows tr[data-row]')).length + ' rows');
+  check('the counters are filled', /^\d+$/.test((await page.textContent('.lbcount[data-count="contact"] b')).trim()),
+    await page.textContent('.lbcount[data-count="contact"] b'));
+  check('and it says how many are waiting for a first call',
+    /To contact now/.test(await page.textContent('.lbcount[data-count="contact"]')));
 
   await page.fill('#fQ', 'Ad ' + stamp);
-  await page.waitForTimeout(400);
-  check('the book can be searched', (await page.$$('#leadRows tr[data-lead]')).length === 1,
-    (await page.$$('#leadRows tr[data-lead]')).length + ' rows');
+  await page.waitForTimeout(1200);
+  check('the book can be searched', (await page.$$('#lbRows tr[data-row]')).length === 1,
+    (await page.$$('#lbRows tr[data-row]')).length + ' rows');
 
-  /* The name, not the middle of the row. The Owner column now holds the
-     control that hands the lead to somebody, and a click aimed at the centre
-     of a six-column row lands on it — which is deliberately NOT a click that
-     opens the lead, or choosing a name would swap the panel out from under
-     the hand doing the choosing. */
-  await page.click('#leadRows tr[data-lead] td:first-child');
-  await page.waitForTimeout(1000);
-  check('opening one shows what has been said', await page.isVisible('#thread'));
+  await page.click('#lbRows tr[data-row] .lbname');
+  await page.waitForTimeout(1200);
+  check('opening one shows what has been said', await page.isVisible('#lbPanel.open #pnText'));
   check('with a way to call and to WhatsApp them',
     (await page.$$('a[href^="tel:"]')).length > 0
     && (await page.$$('a[href^="https://wa.me/"]')).length > 0);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
 
   /* --------------------------------------------------------- the follow-ups */
-  await page.selectOption('#nKind', 'call');
-  await page.fill('#nBody', 'Called. Wants Germany, winter intake, worried about funds.');
-  await page.click('#nGo');
+  await page.click('#lbRows tr[data-row] [data-log]');
+  await page.waitForTimeout(300);
+  await page.fill('.lblogpop #lcNote', 'Called. Wants Germany, winter intake, worried about funds.');
+  await page.click('.lblogpop button[type=submit]');
   await page.waitForTimeout(1400);
   check('a call can be written down',
-    (await page.textContent('#thread')).includes('worried about funds'));
-  check('and the count goes up', (await page.textContent('#kFollow')) !== '0',
-    await page.textContent('#kFollow'));
+    (await page.textContent('#lbRows tr[data-row] td:nth-child(5)')).includes('worried about funds'));
 
   const afterNote = await (await staff.request.get(BASE + '/api/staff/leads')).json();
   const adNow = (afterNote.leads || []).find(l => l.name === 'Ad ' + stamp);
   check('writing down a call is contacting them — it is not "new" any more',
     adNow.status === 'contacted', adNow.status);
-  check('and whoever wrote it now owns it', !!adNow.ownerId, adNow.owner);
+  check('an administrator logging it leaves it for an owner to be picked (patch 346)', !adNow.ownerId, adNow.owner);
 
   /* ------------------------------------------------- why one did not convert */
-  await page.selectOption('#dStatus', 'lost');
+  await page.click('#lbRows tr[data-row] [data-stagebtn]');
+  await page.click('.lbmenu [data-to="lost"]');
   await page.waitForTimeout(300);
-  check('closing a lead asks why', await page.isVisible('#dWhy'));
-  await page.click('#dSave');
-  await page.waitForTimeout(900);
+  check('closing a lead asks why', await page.isVisible('.lbdlg .lbrsn'));
+  await page.click('.lbdlg [data-go]');
+  await page.waitForTimeout(300);
   check('and refuses to close it without a reason',
-    (await page.textContent('#dErr')).length > 10, await page.textContent('#dErr'));
+    (await page.textContent('#crErr')).length > 10, await page.textContent('#crErr'));
 
-  await page.selectOption('#dWhy', 'budget');
-  await page.click('#dSave');
+  await page.click('.lbdlg input[value=budget]');
+  await page.click('.lbdlg [data-go]');
   await page.waitForTimeout(1200);
   const closed = await (await staff.request.get(BASE + '/api/staff/leads')).json();
   check('with a reason it closes', (closed.leads.find(l => l.name === 'Ad ' + stamp) || {})

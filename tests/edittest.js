@@ -245,20 +245,25 @@ const stamp = Date.now();
 
   await page.goto(BASE + '/leads', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2600);
-  const rows = await page.$$('tr[data-lead]');
+  /* Patch 346: the lead opens in its History & comments panel, whose header
+     offers "Archive…" with a reason. */
+  const rows = await page.$$('#lbRows tr[data-row]');
   check('the book has rows', rows.length >= 1, rows.length);
   if (rows.length) {
-    await rows[0].click();
-    await page.waitForTimeout(900);
-    check('an open lead offers Archive (patch 172)', (await page.$$('#dDel')).length === 1
-      && (await page.$eval('#dDel', b => b.textContent.trim())) === 'Archive');
+    await page.click('#lbRows tr[data-row] .lbname');
+    await page.waitForTimeout(1200);
+    check('an open lead offers Archive (patch 172, 346)', (await page.$$('#lbPanel.open [data-parch]')).length === 1
+      && /Archive/.test(await page.$eval('#lbPanel [data-parch]', b => b.textContent.trim())));
     const beforeCount = (await (await admin.request.get(BASE + '/api/staff/leads')).json())
       .leads.length;
-    await page.click('#dDel');
+    await page.click('#lbPanel [data-parch]');
+    await page.waitForTimeout(400);
+    await page.click('.lbdlg input[value=test]');
+    await page.click('.lbdlg [data-go]');
     await page.waitForTimeout(1400);
     const afterCount = (await (await admin.request.get(BASE + '/api/staff/leads')).json())
       .leads.length;
-    check('and clicking it removes the row', afterCount === beforeCount - 1,
+    check('and archiving it removes the row', afterCount === beforeCount - 1,
       beforeCount + ' → ' + afterCount);
   }
   check('no page errors in the book', errs.length === 0, errs.slice(0, 2).join(' | '));

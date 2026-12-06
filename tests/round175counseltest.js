@@ -303,7 +303,8 @@ const STORE = require(path.join(__dirname, '..', 'server', 'store.js'));
   const ov3 = (await req('a', 'GET', '/api/staff/overview')).body;
   ok('item 7: the admin\'s Enquiries number is the leads book\'s total', ov3.enquiries === book.summary.total && ov3.enquiries === (book.leads || []).length, J([ov3.enquiries, book.summary.total, (book.leads || []).length]));
   ok('item 7: …with the internal count beside it', ov3.enquiriesInternal === book.summary.internal, J([ov3.enquiriesInternal, book.summary.internal]));
-  const leadsHtml = (await req('a', 'GET', '/leads.html')).buf.toString('utf8');
+  /* Patch 346: the book is drawn by /staff-leads.js. */
+  const leadsHtml = (await req('a', 'GET', '/leads.html')).buf.toString('utf8') + (await req('a', 'GET', '/staff-leads.js')).buf.toString('utf8');
   ok('item 7 screen: the leads book draws an "Internal" chip', /l\.internal/.test(leadsHtml) && />Internal</.test(leadsHtml));
 
   done();

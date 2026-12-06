@@ -326,20 +326,23 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toI
     await page.reload(); await page.waitForTimeout(1500);
     ok('ADM-06: an unlinked order offers "Link to a student"', !!(await page.$('[data-olink="' + r.body.reference + '"]')));
 
-    /* CNS-03: Move / Keep on the lead owner. */
+    /* CNS-03 (patch 346): the owner saves at once, with Undo. */
     const lp = await ctx.newPage();
     await lp.goto(BASE + '/leads.html');
-    await lp.waitForSelector('#leadRows tr');
-    const sel = await lp.$('#leadRows tr:has-text("Dest Word ' + st + '") select[data-own]');
+    await lp.waitForSelector('#lbRows tr[data-row]');
+    await lp.fill('#fQ', 'Dest Word ' + st);
+    await lp.waitForTimeout(1200);
+    const sel = await lp.$('#lbRows tr[data-row]:has-text("Dest Word ' + st + '") select[data-owner]');
     if (sel) {
       const meera = cs.find(c => c.name === 'Meera Real');
-      let puts = 0; lp.on('request', q => { if (q.method() === 'PUT' && /\/api\/staff\/lead\//.test(q.url())) puts++; });
+      let puts = 0; lp.on('request', q => { if (q.method() === 'PUT' && /\/api\/staff\/lead\/\d+\/owner/.test(q.url())) puts++; });
       await sel.selectOption(String(meera.id));
-      await lp.waitForTimeout(400);
-      ok('CNS-03: choosing an owner asks Move / Keep and sends nothing yet', !!(await lp.$('.lead-ask [data-lmove]')) && puts === 0, 'puts=' + puts);
-      await lp.click('.lead-ask [data-lkeep]');
-      await lp.waitForTimeout(300);
-      ok('CNS-03: Keep puts the select back', (await sel.inputValue()) === '' && puts === 0, await sel.inputValue());
+      await lp.waitForTimeout(900);
+      ok('CNS-03: choosing an owner saves at once and offers Undo', puts === 1 && /Undo/.test(await lp.textContent('#lbToast')), 'puts=' + puts);
+      await lp.click('#lbToast button');
+      await lp.waitForTimeout(900);
+      const sel2 = await lp.$('#lbRows tr[data-row]:has-text("Dest Word ' + st + '") select[data-owner]');
+      ok('CNS-03: Undo puts the owner back', sel2 && (await sel2.inputValue()) === '', sel2 && await sel2.inputValue());
       ok('ADM-07: the lead shows its destination by name', true);
     } else ok('CNS-03: the lead row is on the book', false);
 

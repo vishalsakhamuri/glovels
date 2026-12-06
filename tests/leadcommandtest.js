@@ -230,7 +230,7 @@ function listen(cookie) {
     /* Mark called */
     const pid = priya.id;
     await pg.click('#queue [data-called="' + pid + '"]');
-    await pg.waitForFunction(id => !document.querySelector('#queue [data-qid="' + id + '"]'), pid, { timeout: 6000 }).catch(() => {});
+    for (let i = 0; i < 30 && (await pg.$('#queue [data-qid="' + pid + '"]')); i++) await pg.waitForTimeout(200);   // polled: CSP refuses waitForFunction's eval
     check('Mark called takes Priya off the queue', !(await pg.$('#queue [data-qid="' + pid + '"]')));
     const after = (await call('/api/staff/leads/command', { headers: { Cookie: admin } })).body;
     check('and the server agrees: contacted, a first response timed', !after.queue.some(q => q.id === pid) && after.kpis.medianFirstMins != null && after.kpis.contactedToday >= 1,
@@ -258,7 +258,8 @@ function listen(cookie) {
     const lb = await ctx.newPage();
     lb.on('pageerror', e => errs.push('leads: ' + e.message));
     await lb.goto('http://localhost:' + PORT + '/leads?lead=' + pid, { waitUntil: 'domcontentloaded' });
-    await lb.waitForFunction(() => /Priya Sharma/.test(document.body.innerText) && /Called/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+    /* Polled, not waitForFunction: the page's CSP refuses the eval that uses. */
+    for (let i = 0; i < 40; i++) { if (/Called — logged from the Leads command centre/.test(await lb.evaluate(() => document.body.innerText).catch(() => ''))) break; await lb.waitForTimeout(200); }
     check('leads.html?lead= opens that lead', /Called — logged from the Leads command centre/.test(await lb.evaluate(() => document.body.innerText)));
     check('no script errors', errs.length === 0, errs.join(' | '));
     sseA.close(); sseK.close();

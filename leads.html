@@ -921,9 +921,11 @@ select.assign.none:hover{border-color:#a5342b}
     </div>
     <div class="bell-panel" id="bellPanel" hidden role="dialog"
       aria-label="What needs doing"></div>
-    <div class="p-top">
-      <div><h1>Leads</h1><p>Everybody who has asked us something — the website, the chat box, a blog post, Facebook, WhatsApp, Google, or a call somebody took — in one book, with what was said and what happens next.</p></div>
-    </div>
+    <!-- Patch 346: the Leads page is a daily work queue. The intro paragraph
+         and the five summary cards are gone; the four counts below say who to
+         call next. -->
+    <div class="p-top lb-top lbdesk"><div><h1>Leads</h1></div><span class="grow"></span>
+      <button type="button" class="btn btn-primary" id="addLead">+ Log a lead</button></div>
 
     <div id="pushBar" hidden style="display:flex;gap:11px;align-items:center;flex-wrap:wrap;
       background:#eef4fd;border:1px solid #cfdcf3;border-radius:12px;padding:11px 14px;
@@ -938,6 +940,7 @@ select.assign.none:hover{border-color:#a5342b}
     </div>
     <!-- Patch 337: the strip above lives in the bell, not on the page. -->
     <script src="/staff-push.js?v=337"></script>
+    <script src="/staff-leads.js?v=346"></script>
 
 
     <style>
@@ -1094,115 +1097,68 @@ select.assign.none:hover{border-color:#a5342b}
       .srcbar em{font-style:normal;color:var(--muted);font-size:11.8px}
     </style>
 
-    <style>
-      /* Five numbers that were five dead rectangles. Somebody reading "5 nobody
-         has called" wants the five, and the only route to them was to work out
-         which combination of the filters below meant the same thing — so the
-         number was a fact about the business that the screen would not act on.
-         Each one narrows the book now, and says so. */
-      .out .outgo{appearance:none;font:inherit;text-align:center;cursor:pointer;
-        transition:border-color .12s, background .12s, transform .12s}
-      .out .outgo:hover{border-color:var(--navy-600);background:var(--paper);
-        transform:translateY(-1px)}
-      .out .outgo:focus-visible{outline:2px solid var(--blue,#1a4fb4);outline-offset:2px}
-      .out .outgo span{text-decoration:underline;text-decoration-color:transparent;
-        text-underline-offset:3px;transition:text-decoration-color .12s}
-      .out .outgo:hover span{text-decoration-color:currentColor}
-      .out .outgo.on{border-color:var(--navy-700);background:var(--paper);
-        box-shadow:inset 0 0 0 1px var(--navy-700)}
-      .out .outgo.on span{text-decoration-color:currentColor}
-    </style>
-
-    <div class="out tiles" style="--tiles:5;margin:0 0 18px">
-      <button type="button" class="outgo" data-tile="all">
-        <b id="kAll">—</b><span>Leads</span></button>
-      <button type="button" class="outgo" data-tile="open">
-        <b id="kOpen">—</b><span>Still open</span></button>
-      <button type="button" class="outgo" data-tile="follow">
-        <b id="kFollow">—</b><span>Followed up</span></button>
-      <button type="button" class="outgo" data-tile="won">
-        <b id="kWon">—</b><span>Converted</span></button>
-      <button type="button" class="outgo" data-tile="cold">
-        <b id="kCold">—</b><span>Nobody has called</span></button>
+    <div class="lbcounts lbdesk" id="lbCounts">
+      <button type="button" class="lbcount amber" data-count="contact" aria-pressed="false"><b>—</b><span>To contact now</span></button>
+      <button type="button" class="lbcount amber" data-count="due" aria-pressed="false"><b>—</b><span>Follow-ups due</span></button>
+      <button type="button" class="lbcount amber" data-count="unassigned" aria-pressed="false"><b>—</b><span>Unassigned</span></button>
+      <button type="button" class="lbcount" data-count="won" aria-pressed="false"><b>—</b><span>Converted in the last 30 days</span></button>
     </div>
 
-    <div class="tabs" style="margin-bottom:16px">
-      <button class="tab" data-t="book" aria-selected="true">The book
-        <span class="n" id="nBook">0</span></button>
+    <div class="tabs lbdesk" style="margin-bottom:14px">
+      <button class="tab" data-t="book" aria-selected="true">The book <span class="n" id="nBook">0</span></button>
+      <button class="tab" data-t="archived" aria-selected="false">Archived <span class="n" id="nArch">0</span></button>
       <button class="tab" data-t="where" aria-selected="false">Where they come from</button>
     </div>
 
-    <section class="pane active" id="t-book">
-      <div class="filters">
-        <select id="fStatus"><option value="">Any status</option></select>
-        <select id="fSource"><option value="">Any source</option></select>
-        <select id="fOwner"><option value="">Anybody</option>
-          <option value="none">Nobody yet</option></select>
-        <!-- Patch 335: when they came in, by India's calendar. -->
-        <select id="fDate" aria-label="When the lead came in">
-          <option value="">All time</option>
-          <option value="today">Today</option>
-          <option value="week">This week</option>
-          <option value="month">This month</option>
-          <option value="lastmonth">Last month</option>
-          <option value="last3">Last 3 months</option>
-          <option value="last6">Last 6 months</option>
-          <option value="year">This year</option>
-        </select>
-        <input class="grow" id="fQ" placeholder="Name, number or email">
-        <span class="fbreak" aria-hidden="true"></span>
-        <!-- Patch 335: the order of the book. -->
-        <div class="sortwrap" id="sortWrap">
-          <button type="button" class="sortbtn" id="sortBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sortMenu">
-            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>
-            <span class="sortk">Sort</span><span class="sortv" id="sortLabel">Newest first</span>
-            <svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div class="sortmenu" id="sortMenu" role="menu" aria-label="Sort leads" hidden></div>
-        </div>
-        <button type="button" class="clearf" id="clearFilters" hidden>Clear</button>
-        <span style="flex:1"></span>
-        <!-- Go-live spam test (3 Nov): an administrator's way out of a flood —
-             every lead the filters show, archived in one request. Hidden for
-             everybody else and on the Archived list. -->
-        <button type="button" class="btn btn-sm" id="archiveShown" hidden
-          style="color:#b03a2e;border-color:#e2b4ad" title="Archive every lead the filters show">Archive shown</button>
-        <button type="button" class="btn btn-primary btn-sm" id="addLead">+ Log a lead</button>
+    <section class="pane active lbdesk" id="t-book">
+      <div class="lbfilters">
+        <select id="fStage" aria-label="Stage"><option value="">Any stage</option></select>
+        <select id="fReason" aria-label="Close reason" hidden><option value="">Any close reason</option></select>
+        <select id="fSource" aria-label="Source"><option value="">Any source</option></select>
+        <select id="fOwner" aria-label="Owner"><option value="">Any owner</option></select>
+        <select id="fTime" aria-label="When they came in"><option value="">Any time</option>
+          <option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <input class="grow" id="fQ" type="search" placeholder="Name, number, email or lead ID" aria-label="Search leads">
+        <select id="fSort" aria-label="Sort"><option value="action">Needs action first</option>
+          <option value="newest">Newest first</option><option value="next">Next follow-up</option></select>
       </div>
-      <p id="bookNote" hidden style="margin:-4px 0 10px;color:var(--muted);font-size:12.4px"></p>
-      <p id="viewNote" class="viewnote" hidden></p>
-
-      <!-- Which of the five counters is holding the book down, and the way
-           back out. A filter you cannot see is a filter that makes the screen
-           look broken ten minutes later. -->
-      <button type="button" id="tileChip" hidden class="st wait"
-        style="border:0;cursor:pointer;text-transform:none;letter-spacing:0;
-        margin:0 0 12px;font:600 12.4px/1.4 var(--sans)"></button>
-
-      <div class="lead-cols">
-        <div class="p-card" style="padding:0;overflow-x:auto">
-          <table class="tbl lbtbl" style="margin:0">
-            <thead><tr><th>Who</th><th>Source</th><th>Status</th><th>Owner</th>
-              <th>Follow-ups</th><th>Came in</th></tr></thead>
-            <tbody id="leadRows"></tbody>
-          </table>
-          <div id="leadPager"></div>
-        </div>
-
-        <div class="lscrim" id="leadScrim" hidden></div>
-        <div class="p-card det" id="leadPane">
-          <p style="margin:0;font-size:13px;color:var(--muted);line-height:1.7">
-            Pick a lead to see what has been said to them, write down what happened on
-            the last call, and set what happens next.<br><br>
-            Everything that came through the website, the chat box, a blog post or the
-            Apply button is already here. Anything that arrived on somebody's phone
-            needs <b>Log a lead</b> — a lead that is not in the book does not get
-            followed up.</p>
-        </div>
+      <p class="lbshow" id="lbShow"></p>
+      <div class="lbsel" id="lbSel" hidden><span id="lbSelN"></span>
+        <button type="button" class="btn btn-sm" id="lbSelStage" aria-haspopup="menu">Change stage ▾</button>
+        <button type="button" class="btn btn-sm" id="lbSelArch">Archive…</button>
+        <button type="button" class="lnk" id="lbSelClear">Clear selection</button></div>
+      <div class="p-card lbcard">
+        <table class="lbt">
+          <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup>
+          <thead><tr><th><input type="checkbox" id="lbAll" aria-label="Select every lead on this page"></th><th>Lead</th><th>Source</th><th>Stage</th><th>Comments</th><th>Owner</th><th>Follow-up</th></tr></thead>
+          <tbody id="lbRows"><tr><td colspan="7"><div class="lbempty">Loading…</div></td></tr></tbody>
+        </table>
+        <div id="lbPager"></div>
       </div>
     </section>
 
-    <section class="pane" id="t-where">
+    <section class="pane lbdesk lbarch" id="t-archived">
+      <p class="lead">Spam, test and duplicate enquiries. They are left out of every count and of Where they come from. Admins and the lead’s owner can archive or restore.</p>
+      <div class="lbfilters">
+        <input class="grow" id="arQ" type="search" placeholder="Name, number or lead ID" aria-label="Search archived leads">
+        <select id="arReason" aria-label="Reason"><option value="">Any reason</option><option value="spam">Spam or advertising</option>
+          <option value="test">Test entry</option><option value="dup">Duplicate of another lead</option><option value="legacy">Not recorded (before this release)</option></select>
+      </div>
+      <div class="p-card lbcard">
+        <table class="lbt"><colgroup><col style="width:34%"><col style="width:110px"><col><col style="width:150px"><col style="width:110px"></colgroup>
+          <thead><tr><th>Lead</th><th>Source</th><th>Reason</th><th>Archived</th><th></th></tr></thead>
+          <tbody id="arRows"></tbody></table>
+        <div id="arPager"></div>
+      </div>
+    </section>
+
+    <!-- Patch 346: under 700 px, a phone layout for counsellors instead of the table. -->
+    <div id="lbPhone"></div>
+
+    <!-- The "+ Log a lead" form opens here. -->
+    <div class="p-card det lbadd" id="leadPane" hidden></div>
+
+    <section class="pane lbdesk" id="t-where">
       <div class="p-card">
         <b style="display:block;font:700 13.6px/1.4 var(--sans);color:var(--navy-900);
           margin-bottom:4px">What each source actually brings</b>
@@ -1655,7 +1611,7 @@ async function bell(me) {
     const a = e.target.closest('.al');
     if (!a) return;
     if (a.dataset.order) location.href = 'admin.html#orders';
-    else if (a.dataset.lead) location.href = 'leads.html';
+    else if (a.dataset.lead) { if (window.GlvLeads) { panel.hidden = true; openNow = false; GlvLeads.openPanel(Number(a.dataset.lead)); } else location.href = 'leads.html?lead=' + a.dataset.lead; }
     else if (a.dataset.student) location.href = 'counsellor.html#s' + a.dataset.student;
   });
 
@@ -1788,680 +1744,33 @@ async function bell(me) {
 })();
 
 
-let LEADS = [], SUM = {}, PEOPLE = [], STATUSES = [], REASONS = [], openId = null;
-/* Who is looking: merging two leads is an administrator's call (F6). */
-let ROLE = '';
-
+/* Patch 346: the book itself is drawn by /staff-leads.js (window.GlvLeads).
+   What stays here: the "+ Log a lead" form (unchanged), "Where they come
+   from", the live updates and the boot. */
+let PEOPLE = [], ROLE = '', SUM = null;
 const SOURCE_LABEL = {
   website: 'Website', blog: 'Blog', chat: 'Chat box', facebook: 'Facebook',
   instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google', bing: 'Bing',
   youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', quora: 'Quora', reddit: 'Reddit',
-  phone: 'Phone', 'walk-in': 'Walk-in', referral: 'Referral', other: 'Other',
-  /* Patch 153: the finder found nothing and they asked for a counsellor. */
+  phone: 'Phone call', 'walk-in': 'Walk-in', referral: 'Referral', other: 'Other',
   'no-match': 'No match \u2014 special assistance',
 };
-const STATUS_LABEL = {
-  new: 'New', contacted: 'Contacted', following: 'Following up',
-  converted: 'Converted', lost: 'Not converting',
-};
+const STAGE_LABEL = { new: 'New', contacted: 'Contacted', following: 'Contacted', interested: 'Interested',
+  converted: 'Converted', lost: 'Not interested' };
+/* The close reasons, old and new (patch 346), for "Why they did not convert". */
 const REASON_LABEL = {
-  budget: 'Cost', 'went-elsewhere': 'Went to somebody else', deferred: 'Postponed',
-  'not-eligible': 'Not eligible', 'no-response': 'Stopped replying',
-  'changed-plan': 'Changed their plan', other: 'Something else',
+  budget: 'Budget too low', 'not-eligible': 'Not eligible', 'other-consultant': 'Chose another consultant',
+  'went-elsewhere': 'Chose another consultant', 'no-response': 'No response after 3 tries',
+  'later-intake': 'Plans for a later intake', deferred: 'Plans for a later intake',
+  'wrong-number': 'Wrong number / not a real enquiry', 'changed-plan': 'Other', other: 'Other',
 };
-const KIND_LABEL = {
-  enquiry: 'Enquired again',
-  call: 'Called', whatsapp: 'WhatsApp', email: 'Emailed', meeting: 'Met',
-  note: 'Note', change: 'Changed', added: 'Added', converted: 'Converted',
-};
-
 const fmtWhen = iso => {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d)) return '';
-  const today = new Date().toDateString() === d.toDateString();
-  return today ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
-               : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-};
-const daysAgo = iso => {
-  const d = new Date(iso);
-  return isNaN(d) ? 0 : Math.floor((Date.now() - d.getTime()) / 86400000);
-};
-const srcClass = s => 'src ' + String(s || '').replace(/[^a-z]/g, '');
-
-function fill(sel, items, keep) {
-  const el = $(sel);
-  const was = keep === undefined ? el.value : keep;
-  const first = el.querySelectorAll('option');
-  const head = [...first].filter(o => !o.dataset.dyn).map(o => o.outerHTML).join('');
-  el.innerHTML = head + items.map(i =>
-    '<option data-dyn="1" value="' + esc(i.v) + '">' + esc(i.t) + '</option>').join('');
-  el.value = was;
-}
-
-/* Which counter tile is held down, '' for none. */
-let tile = '';
-
-/* The five counters, as tests a lead either passes or does not. Written once
-   so the number printed on a tile and the rows revealed by pressing it cannot
-   drift apart — a tile saying 5 that opens 4 rows is worse than no tile. */
-const TILES = {
-  all:    { test: () => true, say: '' },
-  open:   { test: l => l.status !== 'converted' && l.status !== 'lost',
-            say: 'Still open' },
-  follow: { test: l => !!l.followUps, say: 'Followed up' },
-  won:    { test: l => l.status === 'converted', say: 'Converted' },
-  cold:   { test: l => !l.internal && !l.followUps && l.status !== 'converted' && l.status !== 'lost'
-                       && daysAgo(l.at) >= 1,
-            say: 'Nobody has called' },
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
 
-/*
- * Patch 335: the date filter and the Sort menu.
- *
- * "When did they come in" is the lead's own creation time (`at`), never the
- * last call or the last note, read as a calendar day in India — the office's
- * day, the same as every other date in the application (server/days.js). A
- * week starts on Monday. "Last 3 months" is this month and the two before it,
- * so today's leads are in it; "Last 6 months" is this month and the five
- * before. The server holds the same rules (api.js leadPeriodRange, sortLeads)
- * for when the book is bigger than the 500 it sends.
- */
-const IST_MS = 5.5 * 36e5;
-const istDay = t => {
-  const ms = typeof t === 'number' ? t : Date.parse(t);
-  return Number.isFinite(ms) ? new Date(ms + IST_MS).toISOString().slice(0, 10) : '';
-};
-const dayPlus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const PERIOD_LABEL = { today: 'Today', week: 'This week', month: 'This month', lastmonth: 'Last month',
-  last3: 'Last 3 months', last6: 'Last 6 months', year: 'This year' };
-function periodRange(p, now) {
-  const today = istDay(now == null ? Date.now() : now);
-  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
-  const first = back => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
-  switch (p) {
-    case 'today': return { from: today, to: today };
-    case 'week': { const wd = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay();
-      return { from: dayPlus(today, -((wd + 6) % 7)), to: today }; }
-    case 'month': return { from: first(0), to: today };
-    case 'lastmonth': return { from: first(1), to: dayPlus(first(0), -1) };
-    case 'last3': return { from: first(2), to: today };
-    case 'last6': return { from: first(5), to: today };
-    case 'year': return { from: today.slice(0, 4) + '-01-01', to: today };
-    default: return null;
-  }
-}
-function inPeriod(l, range) {
-  if (!range) return true;
-  const d = istDay(l.at);
-  return !!d && d >= range.from && d <= range.to;
-}
-
-const SORTS = [
-  { group: 'Date', items: [['newest', 'Newest first'], ['oldest', 'Oldest first']] },
-  { group: 'Follow-ups', items: [['due', 'Follow-up due soonest'], ['overdue', 'Follow-up overdue first'],
-    ['most', 'Most follow-ups'], ['least', 'Least follow-ups']] },
-  { group: 'Lead', items: [['az', 'Name A–Z'], ['za', 'Name Z–A']] },
-];
-const SORT_LABEL = {};
-SORTS.forEach(g => g.items.forEach(([k, t]) => { SORT_LABEL[k] = t; }));
-let SORT = 'newest';
-
-/* When a follow-up is due. A plain day is due when the office opens, 09:30
-   in Hyderabad — the lead watch's rule; a moment is due at that moment. */
-const dueMs = raw => {
-  const v = String(raw || '').trim();
-  if (!v) return NaN;
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v + 'T09:30:00+05:30') : Date.parse(v);
-};
-const isOpenLead = l => l.status !== 'converted' && l.status !== 'lost';
-/* Overdue, in two kinds: [0, when] an open lead whose follow-up date has
-   passed — a call somebody promised; [1, when] one nobody has spoken to that
-   came in a day or more ago — the red "Not called" row. null: not overdue. */
-function overdueKind(l, now) {
-  if (!isOpenLead(l)) return null;
-  const d = dueMs(l.nextAt);
-  if (Number.isFinite(d)) return d < now ? [0, d] : null;
-  const at = Date.parse(l.at) || 0;
-  return !l.internal && !l.followUps && now - at >= 864e5 ? [1, at] : null;
-}
-function sortRows(rows, how, now) {
-  now = now == null ? Date.now() : now;
-  const at = l => Date.parse(l.at) || 0;
-  const newest = (a, b) => at(b) - at(a) || b.id - a.id;
-  const today = istDay(now);
-  const byName = dir => (a, b) => {
-    const x = String(a.name || '').trim(), y = String(b.name || '').trim();
-    if (!x !== !y) return x ? -1 : 1;   // nameless leads last, either way round
-    return dir * x.localeCompare(y, 'en', { sensitivity: 'base' }) || newest(a, b);
-  };
-  const keyed = (g) => (a, b) => { const x = g(a), y = g(b); return x[0] - y[0] || x[1] - y[1] || newest(a, b); };
-  const cmp = {
-    newest,
-    oldest: (a, b) => at(a) - at(b) || a.id - b.id,
-    most: (a, b) => (b.followUps || 0) - (a.followUps || 0) || newest(a, b),
-    least: (a, b) => (a.followUps || 0) - (b.followUps || 0) || newest(a, b),
-    az: byName(1), za: byName(-1),
-    /* What is coming up, earliest first; then what is already late, most
-       recent first; then leads with no follow-up date at all. */
-    due: keyed(l => { const d = dueMs(l.nextAt); if (!isOpenLead(l) || !Number.isFinite(d)) return [2, 0];
-      return istDay(d) >= today ? [0, d] : [1, -d]; }),
-    /* Missed follow-up dates, longest overdue first; then leads nobody has
-       called, oldest first; then whatever is due next; then the rest. */
-    overdue: keyed(l => { const o = overdueKind(l, now); if (o) return o;
-      const d = dueMs(l.nextAt); return isOpenLead(l) && Number.isFinite(d) ? [2, d] : [3, 0]; }),
-  }[how] || newest;
-  return rows.slice().sort(cmp);
-}
-
-/* The view — every filter and the order — kept for this browser tab, so
-   opening a student or the Leads command and coming back lands on the same
-   book. sessionStorage can be missing or refuse; then it is simply not kept. */
-const VIEW_KEY = 'glv.leads.view.1';
-function saveView() {
-  try {
-    sessionStorage.setItem(VIEW_KEY, JSON.stringify({
-      status: $('#fStatus').value === 'archived' ? '' : $('#fStatus').value,
-      source: $('#fSource').value, owner: $('#fOwner').value, date: $('#fDate').value,
-      q: $('#fQ').value, sort: SORT, tile, page: PAGE_AT.lead || 0,
-    }));
-  } catch (e) { /* not kept */ }
-}
-let viewRestored = false;
-function restoreView() {
-  if (viewRestored) return;
-  viewRestored = true;
-  let v = null;
-  try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch (e) { v = null; }
-  if (!v || typeof v !== 'object') return;
-  const set = (sel, val) => { const el = $(sel); if (el && val != null && [...el.options].some(o => o.value === String(val))) el.value = String(val); };
-  set('#fStatus', v.status); set('#fSource', v.source); set('#fOwner', v.owner); set('#fDate', v.date);
-  if (typeof v.q === 'string') $('#fQ').value = v.q.slice(0, 120);
-  if (SORT_LABEL[v.sort]) SORT = v.sort;
-  if (v.tile && TILES[v.tile]) tile = v.tile;
-  PAGE_AT.lead = Math.max(0, Number(v.page) || 0);
-}
-const filtersActive = () => !!($('#fStatus').value || $('#fSource').value || $('#fOwner').value
-  || $('#fDate').value || $('#fQ').value.trim() || (tile && tile !== 'all'));
-
-function clearFilters() {
-  ['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(s => { $(s).value = ''; });
-  $('#fQ').value = '';
-  tile = '';
-  SORT = 'newest';
-  PAGE_AT.lead = 0;
-  closeSort();
-  if (ARCHIVED || SERVER_VIEW) { ARCHIVED = false; return load(); }
-  paint();
-}
-
-/* The Sort menu. Built once from SORTS; one item is ticked. */
-function drawSortMenu() {
-  const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  $('#sortMenu').innerHTML = SORTS.map(g => '<h6>' + esc(g.group) + '</h6>' + g.items.map(([k, t]) =>
-    '<button type="button" role="menuitemradio" data-sort="' + k + '" aria-checked="' + (k === SORT) + '" tabindex="-1">'
-    + '<span>' + esc(t) + '</span>' + tick + '</button>').join('')).join('');
-}
-function openSort() {
-  const m = $('#sortMenu'), b = $('#sortBtn');
-  drawSortMenu();
-  m.hidden = false;
-  m.classList.remove('flip');
-  const r = m.getBoundingClientRect();
-  if (r.right > (window.innerWidth || document.documentElement.clientWidth) - 8) m.classList.add('flip');
-  b.setAttribute('aria-expanded', 'true');
-  requestAnimationFrame(() => m.classList.add('show'));
-  const on = m.querySelector('[aria-checked="true"]') || m.querySelector('[data-sort]');
-  if (on) on.focus();
-}
-function closeSort(refocus) {
-  const m = $('#sortMenu'), b = $('#sortBtn');
-  if (!m || m.hidden) return;
-  m.classList.remove('show');
-  m.hidden = true;
-  b.setAttribute('aria-expanded', 'false');
-  if (refocus) b.focus();
-}
-function pickSort(k) {
-  if (!SORT_LABEL[k]) return;
-  SORT = k;
-  PAGE_AT.lead = 0;
-  closeSort(true);
-  /* A book bigger than the 500 sent is re-asked in the new order. */
-  if (needServer()) return load();
-  paint();
-}
-document.addEventListener('click', e => {
-  if (e.target.closest('#sortBtn')) { return $('#sortMenu').hidden ? openSort() : closeSort(); }
-  const it = e.target.closest('#sortMenu [data-sort]');
-  if (it) return pickSort(it.dataset.sort);
-  if (!e.target.closest('#sortWrap')) closeSort();
-  if (e.target.closest('#clearFilters') || e.target.closest('[data-clear-filters]')) clearFilters();
-});
-document.addEventListener('keydown', e => {
-  const m = $('#sortMenu');
-  if (!m || m.hidden) return;
-  if (e.key === 'Escape') { e.stopPropagation(); return closeSort(true); }
-  if (e.key === 'Tab') return closeSort();
-  const items = [...m.querySelectorAll('[data-sort]')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
-    if (n) n.focus();
-  } else if (e.key === 'Home' || e.key === 'End') {
-    e.preventDefault(); (e.key === 'Home' ? items[0] : items[items.length - 1]).focus();
-  }
-}, true);
-
-/* Patch 335: the book the server sent was cut at 500 — then the date window
-   and the order are asked of the server, so the right 500 come back. */
-let SERVER_VIEW = '';
-const serverWant = () => { const w = ($('#fDate').value || '') + '|' + (SORT === 'newest' ? '' : SORT); return w === '|' ? '' : w; };
-function needServer() {
-  const want = serverWant();
-  return (TOTAL > LEADS.length || SERVER_VIEW !== '') && want !== SERVER_VIEW;
-}
-
-function shown() {
-  const st = $('#fStatus').value, sr = $('#fSource').value, ow = $('#fOwner').value;
-  const q = $('#fQ').value.trim().toLowerCase();
-  const t = TILES[tile];
-  const range = periodRange($('#fDate').value);
-  return sortRows(LEADS.filter(l => {
-    if (!inPeriod(l, range)) return false;
-    if (t && !t.test(l)) return false;
-    if (st && st !== 'archived' && l.status !== st) return false;
-    if (sr === 'how:signup' && l.how !== 'signup') return false;
-    if (sr && sr !== 'how:signup' && l.source !== sr) return false;
-    if (ow === 'none' && l.ownerId) return false;
-    if (ow && ow !== 'none' && String(l.ownerId) !== ow) return false;
-    if (q && !((l.name || '') + ' ' + (l.phone || '') + ' ' + (l.email || '') + ' ' + (l.ref || '') + ' ' + String(l.ref || '').replace(/\D/g, '').replace(/^0+/, ''))
-      .toLowerCase().includes(q)) return false;
-    return true;
-  }), SORT);
-}
-
-/* CNS-03: the list is active counsellors only (the server sends no
-   administrator and no test account) — plus whoever owns this lead now, so a
-   lead on an administrator still shows its owner and is not silently
-   unassigned by the next save. */
-function ownersFor(l) {
-  const list = PEOPLE.slice();
-  if (l && l.ownerId != null && l.ownerId !== '' && !list.some(p => String(p.id) === String(l.ownerId))) {
-    list.push({ id: l.ownerId, name: l.owner || 'Somebody who has left' });
-  }
-  return list;
-}
-function ownerCell(l) {
-  const has = l.ownerId != null && l.ownerId !== '';
-  const opts = ['<option value="">Unassigned</option>'].concat(
-    ownersFor(l).map(p => '<option value="' + p.id + '"' +
-      (String(p.id) === String(l.ownerId) ? ' selected' : '') +
-      '>' + esc(p.name) + '</option>')
-  ).join('');
-  return '<span class="ownwrap" style="display:inline-block">' +
-    '<select class="assign' + (has ? '' : ' none') + '" data-own="' + l.id + '" data-was="' +
-    (has ? esc(String(l.ownerId)) : '') + '">' + opts + '</select></span>';
-}
-
-/* Patch 200: the lead opens in a panel that slides in from the right, so the
-   book keeps the whole width. The panel is "open" whenever it holds a lead or
-   the Log-a-lead form — anything more than a single line of text. */
-(function leadDrawer() {
-  const pane = document.getElementById('leadPane');
-  const scrim = document.getElementById('leadScrim');
-  if (!pane || !window.MutationObserver) return;
-  const x = document.createElement('button');
-  x.type = 'button'; x.className = 'lclose'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7';
-  const sync = () => {
-    const kids = [].filter.call(pane.children, c => c !== x);
-    const full = !(kids.length === 1 && kids[0].tagName === 'P') && kids.length > 0;
-    pane.classList.toggle('open', full);
-    if (pane.parentNode) pane.parentNode.classList.toggle('has-open', full);
-    /* No scrim: the book stays clickable beside the panel, so picking the
-       next lead is one click, and the tabs and filters keep working. */
-    if (full && x.parentNode !== pane) pane.insertBefore(x, pane.firstChild);
-    document.body.classList.toggle('lead-open', full);
-  };
-  const close = () => {
-    openId = null;
-    pane.innerHTML = '<p class="lhint">Pick a lead to see its history.</p>';
-    if (typeof paint === 'function') paint();
-    /* Patch 339: closing it here takes its phone Back step away too. */
-    if (window.glvScreenDone) glvScreenDone();
-  };
-  x.onclick = close;
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pane.classList.contains('open')) close(); });
-  new MutationObserver(sync).observe(pane, { childList: true });
-  sync();
-})();
-
-async function setOwner(id, value) {
-  try {
-    await api('PUT', '/api/staff/lead/' + id, { ownerId: value || null });
-    const l = LEADS.find(x => x.id === id);
-    const p = PEOPLE.find(x => String(x.id) === String(value));
-    const was = l ? l.owner : '';
-    if (l) { l.ownerId = p ? p.id : null; l.owner = p ? p.name : ''; }
-    toast(p ? 'Given to ' + p.name : 'Taken off ' + (was || 'everybody'));
-    paint();
-  } catch (e) { toast(e.message); await load(); }
-}
-
-/* Patch 200: small helpers for the redesigned rows. */
-const AVC = ['#1a4fb4', '#7a3fb0', '#0f8a7a', '#c0582b', '#2e6f9e', '#9c3d64', '#4d7a1f', '#a4741c'];
-function avColour(id) { return AVC[Math.abs(Number(id) || 0) % AVC.length]; }
-function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'; }
-function ago(at) {
-  const d = daysAgo(at);
-  if (d == null || isNaN(d)) return '';
-  if (d < 1) { const h = Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 36e5)); return h < 1 ? 'just now' : h + ' h ago'; }
-  return d === 1 ? 'yesterday' : d + ' days ago';
-}
-
-function paint() {
-  /* Counted off the book itself rather than off the summary the server sends,
-     because pressing a tile has to open exactly the rows it counted. The two
-     used to differ in one place that mattered: "Follow-ups logged" was every
-     note ever written, so two notes against one lead read as two leads. */
-  /* Patch 335: the counters count the date window chosen — "This month"
-     shows this month's leads, open, followed up, converted. */
-  const range = periodRange($('#fDate').value);
-  const inRange = LEADS.filter(l => inPeriod(l, range));
-  Object.keys(TILES).forEach(k => {
-    const el = $('#k' + k[0].toUpperCase() + k.slice(1));
-    if (el) el.textContent = inRange.filter(TILES[k].test).length;
-  });
-
-  $$('.outgo').forEach(b => b.classList.toggle('on', b.dataset.tile === tile));
-  const chip = $('#tileChip');
-  chip.hidden = !tile || tile === 'all';
-  if (!chip.hidden) chip.textContent = TILES[tile].say + ' only ×';
-
-  const rows = shown();
-  $('#nBook').textContent = rows.length;
-
-  /* Patch 335: which filters are narrowing the book, marked; the order on the
-     Sort button; a way back to everything; and the count, in words. */
-  ['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(sel => { const el = $(sel); if (el) el.classList.toggle('on', !!el.value); });
-  $('#sortLabel').textContent = SORT_LABEL[SORT] || 'Newest first';
-  $('#sortBtn').classList.toggle('on', SORT !== 'newest');
-  const active = filtersActive();
-  $('#clearFilters').hidden = !(active || SORT !== 'newest');
-  const vn = $('#viewNote');
-  if (vn) {
-    vn.hidden = !active && SORT === 'newest';
-    if (!vn.hidden) {
-      const base = range ? inRange.length : LEADS.length;
-      vn.innerHTML = 'Showing <b>' + rows.length + '</b> of ' + base + ' lead' + (base === 1 ? '' : 's')
-        + (range ? ' that came in <b>' + esc(PERIOD_LABEL[$('#fDate').value].toLowerCase()) + '</b>' : '')
-        + ' \u00b7 ' + esc(SORT_LABEL[SORT]);
-    }
-  }
-  saveView();
-  /* Go-live spam test (3 Nov): the server sends the newest 500; when the book
-     is bigger than that, say so — a flood pushing the real leads past the edge
-     must not be silent. And the administrator's bulk Archive, for what the
-     filters show. */
-  const note = $('#bookNote');
-  if (note) {
-    const over = TOTAL > LEADS.length;
-    note.hidden = !over;
-    if (over) note.textContent = 'Showing the newest ' + LEADS.length + ' of ' + TOTAL + ' leads. Narrow the filters, or archive what is not real to see the rest.';
-  }
-  const ab = $('#archiveShown');
-  if (ab) { ab.hidden = !(ROLE === 'admin' && !ARCHIVED && rows.length > 0); ab.textContent = 'Archive shown (' + rows.length + ')'; }
-  $('#leadPager').innerHTML = pagerHtml('lead', rows.length, 'enquiries', paint);
-  $('#leadRows').innerHTML = paged('lead', rows).map(l => {
-    /* Nobody has said a word to them and they came in yesterday or before.
-       This is the row that should catch somebody's eye. */
-    const cold = !l.internal && !l.followUps && l.status !== 'converted' && l.status !== 'lost'
-      && daysAgo(l.at) >= 1;
-    return '<tr class="lrow' + (l.id === openId ? ' on' : '') + (cold ? ' cold' : '')
-      + '" data-lead="' + l.id + '">'
-      + '<td><div class="lwho"><span class="lav" style="background:' + avColour(l.id) + '">' + esc(initials(l.name)) + '</span><div class="lwho-t"><b>' + esc(l.name || 'no name') + '</b>' + (l.ref ? ' <small style="color:var(--muted);font-weight:600;white-space:nowrap" title="Enquiry number">' + esc(l.ref) + '</small>' : '')
-        /* Round 175 (item 7): from a staff member's or a test account's own
-           number or email — the office testing its form. No alert is raised
-           for it; it stays here, marked, so it can be archived. */
-        + (l.internal ? ' <span class="sl-chip internal" title="From a staff or test account’s number or email" '
-          + 'style="font:700 9.6px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;'
-          + 'border-radius:999px;background:#eef2f6;color:#5d6b7a;vertical-align:middle">Internal</span>' : '')
-        + (l.note ? '<span class="lnote">' + esc(l.note.slice(0, 160)) + '</span>' : '')
-        /* Patch 266: what their account's profile says they are after. */
-        + (l.wants ? '<span class="lnote" style="color:var(--navy-700)">Looking for: ' + esc(l.wants) + '</span>' : '')
-        + '<span class="lcontact">'
-        + esc(l.phone || l.email || 'nothing given') + '</span></div></div></td>'
-      + '<td><span class="' + srcClass(l.source) + '">'
-        + esc(SOURCE_LABEL[l.source] || l.source) + '</span>'
-        /* Patch 266: how they reached us — an account made on the site is
-           not a form, and the chat box is not either. */
-        + (l.how === 'signup' ? '<br><span class="sl-chip" style="margin-top:4px;display:inline-block">Signed up</span>'
-          : l.how === 'chat' ? '<br><span class="sl-chip" style="margin-top:4px;display:inline-block">Chat box</span>' : '')
-        + (l.campaign ? '<br><span style="font-size:11.2px;color:var(--muted)">'
-          + esc(l.campaign) + '</span>' : '') + '</td>'
-      + '<td><span class="st ' + esc(l.status) + '">'
-        + esc(STATUS_LABEL[l.status] || l.status) + '</span>'
-        /* Patch 157: the same person enquiring again lands on this row, not a
-           new one — say so, with the count. */
-        + (l.returning ? '<br><span style="font-size:11.2px;color:var(--muted)">returning \u00b7 '
-            + Number(l.returns || 1) + ' more ' + (Number(l.returns || 1) === 1 ? 'enquiry' : 'enquiries') + '</span>' : '')
-        + (l.status === 'lost' && l.lostReason
-          ? '<br><span style="font-size:11.2px;color:var(--muted)">'
-            + esc(REASON_LABEL[l.lostReason] || l.lostReason) + '</span>' : '') + '</td>'
-      /* Whose it is, and a way to make it somebody's. This control did exist —
-         inside the panel that opens when a lead is clicked, four fields down,
-         next to a Save button. Handing out a morning's enquiries meant opening
-         each one, setting a name and saving, and the column that should have
-         made that a ten-second job printed the answer in red and offered
-         nothing. It writes on change now, from the row. */
-      + '<td>' + ownerCell(l) + '</td>'
-      + '<td>' + (l.followUps
-        ? '<span class="lfu">' + l.followUps + '</span><span class="lsub">last ' + fmtWhen(l.lastTouch) + '</span>'
-        : (l.status === 'converted' || l.status === 'lost' ? '<span class="lsub">\u2014</span>'
-          : '<span class="lnocall' + (cold ? ' cold' : '') + '">' + (cold ? 'Not called' : 'Call today') + '</span>')) + '</td>'
-      + '<td><span class="lwhen">' + fmtWhen(l.at) + '</span><span class="lsub">' + ago(l.at) + '</span></td></tr>';
-  }).join('')
-    || '<tr><td colspan="6" style="padding:0">' + emptyState(range) + '</td></tr>';
-
-  bars();
-}
-
-/* Patch 335: an empty book says why, and offers the way back. */
-function emptyState(range) {
-  const icon = '<span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>';
-  if (!LEADS.length) {
-    return '<div class="lempty">' + icon + '<b>No leads yet</b><p>Enquiries from the website, the chat box, '
-      + 'WhatsApp and the leads you log by hand will appear here.</p></div>';
-  }
-  const only = range && !$('#fStatus').value && !$('#fSource').value && !$('#fOwner').value
-    && !$('#fQ').value.trim() && !(tile && tile !== 'all');
-  const when = range ? PERIOD_LABEL[$('#fDate').value].toLowerCase() : '';
-  return '<div class="lempty">' + icon
-    + '<b>' + (only ? 'No leads came in ' + esc(when) : 'No leads match these filters') + '</b>'
-    + '<p>' + (only ? 'Try a longer period, or see every lead.'
-      : 'Try removing a filter or searching for something else' + (range ? ', or widen the period from ' + esc(when) : '') + '.') + '</p>'
-    + '<button type="button" class="btn btn-sm" data-clear-filters>Clear filters</button></div>';
-}
-
-function bars() {
-  const by = (SUM && SUM.bySource) || {};
-  const keys = Object.keys(by).sort((a, b) => by[b].leads - by[a].leads);
-  const max = Math.max(1, ...keys.map(k => by[k].leads));
-  $('#srcBars').innerHTML = keys.map(k => {
-    const r = by[k];
-    const pct = Math.round((r.leads / max) * 100);
-    const won = r.leads ? Math.round((r.converted / r.leads) * 100) : 0;
-    return '<div class="srcbar"><span>' + esc(SOURCE_LABEL[k] || k) + '</span>'
-      + '<i><span style="width:' + pct + '%"></span>'
-        + '<span class="won" style="width:' + Math.round(pct * (won / 100)) + '%"></span></i>'
-      + '<em>' + r.leads + ' &middot; ' + r.converted + ' won</em></div>';
-  }).join('') || '<p style="margin:0;color:var(--muted);font-size:12.6px">Nothing yet.</p>';
-
-  const lost = (SUM && SUM.byReason) || {};
-  const lk = Object.keys(lost).sort((a, b) => lost[b] - lost[a]);
-  const lmax = Math.max(1, ...lk.map(k => lost[k]));
-  $('#lostBars').innerHTML = lk.map(k =>
-    '<div class="srcbar"><span>' + esc(REASON_LABEL[k] || k) + '</span>'
-    + '<i><span style="width:' + Math.round((lost[k] / lmax) * 100) + '%;'
-      + 'background:#b03a2e"></span></i><em>' + lost[k] + '</em></div>').join('')
-    || '<p style="margin:0;color:var(--muted);font-size:12.6px">'
-       + 'Nothing closed yet — which is either very good news or nobody is closing them.</p>';
-}
-
-/* ------------------------------------------------------------- one lead */
-
-function paintLead(lead, notes) {
-  openId = lead.id;
-  const opt = (v, t, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '')
-    + '>' + esc(t) + '</option>';
-
-  $('#leadPane').innerHTML =
-      '<div style="display:flex;gap:9px;align-items:flex-start;flex-wrap:wrap;'
-        + 'padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px">'
-      + '<div><b style="font:700 15px/1.3 var(--disp,inherit);color:var(--navy-900)">'
-        + esc(lead.name || 'no name') + '</b>'
-      + '<span style="display:block;font-size:12.3px;color:var(--muted);margin-top:3px">'
-        + esc(lead.phone || '') + (lead.phone && lead.email ? ' · ' : '')
-        + esc(lead.email || '') + '</span></div>'
-      + '<span style="flex:1"></span>'
-      + (lead.phone ? '<a class="btn btn-ghost btn-sm" href="tel:' + esc(lead.phone)
-        + '">Call</a>' : '')
-      + (lead.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" '
-        + 'href="https://wa.me/' + esc(String(lead.phone).replace(/\D/g, ''))
-        + '">WhatsApp</a>' : '')
-      + '</div>'
-
-    + '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px">'
-      + '<span class="' + srcClass(lead.source) + '">'
-        + esc(SOURCE_LABEL[lead.source] || lead.source) + '</span>'
-        + (lead.how === 'signup' ? ' <span class="sl-chip">Signed up on the website</span>' : '')
-      + (lead.campaign ? '<span class="src">' + esc(lead.campaign) + '</span>' : '')
-      + (lead.page ? '<span class="src">' + esc(lead.page) + '</span>' : '')
-      /* ADM-07: stored as a code (DE), shown by name. */
-      + (lead.destination ? '<span class="src" data-dest="' + esc(lead.destination) + '">'
-        + esc(lead.destinationName || lead.destination) + '</span>' : '')
-      + '</div>'
-    + (lead.note ? '<p style="margin:0 0 14px;font-size:13px;line-height:1.65;'
-      + 'color:var(--navy-800)">' + esc(lead.note) + '</p>' : '')
-
-    /* ---- what has been said ---- */
-    /* F8 (8 Oct): the count is the server's `followUps` — contact only (a
-       call, a WhatsApp, an email, a meeting). Notes to oneself, status
-       changes, "added by hand" and repeat enquiries are on the thread but are
-       not times anybody spoke to the person, so the thread's length is said
-       separately rather than counted as follow-ups. */
-    + '<b style="display:block;font:700 12.4px/1 var(--sans);letter-spacing:.07em;'
-      + 'text-transform:uppercase;color:var(--muted);margin-bottom:9px">'
-      + (lead.followUps ? lead.followUps + ' follow-up' + (lead.followUps === 1 ? '' : 's')
-        : 'Nobody has spoken to them')
-      + (notes.length ? ' <span style="font-weight:600;letter-spacing:0;text-transform:none">\u00b7 '
-          + notes.length + ' note' + (notes.length === 1 ? '' : 's') + ' on the thread</span>' : '')
-      + '</b>'
-    + '<div class="thread" id="thread">'
-      + (notes.map(n =>
-          '<div class="tnote ' + esc(n.kind) + '"><b>' + esc(KIND_LABEL[n.kind] || n.kind)
-          + ' · ' + esc(n.who) + ' · ' + fmtWhen(n.at) + '</b>' + esc(n.body) + '</div>')
-        .join('') || '<p style="margin:0;color:var(--muted);font-size:12.6px">'
-          + 'Write down the first call here and it stops being a name on a list.</p>')
-    + '</div>'
-
-    + '<div style="display:grid;grid-template-columns:120px 1fr;gap:9px;margin:13px 0 6px">'
-      + '<select id="nKind">'
-        + opt('call', 'Called') + opt('whatsapp', 'WhatsApp') + opt('email', 'Emailed')
-        + opt('meeting', 'Met') + opt('note', 'Note')
-      + '</select>'
-      + '<input id="nBody" placeholder="What happened? What did they say?">'
-    + '</div>'
-    + '<button type="button" class="btn btn-primary btn-sm" id="nGo" '
-      + 'style="width:100%">Record it</button>'
-
-    /* ---- where it stands ---- */
-    + '<div style="margin-top:20px;padding-top:15px;border-top:1px solid var(--line)">'
-    + '<div class="two">'
-      + '<div class="field"><label for="dStatus">Where it stands</label>'
-        + '<select id="dStatus">'
-        + STATUSES.map(v => opt(v, STATUS_LABEL[v] || v, v === lead.status)).join('')
-        + '</select></div>'
-      + '<div class="field"><label for="dOwner">Whose it is</label>'
-        + '<select id="dOwner"><option value="">Nobody</option>'
-        + ownersFor(lead).map(p => opt(p.id, p.name, String(p.id) === String(lead.ownerId))).join('')
-        + '</select></div>'
-    + '</div>'
-    + '<div class="field" id="whyWrap" ' + (lead.status === 'lost' ? '' : 'hidden') + '>'
-      + '<label for="dWhy">Why it did not convert</label>'
-      + '<select id="dWhy"><option value="">Pick one</option>'
-      + REASONS.map(v => opt(v, REASON_LABEL[v] || v, v === lead.lostReason)).join('')
-      + '</select></div>'
-    + '<div class="two">'
-      + '<div class="field"><label for="dNext">Next follow-up</label>'
-        + '<input id="dNext" type="date" min="' + new Date().toISOString().slice(0, 10) + '" value="' + esc((lead.nextAt || '').slice(0, 10))
-        + '"></div>'
-      + '<div class="field"><label for="dSource">Where they came from</label>'
-        + '<select id="dSource">'
-        + Object.keys(SOURCE_LABEL).map(v =>
-            opt(v, SOURCE_LABEL[v], v === lead.source)).join('')
-        + '</select></div>'
-    + '</div>'
-    + '<p id="dErr" role="alert" style="display:none;margin:0 0 10px;padding:10px 12px;'
-      + 'border-radius:9px;font:600 12.6px/1.5 var(--sans);background:#fdf3f2;'
-      + 'border:1px solid #f0c8c4;color:#7a2118"></p>'
-    + '<div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">'
-      + '<button type="button" class="btn btn-ghost btn-sm" id="dSave">Save</button>'
-      /* A duplicate, a test row, somebody who typed nonsense into the form.
-         Once a lead has become an account it is not deleted from here — the
-         account is the thing that exists now, and removing the enquiry behind
-         it loses where they came from, which is the one number the marketing
-         spend is judged on. */
-      /* Patch 172 (15 Oct, item 7): an administrator's, and it ARCHIVES.
-         A counsellor has no remove at all (the server refuses it, 403). An
-         archived lead offers Restore, and "Delete for good" — the only hard
-         delete there is. */
-      + (lead.status === 'converted' || ROLE !== 'admin' ? ''
-          : lead.archivedAt
-          ? '<button type="button" class="btn btn-ghost btn-sm" id="dRestore">Restore</button>'
-            + '<button type="button" class="btn btn-ghost btn-sm" id="dDel" data-good="1" '
-            + 'style="color:#b03a2e">Delete for good</button>'
-          : '<button type="button" class="btn btn-ghost btn-sm" id="dDel" '
-            + 'style="color:#b03a2e">Archive</button>')
-      + (lead.status === 'converted'
-          ? '<span style="font:600 12.4px/2.2 var(--sans);color:#14603a">'
-            + 'They have an account'
-            + (lead.studentId ? ' &middot; <a href="counsellor.html">open their file</a>' : '')
-            + '</span>'
-          : '<button type="button" class="btn btn-primary btn-sm" id="dWin">'
-            + 'They said yes — make their login</button>')
-    + '</div>'
-    /* F7: where the question is asked before anything is made. */
-    + '<div id="convAsk" hidden style="margin-top:12px;padding:12px 14px;border-radius:10px;'
-      + 'background:#fff8e6;border:1px solid #f1d9a0;font:600 12.6px/1.6 var(--sans);'
-      + 'color:var(--navy-900)"></div>'
-    /* F6: the same person, elsewhere in the book — filled in after a lookup. */
-    + '<div id="dupBox" hidden style="margin-top:12px"></div>'
-    + '</div>';
-
-  $('#dStatus').onchange = () => {
-    $('#whyWrap').hidden = $('#dStatus').value !== 'lost';
-  };
-  $('#nGo').onclick = () => note(lead);
-  $('#nBody').addEventListener('keydown', e => { if (e.key === 'Enter') note(lead); });
-  $('#dSave').onclick = () => saveLead(lead);
-  if ($('#dWin')) $('#dWin').onclick = () => askConvert(lead);
-  if ($('#dDel')) $('#dDel').onclick = () => removeLead(lead);
-  if ($('#dRestore')) $('#dRestore').onclick = () => restoreLead(lead);
-  const th = $('#thread');
-  th.scrollTop = th.scrollHeight;
-  /* Is this person elsewhere in the book, or already a student? */
-  dupForLead(lead);
-}
-
-/* ------------------------------------------------- the same person twice (F6)
- *
- * GET /api/staff/lead-lookup?email=&phone= → { student, leads[], closed }.
- * The same number on three open leads is three counsellors ringing one
- * person. Asked when a lead is typed in by hand (on leaving the number or the
- * email, and again on save) and when a lead is opened.
- */
 async function lookup(email, phone) {
   const e = String(email || '').trim();
   const p = String(phone || '').replace(/\D/g, '');
@@ -2474,7 +1783,7 @@ async function lookup(email, phone) {
 
 const leadLine = l => '<li style="align-items:center;gap:8px"><span style="flex:1;min-width:0">'
   + '<b>' + esc(l.name || 'no name') + '</b> <span style="color:var(--muted)">\u00b7 '
-  + esc(STATUS_LABEL[l.status] || l.status) + ' \u00b7 ' + (l.owner ? esc(l.owner) : 'nobody\u2019s yet')
+  + esc(STAGE_LABEL[l.status] || l.status) + ' \u00b7 ' + (l.owner ? esc(l.owner) : 'nobody\u2019s yet')
   + ' \u00b7 ' + fmtWhen(l.created_at) + '</span></span>'
   + '<button type="button" class="btn btn-ghost btn-sm" data-golead="' + l.id + '">Open</button>';
 
@@ -2512,51 +1821,6 @@ function paintDup(box, d, forId) {
       : '');
 }
 
-async function dupForLead(lead) {
-  const box = $('#dupBox');
-  if (!box) return;
-  const d = await lookup(lead.email, lead.phone);
-  if (openId !== lead.id) return;
-  /* A converted lead IS the student — no need to say so twice. */
-  if (d && lead.status === 'converted') d.student = null;
-  paintDup(box, d, lead.id);
-}
-
-/* Folding a duplicate into the lead on screen: its notes move here, blanks
-   here are filled from it, and it is deleted. Asked inline first. */
-document.addEventListener('click', async e => {
-  const go = e.target.closest('[data-golead]');
-  if (go) { open_(Number(go.dataset.golead)); return; }
-  const m = e.target.closest('[data-merge]');
-  if (m) {
-    const ask = $('#mergeAsk');
-    if (!ask) return;
-    ask.hidden = false;
-    ask.innerHTML = 'Fold <b>' + esc(m.dataset.mname) + '</b> (#' + esc(m.dataset.merge) + ') into this lead? '
-      + 'Its follow-ups move here and that row is deleted. This cannot be undone.'
-      + '<div style="display:flex;gap:7px;margin-top:7px">'
-      + '<button type="button" class="btn btn-primary btn-sm" data-mergeyes="' + esc(m.dataset.merge)
-        + '" data-into="' + esc(m.dataset.into) + '">Merge</button>'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-mergeno>Keep both</button></div>';
-    return;
-  }
-  if (e.target.closest('[data-mergeno]')) { const a = $('#mergeAsk'); if (a) a.hidden = true; return; }
-  const y = e.target.closest('[data-mergeyes]');
-  if (y) {
-    y.disabled = true;
-    y.textContent = 'Merging\u2026';
-    try {
-      const r = await api('POST', '/api/staff/lead/' + y.dataset.mergeyes + '/merge', { into: Number(y.dataset.into) });
-      await load();
-      paintLead(r.lead, r.notes);
-      toast('Merged \u2014 ' + (r.movedNotes || 0) + ' note' + (r.movedNotes === 1 ? '' : 's') + ' moved across');
-    } catch (err) {
-      const a = $('#mergeAsk');
-      if (a) a.innerHTML = '<span style="color:#b03a2e;font-weight:700">' + esc(err.message) + '</span>';
-    }
-  }
-});
-
 const say = m => {
   const el = $('#dErr');
   if (!el) return;
@@ -2564,168 +1828,32 @@ const say = m => {
   el.style.display = m ? 'block' : 'none';
 };
 
-async function note(lead) {
-  const body = $('#nBody').value.trim();
-  if (!body) return;
-  $('#nBody').value = '';
-  const r = await api('POST', '/api/staff/lead/' + lead.id + '/note',
-    { kind: $('#nKind').value, body });
-  await load();
-  paintLead(r.lead, r.notes);
-}
 
-async function saveLead(lead) {
-  say('');
-  /* The same rule the server holds: a next follow-up is today or later. */
-  const nx = $('#dNext').value;
-  if (nx) {
-    const t = new Date(); t.setHours(0, 0, 0, 0);
-    const d = new Date(nx + 'T00:00:00');
-    if (Number.isNaN(d.getTime()) || d < t) { say('The next follow-up cannot be in the past — today or later.'); $('#dNext').focus(); return; }
-  }
-  try {
-    const r = await api('PUT', '/api/staff/lead/' + lead.id, {
-      status: $('#dStatus').value,
-      lostReason: $('#dWhy') ? $('#dWhy').value : '',
-      ownerId: $('#dOwner').value || null,
-      nextAt: $('#dNext').value,
-      source: $('#dSource').value,
-    });
-    await load();
-    paintLead(r.lead, r.notes);
-    toast('Saved');
-  } catch (e) { say(e.message); }
+/* The drawer the form opens in. */
+function addDrawer(on) {
+  const pane = $('#leadPane');
+  if (!on) { pane.hidden = true; pane.classList.remove('open'); pane.innerHTML = ''; if (window.glvScreenDone) glvScreenDone(); const b = $('#addLead'); if (b && b.offsetParent !== null) b.focus(); return; }
+  pane.hidden = false;
+  pane.classList.add('open');
+  const bar = document.querySelector('.glv-mm');
+  const br = bar && bar.offsetParent !== null ? bar.getBoundingClientRect() : null;
+  pane.style.top = br && br.top < 5 && br.bottom > 0 && br.height <= 140 && br.width >= innerWidth - 40 ? Math.round(br.bottom) + 'px' : '0px';
+  if (window.glvScreen) glvScreen(function () { addDrawer(false); });
 }
-
-async function removeLead(lead) {
-  say('');
-  /* Patch 172 (item 7): Archive first; "Delete for good" only on an archived
-     lead, and it says what it does. */
-  const good = !!lead.archivedAt;
-  if (!confirm(good
-    ? 'Delete ' + (lead.name || 'this enquiry') + ' for good?\n\n'
-      + 'The follow-ups written against it go too, and this cannot be undone.'
-    : 'Archive ' + (lead.name || 'this enquiry') + '?\n\n'
-      + 'It leaves the book and its alerts. You can restore it from the Archived filter.')) return;
-  try {
-    await api('DELETE', '/api/staff/lead/' + lead.id + (good ? '?for=good' : ''));
-    openId = null;
-    await load();
-    $('#leadPane').innerHTML = '<p style="margin:0;color:var(--muted);font-size:12.8px">'
-      + (good ? 'Deleted for good.' : 'Archived — it is under the Archived filter.') + ' Pick another from the book.</p>';
-    toast(good ? 'Deleted for good' : 'Archived');
-  } catch (e) { say(e.message); }
-}
-
-/* Go-live spam test (3 Nov): every lead the filters show, out of the book in
-   one request. Asks first, with the number, because this is the one button on
-   the screen that moves hundreds of rows. */
-async function archiveShown() {
-  if (ROLE !== 'admin' || ARCHIVED) return;
-  const rows = shown();
-  if (!rows.length) return;
-  const why = prompt('Archive ' + rows.length + ' lead' + (rows.length === 1 ? '' : 's') + ' — everything the filters show?\n\n'
-    + 'They leave the book and their alerts stop. You can restore any of them from the Archived filter.\n\n'
-    + 'Why? (kept on each lead)', 'spam');
-  if (why == null) return;
-  say('');
-  try {
-    const r = await api('POST', '/api/staff/leads/archive-many', { ids: rows.map(l => l.id), why: why || 'archived with others' });
-    openId = null;
-    await load();
-    $('#leadPane').innerHTML = '<p style="margin:0;color:var(--muted);font-size:12.8px">Archived ' + Number(r.archived || 0) + ' leads — they are under the Archived filter. Pick another from the book.</p>';
-    toast('Archived ' + Number(r.archived || 0));
-  } catch (e) { say(e.message); }
-}
-
-async function restoreLead(lead) {
-  say('');
-  try {
-    await api('POST', '/api/staff/lead/' + lead.id + '/restore', {});
-    openId = null;
-    await load();
-    $('#leadPane').innerHTML = '<p style="margin:0;color:var(--muted);font-size:12.8px">'
-      + 'Restored to the book.</p>';
-    toast('Restored');
-  } catch (e) { say(e.message); }
-}
-
-/*
- * F7 (8 Oct): converting is not a one-click thing any more.
- *
- * Two different things can happen, and the counsellor should know which
- * before pressing: a new account is made and a password emailed (and shown
- * here once), or the lead is tied to an account that already exists and no
- * password is made at all. The lookup says which; the box says it in words,
- * with Convert and Keep.
- */
-async function askConvert(lead) {
-  say('');
-  const box = $('#convAsk');
-  if (!box) return convert(lead);
-  box.hidden = false;
-  box.innerHTML = 'Checking whether they already have an account\u2026';
-  const email = String(lead.email || '').trim();
-  const d = await lookup(email, lead.phone);
-  if (openId !== lead.id) return;
-  const has = d && d.student && (!email || String(d.student.email).toLowerCase() === email.toLowerCase());
-  const owner = PEOPLE.find(p => String(p.id) === String(lead.ownerId));
-  box.innerHTML = (!email
-      ? '<b>An account needs an email address</b> \u2014 that is what they sign in with. '
-        + 'Put one on the lead and save it first.'
-      : has
-        ? '<b>' + esc(lead.name || 'They') + ' already has an account</b> on <b>' + esc(d.student.email) + '</b>. '
-          + 'Converting ties this lead to that account \u2014 no new account, no new password, nothing emailed. '
-          + 'The lead is marked converted and this thread keeps what was said.'
-        : '<b>A student account will be made</b> for <b>' + esc(email) + '</b>. The sign-in details are '
-          + 'emailed to them and the first password is shown here once, for reading out on the phone. '
-          + (ROLE === 'counsellor' ? 'They will be on your list.'
-            : owner ? 'They will be on ' + esc(owner.name) + '\u2019s list.'
-            : 'Nobody is on this lead, so they arrive unassigned.'))
-    + '<div style="display:flex;gap:7px;margin-top:9px">'
-    + (email ? '<button type="button" class="btn btn-primary btn-sm" id="convYes">Convert</button>' : '')
-    + '<button type="button" class="btn btn-ghost btn-sm" id="convNo">Keep</button></div>';
-  $('#convNo').onclick = () => { box.hidden = true; };
-  if ($('#convYes')) $('#convYes').onclick = () => {
-    $('#convYes').disabled = true;
-    $('#convYes').textContent = 'Converting\u2026';
-    convert(lead);
-  };
-}
-
-async function convert(lead) {
-  say('');
-  try {
-    const r = await api('POST', '/api/staff/lead/' + lead.id + '/convert', {});
-    await load();
-    paintLead(r.lead, r.notes);
-    /* The password is shown once and nowhere else. A counsellor on the phone
-       with the student can read it out; email is the normal route and the
-       normal failure. */
-    const where = $('#leadPane');
-    const box = document.createElement('div');
-    box.style.cssText = 'margin-top:14px;padding:13px 15px;border-radius:11px;'
-      + 'background:#e6f4ec;border:1px solid #bfe0cc;color:#14603a;'
-      + 'font:600 12.9px/1.65 var(--sans)';
-    box.innerHTML = r.accountCreated
-      ? 'Account made for <b>' + esc(r.student.email) + '</b> and the sign-in details '
-        + 'emailed.<br>First password: <b style="font:700 14px/1.6 ui-monospace,monospace">'
-        + esc(r.password) + '</b><br>They have to change it the first time they sign in. '
-        + 'This is the only time it is shown.'
-      : 'They already had an account on <b>' + esc(r.student.email) + '</b>, so the lead '
-        + 'is tied to it rather than making a second one.';
-    where.appendChild(box);
-  } catch (e) { say(e.message); }
-}
-
-/* ------------------------------------------------------- logging one by hand */
+document.addEventListener('click', e => {
+  if (e.target.closest('#addLead')) { addForm(); return; }
+  if (e.target.closest('#leadPane [data-addclose]')) { addDrawer(false); return; }
+  const go = e.target.closest('#leadPane [data-golead]');
+  if (go) { addDrawer(false); if (window.GlvLeads) GlvLeads.openPanel(Number(go.dataset.golead)); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#leadPane').hidden && !document.querySelector('.lbscrim,.lbpop')) addDrawer(false); });
 
 function addForm() {
-  openId = null;
-  paint();
+  addDrawer(true);
   const opt = (v, t) => '<option value="' + esc(v) + '">' + esc(t) + '</option>';
   $('#leadPane').innerHTML =
-      '<b style="display:block;font:700 15px/1.3 var(--disp,inherit);color:var(--navy-900);'
+      '<button type="button" class="lbx" data-addclose aria-label="Close">\u00d7</button>'
+    + '<b style="display:block;font:700 15px/1.3 var(--disp,inherit);color:var(--navy-900);'
       + 'margin-bottom:4px">Log a lead</b>'
     + '<p style="margin:0 0 15px;font-size:12.6px;color:var(--muted);line-height:1.6">'
       + 'Somebody who messaged your phone, called the office, or walked in. It goes in the '
@@ -2797,8 +1925,8 @@ function addForm() {
         status: $('#aStatus').value,
         ownerId: $('#aOwner').value || null,
       });
-      await load();
-      if (r.lead) await open_(r.lead.id);
+      if (window.GlvLeads) GlvLeads.reload();
+      if (r.lead && !r.student && !r.convertError) { addDrawer(false); if (window.GlvLeads) GlvLeads.openPanel(r.lead.id); return; }
       if (r.student || r.convertError) {
         const box = document.createElement('div');
         box.id = 'aConvDone';
@@ -2819,153 +1947,48 @@ function addForm() {
   $('#aName').focus();
 }
 
-async function open_(id) {
-  /* Patch 334: Back returns to the book. Patch 339: and really closes the lead. */
-  if (window.glvScreen) glvScreen(function () { var x = document.querySelector('#leadPane .lclose'); if (x) x.click(); });
-  const r = await api('GET', '/api/staff/lead/' + id);
-  paintLead(r.lead, r.notes);
-  paint();
+
+/* ---- Where they come from: read when the tab is opened. Archived leads
+   are left out (the server's book never includes them). ---- */
+function bars() {
+  const by = (SUM && SUM.bySource) || {};
+  const keys = Object.keys(by).sort((a, b) => by[b].leads - by[a].leads);
+  const max = Math.max(1, ...keys.map(k => by[k].leads));
+  $('#srcBars').innerHTML = keys.map(k => {
+    const r = by[k];
+    const pct = Math.round((r.leads / max) * 100);
+    const won = r.leads ? Math.round((r.converted / r.leads) * 100) : 0;
+    return '<div class="srcbar"><span>' + esc(SOURCE_LABEL[k] || k) + '</span>'
+      + '<i><span style="width:' + pct + '%"></span>'
+        + '<span class="won" style="width:' + Math.round(pct * (won / 100)) + '%"></span></i>'
+      + '<em>' + r.leads + ' &middot; ' + r.converted + ' won</em></div>';
+  }).join('') || '<p style="margin:0;color:var(--muted);font-size:12.6px">Nothing yet.</p>';
+
+  const lost = (SUM && SUM.byReason) || {};
+  const lk = Object.keys(lost).sort((a, b) => lost[b] - lost[a]);
+  const lmax = Math.max(1, ...lk.map(k => lost[k]));
+  $('#lostBars').innerHTML = lk.map(k =>
+    '<div class="srcbar"><span>' + esc(REASON_LABEL[k] || k) + '</span>'
+    + '<i><span style="width:' + Math.round((lost[k] / lmax) * 100) + '%;'
+      + 'background:#b03a2e"></span></i><em>' + lost[k] + '</em></div>').join('')
+    || '<p style="margin:0;color:var(--muted);font-size:12.6px">'
+       + 'Nothing closed yet — which is either very good news or nobody is closing them.</p>';
 }
 
-/* Patch 172 (item 7): the administrator's Archived filter — the leads taken
-   out of the book, read from the server separately (?archived=1). */
-let ARCHIVED = false;
-let TOTAL = 0;
-async function load() {
-  /* Patch 335: the date window and the order go to the server only when the
-     book is bigger than the 500 it sends (see needServer). */
-  const qs = [];
-  if (ARCHIVED && ROLE === 'admin') qs.push('archived=1');
-  const firstLoad = !viewRestored;
-  const sv = (TOTAL > LEADS.length || SERVER_VIEW) ? serverWant() : '';
-  if (sv) { const [pd, so] = sv.split('|'); if (pd) qs.push('period=' + encodeURIComponent(pd)); if (so) qs.push('sort=' + encodeURIComponent(so)); }
-  const r = await api('GET', '/api/staff/leads' + (qs.length ? '?' + qs.join('&') : ''));
-  SERVER_VIEW = sv;
-  LEADS = r.leads;
-  TOTAL = Number(r.total || LEADS.length);
-  SUM = r.summary;
-  PEOPLE = r.counsellors;
-  STATUSES = r.statuses;
-  REASONS = r.reasons;
-
-  fill('#fStatus', STATUSES.map(v => ({ v, t: STATUS_LABEL[v] || v }))
-    .concat(ROLE === 'admin' ? [{ v: 'archived', t: 'Archived (' + Number(r.archivedCount || 0) + ')' }] : []));
-  fill('#fSource', [...new Set(LEADS.map(l => l.source))]
-    .map(v => ({ v, t: SOURCE_LABEL[v] || v }))
-    /* Patch 266: accounts made on the site, whatever brought them here. */
-    .concat(LEADS.some(l => l.how === 'signup') ? [{ v: 'how:signup', t: 'Signed up on the website' }] : []));
-  /* Patch 241: anybody who owns a lead, administrators included. */
-  const owners = new Map(PEOPLE.map(p => [String(p.id), p.name]));
-  LEADS.forEach(l => { if (l.ownerId && !owners.has(String(l.ownerId))) owners.set(String(l.ownerId), l.owner || 'Administrator'); });
-  fill('#fOwner', [...owners].map(([v, t]) => ({ v, t })));
-  /* Patch 335: the view this tab last had, once the lists are filled. */
-  restoreView();
-  /* A big book seen for the first time with a remembered date or order is
-     asked again for the right 500. */
-  if (firstLoad && !SERVER_VIEW && TOTAL > LEADS.length && serverWant()) return load();
-  paint();
-}
-
-document.addEventListener('click', e => {
-  /* The owner select lives inside a row whose job is to open the lead. Without
-     this, choosing a name would also swap the panel out from under the hand
-     that was choosing it. */
-  if (e.target.closest('[data-own]') || e.target.closest('.lead-ask')) return;
-
-  const t2 = e.target.closest('[data-tile]');
-  if (t2) {
-    /* Pressing the tile that is already down clears it, which is the only
-       thing anybody tries when they want the whole book back. */
-    tile = (tile === t2.dataset.tile || t2.dataset.tile === 'all') ? '' : t2.dataset.tile;
-    PAGE_AT.lead = 0;
-    return paint();
-  }
-  if (e.target.closest('#tileChip')) { tile = ''; PAGE_AT.lead = 0; return paint(); }
-
-  const row = e.target.closest('[data-lead]');
-  if (row) return open_(Number(row.dataset.lead));
-  if (e.target.closest('#addLead')) addForm();
-  if (e.target.closest('#archiveShown')) archiveShown();
-  const t = e.target.closest('.tab[data-t]');
-  if (t) {
-    $$('.tab[data-t]').forEach(x => x.setAttribute('aria-selected', String(x === t)));
-    $$('.pane').forEach(x => x.classList.toggle('active', x.id === 't-' + t.dataset.t));
-  }
-});
-/* Any change to the filters puts them back on the first page. Narrowing a
-   list while standing on page five and being shown an empty table is the
-   commonest way paging goes wrong. */
-['#fStatus', '#fSource', '#fOwner', '#fDate'].forEach(s =>
-  document.addEventListener('change', e => {
-    if (e.target.matches(s)) {
-      PAGE_AT.lead = 0;
-      /* Patch 172: Archived is a different list, so it is fetched. */
-      if (s === '#fStatus' && (e.target.value === 'archived') !== ARCHIVED) {
-        ARCHIVED = e.target.value === 'archived';
-        load();
-        return;
-      }
-      /* Patch 335: a big book is re-asked for the period chosen. */
-      if (s === '#fDate' && needServer()) { load(); return; }
-      paint();
-    }
-  }));
-document.addEventListener('input', e => {
-  if (e.target.id === 'fQ') { PAGE_AT.lead = 0; paint(); }
-});
-
-document.addEventListener('change', e => {
-  const sel = e.target.closest('[data-own]');
-  if (!sel) return;
-  /* CNS-03: choosing a name asks first, under the select — the F5 pattern
-     the student dropdown uses. Nothing is sent until Move is pressed. */
-  const wrap = sel.closest('.ownwrap') || sel.parentElement;
-  const old = wrap.querySelector('.lead-ask');
-  if (old) old.remove();
-  const was = sel.dataset.was || '';
-  if (String(was) === String(sel.value)) return;
-  const l = LEADS.find(x => x.id === Number(sel.dataset.own)) || {};
-  const nameOf = v => { const p = ownersFor(l).find(x => String(x.id) === String(v)); return p ? p.name : 'nobody'; };
-  const box = document.createElement('div');
-  box.className = 'lead-ask';
-  box.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:9px;background:#fff8e6;' +
-    'border:1px solid #f1d9a0;font:600 12px/1.5 var(--sans);color:var(--navy-900);' +
-    'white-space:normal;max-width:260px';
-  box.innerHTML = (was
-      ? 'Move <b>' + esc(l.name || 'this lead') + '</b> from ' + esc(nameOf(was)) + ' to <b>' + esc(nameOf(sel.value)) + '</b>?'
-      : 'Give <b>' + esc(l.name || 'this lead') + '</b> to <b>' + esc(nameOf(sel.value)) + '</b>?') +
-    '<div style="display:flex;gap:6px;margin-top:6px">' +
-    '<button type="button" class="btn btn-primary btn-sm" data-lmove>Move</button>' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-lkeep>Keep</button></div>';
-  wrap.appendChild(box);
-});
-document.addEventListener('click', e => {
-  const keep = e.target.closest('[data-lkeep]');
-  const move = e.target.closest('[data-lmove]');
-  if (!keep && !move) return;
-  const box = (keep || move).closest('.lead-ask');
-  const sel = box && box.parentElement.querySelector('[data-own]');
-  if (!sel) return;
-  if (keep) { sel.value = sel.dataset.was || ''; box.remove(); return; }
-  move.disabled = true; move.textContent = 'Moving…';
-  setOwner(Number(sel.dataset.own), sel.value);
-});
+window.GlvWhere = async function () {
+  try { const r = await api('GET', '/api/staff/leads'); SUM = r.summary; PEOPLE = r.counsellors || PEOPLE; bars(); }
+  catch (e) { /* the tab stays empty */ }
+};
 
 /* A lead arriving while somebody is looking at the book should appear in it. */
-connectLive({ chat: () => load() });
+connectLive({ chat: () => { if (window.GlvLeads) GlvLeads.reload(); } });
 
-/* Through staffBoot, for the same reason the blog screen now is: without it
-   the name and the role in the sidebar are never filled in — the page keeps
-   whatever was baked into its markup — and somebody whose password must be
-   changed reaches a working screen instead of the screen that makes them
-   change it. */
+/* Through staffBoot, so the sidebar name, the role and the must-change
+   password screen all work as on every other staff screen. */
 staffBoot(async me => {
   ROLE = (me && me.user && me.user.role) || '';
-  await load();
-  /* Patch 221: a notification, the command centre and the Leads command
-     centre all link to leads.html?lead=<id> — open that lead. */
-  const want = Number(new URLSearchParams(location.search).get('lead') || 0);
-  if (want) { try { await open_(want); } catch (e) { toast(e.message); } }
+  try { const r = await api('GET', '/api/staff/leadbook?page=1'); PEOPLE = r.people || []; } catch (e) { /* the form lists "Me" */ }
+  if (window.GlvLeads) await GlvLeads.start(me);
 });
 
 

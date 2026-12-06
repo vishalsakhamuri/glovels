@@ -477,29 +477,31 @@ function listen(cookie) {
         await pg.screenshot({ path: path.join(SHOTS, 'spam-' + p + '.png'), fullPage: false });
         check('/' + p + ' draws after the floods with no script error', errs.length === 0 && Date.now() - t1 < 10000, errs.join(' | ').slice(0, 120));
       }
-      /* the Archive-shown button on the Leads page, as the administrator */
+      /* Patch 346: there is no "archive everything shown" any more. Spam is
+         ticked (a page at a time with the box in the header) and archived
+         with a reason; Undo is there for a slip. */
       await pg.goto(BASE + '/leads', { waitUntil: 'domcontentloaded' });
-      await pg.waitForSelector('#leadRows tr', { timeout: 8000 });
-      const btn = await pg.$('#archiveShown');
-      check('the administrator sees "Archive shown" on the Leads page', !!btn && !(await btn.isHidden()));
+      await pg.waitForSelector('#lbRows tr[data-row]', { timeout: 8000 });
+      check('the Leads page has no "Archive shown" button (patch 346)', !(await pg.$('#archiveShown')) && !/Archive shown/.test(await pg.textContent('main')));
       await pg.fill('#fQ', 'Chat Bot');
-      await wait(400);
-      const label = await pg.$eval('#archiveShown', el => el.textContent);
-      check('…counting what the filters show', /Archive shown \(\d+\)/.test(label) && Number(/\((\d+)\)/.exec(label)[1]) >= 400, label);
-      pg.on('dialog', d => d.accept('spam'));
-      await pg.click('#archiveShown');
+      await wait(1500);
+      const before = (await call('/api/staff/leads?archived=1', { headers: { Cookie: admin } })).body.leads.filter(l => /^Chat Bot/.test(l.name)).length;
+      await pg.check('#lbAll');
+      check('the header box ticks the page (15)', /15 selected/.test(await pg.textContent('#lbSel')), await pg.textContent('#lbSel'));
+      await pg.click('#lbSelArch'); await wait(400);
+      await pg.click('.lbdlg input[value=spam]'); await pg.click('.lbdlg [data-go]');
       await wait(2500);
       await pg.screenshot({ path: path.join(SHOTS, 'spam-leads-after-archive.png') });
       const after = (await call('/api/staff/leads?archived=1', { headers: { Cookie: admin } })).body;
-      check('one press archives every chat-bot lead', after.leads.filter(l => /^Chat Bot/.test(l.name)).length >= 400, after.leads.filter(l => /^Chat Bot/.test(l.name)).length + ' archived');
+      check('a ticked page of chat-bot leads is archived as spam', after.leads.filter(l => /^Chat Bot/.test(l.name)).length === before + 15, before + ' \u2192 ' + after.leads.filter(l => /^Chat Bot/.test(l.name)).length);
       const kctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       const [kn, kv] = kavya.split('=');
       await kctx.addCookies([{ name: kn, value: kv, domain: 'localhost', path: '/' }]);
       const kp = await kctx.newPage();
       await kp.goto(BASE + '/leads', { waitUntil: 'domcontentloaded' });
-      await kp.waitForSelector('#leadRows', { timeout: 8000 });
+      await kp.waitForSelector('#lbRows', { timeout: 8000 });
       await wait(1000);
-      check('a counsellor does not see the bulk Archive button', await kp.$eval('#archiveShown', el => el.hidden));
+      check('a counsellor has no bulk Archive either', !(await kp.$('#archiveShown')));
     }
   } catch (e) {
     bad.push('the suite died: ' + (e && e.stack || e));

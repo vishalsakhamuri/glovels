@@ -12685,12 +12685,16 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
    * makes "how many follow-ups" a real number rather than a feeling.
    */
 
-  const LEAD_STATUS = ['new', 'contacted', 'following', 'converted', 'lost'];
+  /* Patch 346: 'interested' is a stage of the new Leads page. */
+  const LEAD_STATUS = ['new', 'contacted', 'following', 'interested', 'converted', 'lost'];
   /* The reasons a lead does not convert, as a list rather than free text —
      free text cannot be counted, and counting them is the point. `other`
      carries the note. */
   const LOST_REASONS = ['budget', 'went-elsewhere', 'deferred', 'not-eligible',
-    'no-response', 'changed-plan', 'other'];
+    'no-response', 'changed-plan', 'other',
+    /* Patch 346: the close reasons of the new Leads page — kept as they are
+       when a lead is saved through these older routes. */
+    'other-consultant', 'later-intake', 'wrong-number'];
 
   const destName = v => { const c = ISO_COUNTRIES.byCode(v); return c && /^[A-Z]{2}$/.test(String(v || '')) ? c.name : String(v || ''); };
   /* Patch 266: one line from a profile — "Germany · Master's · Computer
@@ -13118,7 +13122,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         inSla: SLA_ON && rs.length ? Math.round(100 * rs.filter(m => m <= S.firstMins).length / rs.length) : null,
         conversions: conv, rate: mine.length ? Math.round(1000 * conv / mine.length) / 10 : null,
         /* Patch 294: where each of their leads stands, and the follow-ups made. */
-        fresh: st('new'), working: st('contacted') + st('following'), lost: st('lost'),
+        fresh: st('new'), working: st('contacted') + st('following') + st('interested'), lost: st('lost'),
         noFollowUp: mine.filter(e => isOpen(e) && !((counts[String(e.id)] || {}).n) && !firstTouch.has(Number(e.id))).length,
         followUps: tb.all, followUpsWeek: tb.week,
         devices: p.id ? db.countPushSubscriptions(p.id) : null,
@@ -13161,7 +13165,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         .slice(0, 300).map(e => card(e, { lostReason: e.lost_reason || '', followUps: (counts[String(e.id)] || {}).n || 0 })),
       wonAll: won.slice(0, 300).map(e => card(e, { convertedOn: convDay(e) })),
       totals: { leads: book.length, fresh: book.filter(e => String(e.status || 'new') === 'new').length,
-        working: book.filter(e => ['contacted', 'following'].includes(String(e.status))).length,
+        working: book.filter(e => ['contacted', 'following', 'interested'].includes(String(e.status))).length,
         converted: won.length, lost: book.filter(e => String(e.status) === 'lost').length,
         unassigned: book.filter(e => isOpen(e) && !e.owner_id).length },
       won: won.filter(e => convDay(e) >= monthStart).slice(0, 60).map(e => card(e, { convertedOn: convDay(e) })),
@@ -13675,6 +13679,15 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       password: password || '',
     } };
   }
+
+  /* Patch 346: the Leads page as a daily work queue — stages, Log contact,
+     comments and history, close reasons, archive with reasons and Undo.
+     server/leadbook.js; the routes above stay for Leads command. */
+  const LEADBOOK = require('./leadbook.js')({
+    db, route, json, readJson, leadsOnly, enqRef, convertLead, live, DAYS, url, canMarket, profileLine,
+    responded: (row, who, how) => leadResponded(row, who, how),
+    countryCode: v => { const d = String(v || '').trim(); return d.length === 2 ? d.toUpperCase() : ((ISO_COUNTRIES.byName(d) || {}).code || ''); },
+  });
 
   route('POST', /^\/api\/staff\/lead\/(\d+)\/convert$/, leadsOnly(async (req, res, s, m) => {
     const e = db.enquiryById(Number(m[1]));
@@ -17571,6 +17584,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           subject: { studentId: st.id }, at: c.created_at });
       });
     } catch (e) { /* no mentions */ }
+    /* Patch 346: and on a lead, until they open its history. */
+    try { LEADBOOK.mentionAlerts(s).forEach(a => list.unshift(a)); } catch (e) { /* no mentions */ }
     /* Round 178 (BUG-095): ONE ENTRY PER STUDENT. 77 alerts read as a flat
        list, up to nine for one student. `groups` folds them: one per student
        (or lead), its most urgent alert first and the rest behind "+N more";

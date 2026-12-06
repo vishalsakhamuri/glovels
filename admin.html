@@ -1956,6 +1956,15 @@ select.assign.none:hover{border-color:#a5342b}
         <div id="s7MigOut"></div>
       </div>
     </div>
+    <!-- Patch 346: the one-off move of the leads to the five stages, dry run first. -->
+    <div class="p-sec" id="lbMig">
+      <div class="p-sec-head"><h2>Leads: new stage list (5 stages)</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="lbDry" style="margin-left:auto">Run the dry run</button></div>
+      <div class="p-card">
+        <p style="margin:0;font-size:12.8px;line-height:1.65;color:var(--navy-800)">The Leads page already reads the old statuses as the new stages. Moving the leads stores them: Followed up becomes Contacted, closed leads keep their reason (or "Other"), notes on leads become comments, logged calls become contacts, and archived leads get the reason "Not recorded". No lead is deleted and nobody is messaged. Run the dry run first &mdash; nothing changes until you press <b>Move the leads</b>.</p>
+        <div id="lbMigOut"></div>
+      </div>
+    </div>
     <div class="p-sec">
       <div class="p-sec-head"><h2>Go-live readiness</h2>
         <button type="button" class="btn btn-ghost btn-sm" id="glRefresh" style="margin-left:auto">Check again</button></div>
@@ -5991,6 +6000,30 @@ if (location.protocol === 'file:') {
     };
   }
   dry.onclick = function () { dry.disabled = true; out.innerHTML = '<p style="margin:10px 0 0;font-size:12.6px">Working it out…</p>'; get('GET').then(paint).catch(function (e) { out.innerHTML = '<p style="color:#a8343a">' + esc(e.message) + '</p>'; }).then(function () { dry.disabled = false; }); };
+})();
+</script>
+<script>
+/* Patch 346: the move of the leads to the five stages — dry run, then confirm. */
+(function () {
+  var dry = document.getElementById('lbDry'), out = document.getElementById('lbMigOut');
+  if (!dry || !out) return;
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var get = function (m, b) { return fetch('/api/staff/leadbook/migration', { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not available'); return j; }); }); };
+  function paint(j) {
+    if (j.moved != null) { out.innerHTML = '<p style="margin:12px 0 0;font:700 13px var(--sans)">Done: ' + j.moved + ' lead' + (j.moved === 1 ? '' : 's') + ' moved' + (j.failed ? ' \u00b7 ' + j.failed + ' could not be moved' : '') + '.</p>'; return; }
+    out.innerHTML = '<p style="margin:12px 0 8px;font:700 13px var(--sans)">' + (j.toMove ? j.toMove + ' of ' + j.total + ' leads would move' : 'Every lead is already on the new list')
+        + (j.notesToComments ? ' \u00b7 ' + j.notesToComments + ' notes would become comments' : '') + (j.callsToContacts ? ' \u00b7 ' + j.callsToContacts + ' calls would become contacts' : '') + '</p>'
+      + (j.lines.length ? '<table class="p-table" style="width:100%;font-size:12.6px"><thead><tr><th style="text-align:left">Today \u2192 new</th><th style="text-align:right">Leads</th></tr></thead><tbody>'
+        + j.lines.map(function (c) { return '<tr><td>' + esc(c.what) + '</td><td style="text-align:right">' + c.n + '</td></tr>'; }).join('') + '</tbody></table>' : '')
+      + (j.toMove ? '<p style="margin:14px 0 0"><button type="button" class="btn btn-sm" id="lbGo">Move the leads</button></p>' : '');
+    var go = document.getElementById('lbGo');
+    if (go) go.onclick = function () {
+      if (!confirm('Move ' + j.toMove + ' leads to the new stage list now? Each gets one history line. No lead is deleted or messaged.')) return;
+      go.disabled = true;
+      get('POST', { confirm: true }).then(paint).catch(function (e) { go.disabled = false; alert(e.message); });
+    };
+  }
+  dry.onclick = function () { dry.disabled = true; out.innerHTML = '<p style="margin:10px 0 0;font-size:12.6px">Working it out\u2026</p>'; get('GET').then(paint).catch(function (e) { out.innerHTML = '<p style="color:#a8343a">' + esc(e.message) + '</p>'; }).then(function () { dry.disabled = false; }); };
 })();
 </script>
 </body>
