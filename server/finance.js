@@ -622,7 +622,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
       fx: fxOf(inv), adjust: Number(inv.adjust) || 0,
       /* the rate the money actually came at, once it has: received ÷ invoiced */
       fxRealised: inv.fx_currency && Number(inv.adjust) && Number(inv.fx_gross) ? Math.round(dueOf(inv) / Number(inv.fx_gross) * 10000) / 10000 : 0,
-      status: inv.status, paid, outstanding: inv.status === 'cancelled' ? 0 : Math.max(0, dueOf(inv) - paid),
+      by: inv.by_name || '', status: inv.status, paid, outstanding: inv.status === 'cancelled' ? 0 : Math.max(0, dueOf(inv) - paid),
       state: inv.status === 'cancelled' ? 'cancelled' : paid >= dueOf(inv) ? 'paid' : paid > 0 ? 'part' : (inv.due_date && inv.due_date < today() ? 'overdue' : 'unpaid') };
   };
   function invoices(company, q) {

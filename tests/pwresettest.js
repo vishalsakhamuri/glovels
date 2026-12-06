@@ -49,6 +49,8 @@ const stamp = Date.now();
   /* Patch 327: from the student's own file (the roster on Organisation is gone). */
   await page.goto(BASE + '/counsellor.html?student=' + made.person.id + '&tab=file', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3500);
+  /* Patch 347: they sit in the Account menu on the band. */
+  await page.click('#sfAcct');
   check('the file offers an admin a way to reset their password', await page.isVisible('#pwReset'));
   check('and to send a sign-in link, and to close the file', await page.isVisible('#inviteLink') && await page.isVisible('#fileState'));
   await page.click('#pwReset');
@@ -58,6 +60,7 @@ const stamp = Date.now();
     (note || '').replace(/\s+/g, ' ').slice(0, 80));
   const fresh = (await page.textContent('#pwOut code').catch(() => '')).trim();
   check('the new password is on the screen to read out', !!fresh && fresh.length > 6, fresh);
+  if (!(await page.isVisible('#inviteLink'))) await page.click('#sfAcct');
   await page.click('#inviteLink');
   await page.waitForTimeout(1500);
   check('the sign-in link is sent, or shown to copy', /Emailed to|Send them this link/.test(await page.textContent('#pwOut')));

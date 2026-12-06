@@ -779,6 +779,14 @@ function sqliteDriver(file) {
    "ALTER TABLE lead_notes ADD COLUMN seen_by TEXT NOT NULL DEFAULT '[]'",
    "ALTER TABLE lead_notes ADD COLUMN from_dup TEXT NOT NULL DEFAULT ''",
    "ALTER TABLE lead_notes ADD COLUMN deleted_at TEXT",
+   /* Patch 347: a query on a document file carries a reason and a message
+      the student reads on their Documents screen and in the email. */
+   "ALTER TABLE documents ADD COLUMN query_reason TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE documents ADD COLUMN query_msg TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE documents ADD COLUMN query_by TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE documents ADD COLUMN query_at TEXT NOT NULL DEFAULT ''",
+   /* Patch 347: "Uploaded by <name>" on a file the office put up. */
+   "ALTER TABLE documents ADD COLUMN uploaded_name TEXT NOT NULL DEFAULT ''",
    `CREATE TABLE IF NOT EXISTS lead_changes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       by_id INTEGER,
@@ -2104,6 +2112,11 @@ function open(dir) {
       return db.run('UPDATE documents SET status = ?, verdict = ? WHERE student_id = ? AND id = ?',
         st, verdict, Number(studentId), Number(docId));
     },
+    /** Patch 347: why a file was queried, and what the student was told. */
+    setFileQuery: (studentId, docId, q) => db.run('UPDATE documents SET query_reason = ?, query_msg = ?, query_by = ?, query_at = ? WHERE student_id = ? AND id = ?',
+      String(q.reason || ''), String(q.message || ''), String(q.by || ''), String(q.at || ''), Number(studentId), Number(docId)),
+    setFileUploader: (studentId, docId, name) => db.run('UPDATE documents SET uploaded_name = ? WHERE student_id = ? AND id = ?',
+      String(name || '').slice(0, 80), Number(studentId), Number(docId)),
     /** The derived status of ONE slot from its rows (see setFileState). */
     slotStatus,
     /** Patch 177 (item 12): is this student's file open (active, not agency-closed)? */
@@ -2176,6 +2189,9 @@ function open(dir) {
        route that omits it is the student's own upload, and a caller who forgets
        gets the answer that grants nothing. */
     addDocument(studentId, key, filename, storedName, bytes, who) {
+      /* Patch 347: a new copy answers the query on the old one — the reason
+         and the message leave the Documents screen (Activity keeps them). */
+      try { db.run("UPDATE documents SET query_reason = '', query_msg = '' WHERE student_id = ? AND doc_key = ? AND status = 'rescan'", Number(studentId), String(key)); } catch (e) { /* an older database */ }
       db.run(`INSERT INTO documents
                 (student_id, doc_key, filename, stored_name, bytes, status, uploaded_at, uploaded_by)
               VALUES (?, ?, ?, ?, ?, 'wait', ?, ?)`,

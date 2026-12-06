@@ -183,9 +183,12 @@ const login = async (email) => {
       (await p.textContent('#dList')).slice(0, 140));
     /* the counsellor's file: the missing documents, by name, under the tiles */
     await p.goto('http://localhost:' + PORT + '/counsellor.html?student=' + sid); await p.waitForTimeout(2500);
-    const need = (await p.$('.docneed')) ? await p.textContent('.docneed') : '';
-    check('the student file lists the required documents still needed', /still needed/.test(need)
-      && missing.every(d => need.includes(d.name)), need.slice(0, 200));
+    /* Patch 347: the required group lists every one, Missing — required. */
+    await p.click('#sfdF [data-f="req"]').catch(() => {}); await p.waitForTimeout(300);
+    const need = await p.textContent('#sfdList [data-g="req"].sfd-g').catch(() => '');
+    const keys = await p.$$eval('#sfdList [data-g="req"].sfd-g .sfd-row', rs => rs.map(r => r.dataset.dockey));
+    check('the student file lists the required documents still needed', /not uploaded/.test(need)
+      && missing.every(d => keys.includes(d.key)), need.slice(0, 200));
     check('the page has no script errors', errs.length === 0, errs.join(' | '));
     const shot = await p.screenshot({ path: '/tmp/appcount.png' });
     await br.close();

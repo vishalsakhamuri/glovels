@@ -69,22 +69,26 @@ const login = async (email) => {
 
     await p.goto('http://localhost:' + PORT + '/' + href); await p.waitForTimeout(3000);
     check('the link opens Their file, not the conversation', (await p.getAttribute('.tab[data-t="file"]', 'aria-selected')) === 'true');
-    const marked = await p.$eval('#docs .docgroup[data-dockey="' + row.docKey + '"]', el => ({ shadow: el.style.boxShadow, top: el.getBoundingClientRect().top, h: innerHeight }));
-    check('with that document outlined', /rgb|#1a4fb4/.test(marked.shadow), JSON.stringify(marked));
-    check('and scrolled into view', marked.top > -50 && marked.top < marked.h, JSON.stringify(marked));
-    const order = await p.$$eval('#docs .docgroup', a => a.map(li => (li.querySelector('.st') || {}).textContent || ''));
-    const firstDone = order.findIndex(t => /Accepted/.test(t));
+    /* Patch 347: the documents are one list with filters; the row asked for
+       is opened (group and filter) and outlined for a moment. */
+    const flashed = await (async () => { for (let i = 0; i < 40; i++) { if (await p.$('#sfdList .sfd-row.flash[data-dockey="' + row.docKey + '"]')) return true; await p.waitForTimeout(100); } return false; })();
+    const marked = await p.$eval('#sfdList .sfd-row[data-dockey="' + row.docKey + '"]', el => ({ top: el.getBoundingClientRect().top, h: innerHeight }));
+    check('with that document outlined', flashed, JSON.stringify(marked));
+    await p.waitForTimeout(900);
+    const marked2 = await p.$eval('#sfdList .sfd-row[data-dockey="' + row.docKey + '"]', el => ({ top: el.getBoundingClientRect().top, h: innerHeight }));
+    check('and scrolled into view', marked2.top > -50 && marked2.top < marked2.h, JSON.stringify(marked2));
+    const order = await p.$$eval('#sfdList .sfd-row:not([hidden])', a => a.map(li => (li.querySelector('.sfd-st') || {}).textContent || ''));
+    const firstDone = order.findIndex(t => /Verified/.test(t));
     check('documents in review are listed before the accepted ones', order.length > 0 && /In review/.test(order[0])
       && (firstDone < 0 || order.slice(firstDone).every(t => !/In review/.test(t))), order.join(' | '));
-    const strip = (await p.$('.doccheck')) ? await p.textContent('.doccheck') : '';
-    check('a strip says how many are waiting to be checked, by name', new RegExp(waitKeys.length + ' documents? (is|are) waiting to be checked').test(strip)
-      && (await p.$$('.doccheck [data-show-doc]')).length === waitKeys.length, strip.slice(0, 200));
-    /* from the conversation tab, the strip's button goes to the document */
+    const strip = await p.textContent('#sfPend').catch(() => '');
+    check('the pending line says how many are waiting to be checked, with Check the next file', new RegExp(waitKeys.length + ' documents? to check').test(strip)
+      && !!(await p.$('#sfPend [data-do="next"]')), strip.slice(0, 200));
+    /* from the conversation tab, the journey's Documents card goes to the documents */
     await p.click('.tab[data-t="chat"]'); await p.waitForTimeout(300);
-    const last = waitKeys[waitKeys.length - 1];
-    await p.click('.doccheck [data-show-doc="' + last + '"]'); await p.waitForTimeout(900);
-    check('the strip\'s button opens Their file on that document', (await p.getAttribute('.tab[data-t="file"]', 'aria-selected')) === 'true'
-      && /rgb|#1a4fb4/.test(await p.$eval('#docs .docgroup[data-dockey="' + last + '"]', el => el.style.boxShadow)));
+    await p.click('#sfJr [data-card="documents"]'); await p.waitForTimeout(900);
+    check('the Documents card opens Their file on the documents', (await p.getAttribute('.tab[data-t="file"]', 'aria-selected')) === 'true'
+      && await p.$eval('#sfh-docs', h => { const b = h.getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight; }));
     await p.screenshot({ path: '/tmp/doccheck.png' });
     /* "Open file" on any other row lands on Their file too */
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
@@ -94,11 +98,11 @@ const login = async (email) => {
     await p.goto('http://localhost:' + PORT + '/' + h2); await p.waitForTimeout(3000);
     check('and the file opens there, not on the conversation', (await p.getAttribute('.tab[data-t="file"]', 'aria-selected')) === 'true');
     check('with what is waiting at the top of the page, above the tabs',
-      await p.evaluate(() => { const a = document.querySelector('.doccheck'), b = document.querySelector('.tabs'); return !!a && !!b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; }));
+      await p.evaluate(() => { const a = document.querySelector('#sfPend .sf-pend'), b = document.querySelector('.tabs'); return !!a && !!b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; }));
     /* a file with nothing in review has no strip */
     for (const k of waitKeys) await call('/api/staff/student/' + sid + '/document/' + k, { method: 'POST', headers: H, body: { status: 'rescan' } });
     await p.goto('http://localhost:' + PORT + '/counsellor.html?student=' + sid); await p.waitForTimeout(2500);
-    check('with nothing in review there is no such strip', !(await p.$('.doccheck')));
+    check('with nothing in review the pending line no longer asks for a check', !/to check/.test(await p.textContent('#sfPend').catch(() => '')));
     const c2 = (await call('/api/staff/command', { headers: H })).body;
     check('and the board no longer lists the student under Documents to check',
       !(c2.queues.find(q => q.key === 'docs').rows || []).some(r => Number(r.studentId) === Number(sid)));

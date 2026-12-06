@@ -480,7 +480,7 @@ document cannot go out until it is replaced.`,
         p(`Your counsellor has looked at your <b>${esc(docName)}</b> and it needs to come again.`) +
         (why
           ? `<blockquote style="margin:0 0 16px;padding:13px 15px;background:#f7f5ef;border-left:3px solid #c0392b;
-              border-radius:0 8px 8px 0;font:400 14px/1.6 Helvetica,Arial,sans-serif;color:#0e1a24">${esc(why)}</blockquote>`
+              border-radius:0 8px 8px 0;font:400 14px/1.6 Helvetica,Arial,sans-serif;color:#0e1a24;white-space:pre-wrap">${esc(why)}</blockquote>`
           : p('The copy we have is not clear enough to send on.')) +
         button(siteUrl + '/documents', 'Upload a new copy') +
         p('Applications that need this document cannot go out until it is replaced.')),

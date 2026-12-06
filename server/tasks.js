@@ -642,6 +642,12 @@ function syncTasks(db, student, now) {
     if (w.title && String(row.title || '') !== w.title) {
       db.updateTask(row.id, { title: w.title });
     }
+    /* Patch 347: a file's steps now exist from the day it opens, often
+       before anybody is assigned. An open step nobody owned goes to the
+       counsellor the file is given to. */
+    if (owner && row.owner_id == null && !CLOSED.has(String(row.status))) {
+      db.updateTask(row.id, { ownerId: owner });
+    }
     if ((row.due_at || null) !== w.due.dueAt || String(row.due_basis) !== w.due.basis) {
       /* A new date is a new promise, so it can be missed again.
          breached_at means "the late notice for this date has gone out". It

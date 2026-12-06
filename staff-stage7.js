@@ -51,6 +51,8 @@
     var f = function (x) { return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); };
     return f(d) === f(new Date()) ? 'today' : f(d);
   };
+  /* Patch 347: the file page words a stage change its own way. */
+  function stageSaid(k) { return CFG.stageMsg ? CFG.stageMsg(stageLabel(k)) : stageLabel(k) + ' · saved to Activity'; }
   function stageLabel(k) { var s = (M.stages || []).find(function (x) { return x.key === k; }); return s ? s.label : k; }
   function stOf(stage, key) { var r = (M.statuses[stage] || []).find(function (x) { return x[0] === key; }); return r ? { key: r[0], label: r[1], color: r[2] } : null; }
   function pill(label, color) { return '<span class="s7pill c-' + esc(color) + '"><i></i>' + esc(label) + '</span>'; }
@@ -133,11 +135,11 @@
         disabled: skipped || (back && !r.canMoveBack), hint: skipped ? 'not in package' : back && !r.canMoveBack ? 'admin only' : '',
         go: function () {
           if (idx === r.stageIndex) return;
-          if (x.key === next) return send(s, '/stage', { to: x.key }, stageLabel(x.key) + ' · saved to Activity');
+          if (x.key === next) return send(s, '/stage', { to: x.key }, stageSaid(x.key));
           dialog(s, { title: back ? 'Move back to ' + x.label + '?' : 'Skip ahead to ' + x.label + '?', from: [r.stageLabel, 'grey'], to: [x.label, 'blue'],
             msg: back ? 'Moving a file back is for admins. The status restarts in that stage.' : 'This skips ' + (idx - r.stageIndex - 1) + ' stage' + (idx - r.stageIndex - 1 === 1 ? '' : 's') + '. The status restarts in ' + x.label + '.',
             fields: [{ k: 'reason', label: 'Reason', type: 'textarea', req: true }],
-            save: function (v) { return send(s, '/stage', { to: x.key, reason: v.reason }, x.label + ' · saved to Activity'); } });
+            save: function (v) { return send(s, '/stage', { to: x.key, reason: v.reason }, stageSaid(x.key)); } });
         } };
     });
     items.push({ sep: true });
@@ -161,7 +163,7 @@
       return { label: x[1], current: x[0] === r.status.key, hint: x[0] === ends ? 'ends the stage' : '',
         go: function () { return pickStatus(s, x[0]); } };
     });
-    if (S.auto && r.status.source === 'override') { items.push({ sep: true }); items.push({ label: 'Return to automatic', go: function () { return send(s, '/stage-status', { status: 'auto' }, 'Status returned to automatic · saved to Activity'); } }); }
+    if (S.auto && r.status.source === 'override') { items.push({ sep: true }); items.push({ label: CFG.autoLabel || 'Return to automatic', go: function () { return send(s, '/stage-status', { status: 'auto' }, 'Status returned to automatic · saved to Activity'); } }); }
     openMenu(btn, items, S.auto ? 'Automatic — Glovels fills this in from ' + S.from + '. Picking a status here overrides it and is recorded.' : '');
   }
 
@@ -174,7 +176,7 @@
     if (S.auto) {
       if (key === r.status.key && r.status.source !== 'override') return;
       var f = [{ k: 'reason', label: 'Reason for overriding', type: 'textarea', req: true }];
-      if (key === M.ends[stage] && nextKey) f.push({ k: 'move', type: 'check', label: 'Move to the next stage · ' + stageLabel(nextKey), checked: true });
+      if (key === M.ends[stage] && nextKey) f.push({ k: 'move', type: 'check', label: 'Move to the next stage · ' + stageLabel(nextKey), checked: CFG.moveDefault !== false });
       return dialog(s, { title: 'Override the automatic status?', from: from, to: to, msg: 'Glovels fills this in from ' + S.from + '. Your choice stays until you return it to automatic.', fields: f,
         save: function (v) { return send(s, '/stage-status', { status: key, reason: v.reason, moveToNextStage: !!v.move }, saved); } });
     }
@@ -192,7 +194,7 @@
       save: function (v) { return go({ details: { progId: v.progId, deadline: v.deadline }, note: v.note }); } });
     if (stage === 'offers' && key === 'accepted') {
       var f2 = [uni, note];
-      if (nextKey) f2.push({ k: 'move', type: 'check', label: 'Move to stage 7 · Visa', checked: true });
+      if (nextKey) f2.push({ k: 'move', type: 'check', label: 'Move to stage 7 · Visa', checked: CFG.moveDefault !== false });
       return need({ title: 'Offer accepted', fields: f2, msg: nextKey ? 'The chosen university is marked as the offer taken; any other open offer is marked withdrawn.' : 'The package ends here — close the file as Completed from the Closed list.',
         save: function (v) { return go({ details: { progId: v.progId }, note: v.note, moveToNextStage: nextKey ? !!v.move : false }); } });
     }
@@ -298,5 +300,8 @@
     ready: function () { return !!M; },
     stageCell: stageCell, statusCell: statusCell, register: function (s) { ROWS[s.id] = s; },
     stageLabel: function (k) { return M ? stageLabel(k) : k; },
+    /* Patch 347: the file's "Move to <next stage>" button. */
+    moveTo: function (id, key) { var s = ROWS[id]; if (!s || !s.stage7) return Promise.reject(new Error('Not ready')); return send(s, '/stage', { to: key }, stageSaid(key)); },
+    model: function () { return M; },
   };
 })();

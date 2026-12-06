@@ -83,7 +83,7 @@ const login = async (email) => {
     await p.click('#stuRows tr[data-stu="3"] td:not(.cbx) b'); await p.waitForTimeout(2500);
     check('the address still says student, so links keep working', /student=3/.test(p.url()), p.url());
     const t3 = await p.evaluate(() => document.body.innerText);
-    check('the file says applicant in the office\'s own labels', /Where this applicant stands/i.test(t3), (t3.match(/Where this .{0,30}/i) || [''])[0]);
+    check('the file says applicant in the office\'s own labels', /Upload for the applicant/i.test(t3), (t3.match(/Upload for the .{0,20}/i) || [''])[0]);
     check('an email address is left alone', /student@glovels\.com/.test(t3));
     await p.screenshot({ path: '/tmp/wording-file.png' });
     await p.click('[data-tab="conversation"], [data-tab="chat"], [data-t="conversation"]').catch(() => {});

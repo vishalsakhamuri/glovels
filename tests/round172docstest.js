@@ -235,38 +235,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   page.on('pageerror', e => errs.push(String(e)));
   page.on('dialog', d => d.accept());
   await page.goto(BASE + '/counsellor.html?student=' + SID, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#docs', { timeout: 15000 }).catch(() => {});
+  /* Patch 347: the documents are one list (staff-file.js); every file links
+     to its own address and has its own buttons. */
+  await page.waitForSelector('#sfdList', { timeout: 15000 }).catch(() => {});
   await page.click('.tab[data-t="file"]').catch(() => {});
+  await page.click('#sfdF [data-f="all"]').catch(() => {});
   await page.waitForTimeout(500);
   const ui = await page.evaluate(() => {
-    const groups = [...document.querySelectorAll('#docs .docgroup')];
-    return groups.map(g => ({ key: g.dataset.dockey, name: (g.querySelector('.docname') || {}).textContent,
-      links: [...g.querySelectorAll('a.docfilelink')].map(a => a.getAttribute('href')),
-      accept: g.querySelectorAll('[data-fverdict="ok"]').length,
-      query: g.querySelectorAll('[data-fverdict="rescan"]').length,
-      remove: g.querySelectorAll('[data-fremove]').length,
-      replace: g.querySelectorAll('input[data-freplace]').length }));
+    const groups = [...document.querySelectorAll('#sfdList .sfd-row')].filter(g => g.querySelector('.sfd-file[data-fileid]'));
+    return groups.map(g => ({ key: g.dataset.dockey, name: (g.querySelector('.sfd-doc b') || {}).textContent,
+      links: [...g.querySelectorAll('.sfd-files > .sfd-file a.sfd-fn')].map(a => a.getAttribute('href')),
+      accept: g.querySelectorAll('[data-sfa="accept"]').length,
+      query: g.querySelectorAll('[data-sfa="query"]').length,
+      remove: g.querySelectorAll('[data-sfa="remove"]').length,
+      replace: g.querySelectorAll('[data-sfa="replace"]').length,
+      undo: g.querySelectorAll('[data-sfa="undo"]').length }));
   });
   const gp = ui.find(g => g.key === 'provis') || {};
   ok('N17-02 screen: one block per document, its name as the heading',
     ui.length >= 3 && new Set(ui.map(g => g.key)).size === ui.length && gp.name && /provisional/i.test(gp.name), J(ui.map(g => g.key + ':' + g.name)));
   ok('N17-02 screen: every file in a block links to its own /document/<key>/file/<id>',
     (gp.links || []).length >= 2 && new Set(gp.links).size === gp.links.length && gp.links.every(h => /\/document\/provis\/file\/\d+$/.test(h)), J(gp.links));
-  ok('N17-02 screen: Remove and Replace on every file; Accept on the files not yet accepted',
-    gp.remove === gp.links.length && gp.replace === gp.links.length && gp.accept >= 1, J(gp));
+  /* Patch 347: a verified file has Replace and Undo accept (the spec), the others Remove. */
+  ok('N17-02 screen: Replace on every file; Remove on each file not verified, Undo accept on the verified one; Accept on the files not yet accepted',
+    gp.remove + gp.undo === gp.links.length && gp.replace === gp.links.length && gp.accept >= 1, J(gp));
   /* Accept a file from the screen. */
   const newRow = (await req('k', 'GET', '/api/staff/student/' + SID)).body.docs.find(d => d.key === 'english');
-  await page.click('[data-fverdict="ok"][data-fid="' + newRow.id + '"]').catch(e => errs.push('click ' + e.message));
+  await page.click('[data-sfa="accept"][data-fid="' + newRow.id + '"]').catch(e => errs.push('click ' + e.message));
   await page.waitForTimeout(900);
   const eng = (await req('k', 'GET', '/api/staff/student/' + SID)).body.docs.find(d => d.id === newRow.id);
   ok('N17-02 screen: Accept on a row accepts THAT file', eng && eng.verdict === 'ok' && eng.status === 'ok', J(eng));
   /* Live refresh: the student uploads while the counsellor has the file open. */
-  const countBefore = await page.$$eval('#docs .docfile', x => x.length);
+  const countBefore = await page.$$eval('#sfdList .sfd-file[data-fileid]', x => x.length);
   await upload('s', '/api/documents', { key: 'aps' }, 'aps-cert.pdf', pdf('APS'));
   let grew = false;
   for (let i = 0; i < 26 && !grew; i++) {
     await page.waitForTimeout(1000);
-    grew = (await page.$$eval('#docs .docfile', x => x.length)) > countBefore;
+    grew = (await page.$$eval('#sfdList .sfd-file[data-fileid]', x => x.length)) > countBefore;
   }
   ok('N17-02 screen: the list refreshes by itself when the student uploads (live, or the 20 s poll)', grew, countBefore);
   ok('N17-02 screen: no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));

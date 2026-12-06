@@ -306,7 +306,7 @@ const VISA_REQ = ['visa-offer', 'visa-funds', 'visa-insurance', 'visa-form', 'vi
       await sel.scrollIntoViewIfNeeded().catch(() => {});
       await sel.selectOption('3');
       await cp.waitForTimeout(1800);
-      const toast = await cp.$eval('#toast', e => e.textContent).catch(() => '');
+      const toast = await cp.$eval('#sfToast', e => e.textContent).catch(() => '') || await cp.$eval('#toast', e => e.textContent).catch(() => '');
       ok('6 UI: the screen says "Someone else changed this — reloaded"', /Someone else changed this/.test(toast), toast);
       apps = (await caseOf(C.sid)).apps || {};
       ok('6 UI: …and the other person’s save stood (stage 4, their note)', Number((apps[P2.id] || {}).stage) === 4 && /other counsellor/.test((apps[P2.id] || {}).note || ''), J(apps[P2.id]));

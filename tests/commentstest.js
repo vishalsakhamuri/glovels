@@ -195,7 +195,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await until(async () => await page.evaluate(() => { const t = document.querySelector('.tab[data-t="comments"]'); return t && t.getAttribute('aria-selected') === 'true'; }));
     check('CM-08: View all opens the file on Comments, newest first', /side-effect check/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.$$('#cmList .cm-item')).length === 3);
     check('CM-08: the cursor is in the box', await until(async () => await page.evaluate(() => document.activeElement && document.activeElement.id === 'cmText'), 3000));
-    check('the tab shows the count', (await page.textContent('#cmN')).trim() === '3');
+    /* Patch 347: the Comments tab carries no badge (spec, section 5). */
+    check('the Comments tab carries no badge', !(await page.$('#sfDeck .tab[data-t="comments"] .sf-badge')));
     const multi = await page.$$eval('#cmList .cm-text', t => t.map(x => x.innerText));
     check('CM-14: line breaks kept in the file', multi.some(t => /onerror=window.__x=1>\nsecond line\nthird line/.test(t)), JSON.stringify(multi).slice(0, 200));
     check('the typed HTML is shown, never run', await page.evaluate(() => window.__x === undefined) && /<img src=x/.test(multi.join('')));
@@ -204,7 +205,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.fill('#cmText', 'From the file @Kavya Menon');
     await page.click('#cmPost');
     await until(async () => /From the file/.test(await page.textContent('#cmList .cm-item:first-child')));
-    check('CM-09: post from the file — at the top, count updates', /From the file/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.textContent('#cmN')).trim() === '4');
+    check('CM-09: post from the file — at the top, count updates', /From the file/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.$$('#cmList .cm-item')).length === 4);
     check('the @name is highlighted', /Kavya Menon/.test(await page.textContent('#cmList .cm-item:first-child .cm-at')));
     await page.click('#cmList .cm-item:first-child [data-cmdel]');
     await until(async () => await page.isVisible('#cmUndo'));

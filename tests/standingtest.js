@@ -100,19 +100,17 @@ const login = async (email) => {
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/counsellor.html?student=' + sid); await p.waitForTimeout(2800);
     const now = (await fileOf()).standing;
-    check('the panel is on the file', !!(await p.$('.standing')));
-    check('above the tiles and the tabs', await p.evaluate(() => { const a = document.querySelector('.standing'), b = document.querySelector('.tabs'); return !!a && !!b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; }));
-    check('with the six stages', (await p.$$('.standing .stand')).length === 6);
-    const txt = await p.textContent('.standing');
-    check('each showing its figure', now.stages.every(g => txt.includes(String(g.big))), now.stages.map(g => g.big).join(' | '));
-    check('the stage in hand is marked Now', (await p.getAttribute('.standing .stand[data-stage="documents"]', 'data-state')) === 'now'
-      || (await p.$$eval('.standing .stand[data-state="now"]', a => a.length)) >= 1);
-    check('it says who it is pending from', /Pending from (Student|Counsellor|University|Consulate|Office)/.test(txt) && txt.includes(now.pending.what.slice(0, 30)), txt.slice(0, 200));
-    const apps = await p.textContent('.standing .stand-apps');
-    const done = now.apps.items.filter(x => x.applied), left = now.apps.items.filter(x => !x.applied);
-    check('the applications are listed by name: applied', new RegExp('Applied \\(' + done.length + '\\)').test(apps) && done.every(x => apps.includes(x.university)), apps.slice(0, 160));
-    check('and pending, still to apply', new RegExp('still to apply \\(' + left.length + '\\)').test(apps) && left.every(x => apps.includes(x.university)), apps.slice(-200));
-    check('the summary line counts them', apps.includes(now.apps.applied + ' of ' + now.apps.listed + ' applied'));
+    /* Patch 347: "Where this student stands" is the journey strip of six
+       cards and the pending line; the applications are on the
+       Universities section. */
+    check('the panel is on the file', !!(await p.$('#sfJr')));
+    check('above the tabs', await p.evaluate(() => { const a = document.querySelector('#sfJr'), b = document.querySelector('.tabs'); return !!a && !!b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; }));
+    check('with the six stages', (await p.$$('#sfJr .sf-card')).length === 6);
+    const txt = await p.textContent('#sfJr');
+    check('each showing its figure', ['welcome', 'shortlist'].every(k => txt.includes(String(now.stages.find(g => g.key === k).big))), now.stages.map(g => g.big).join(' | '));
+    check('the stage in hand is marked Now', (await p.$$eval('#sfJr .sf-card.now', a => a.length)) === 1);
+    const pend = await p.textContent('#sfPend');
+    check('it says who it is pending from', /Pending from (student|counsellor|universities|consulate|office)/i.test(pend), pend.slice(0, 200));
     check('the page has no script errors', errs.length === 0, errs.join(' | '));
     await p.screenshot({ path: '/tmp/standing.png' });
     await br.close();

@@ -1706,6 +1706,11 @@ function card(d) {
             ? '<span class="dsize fstate bad" style="color:#b42318;font-weight:600">' + esc(f.stateSaid || 'Not accepted — not a PDF, photo or Word file') + '</span>'
             : f.state === 'ok' ? '<span class="dsize fstate ok" style="color:#1b7f4b;font-weight:600">' + esc(f.stateSaid || 'Verified copy') + '</span>'
             : f.state === 'rescan' ? '<span class="dsize fstate rescan" style="color:#8a6a1f;font-weight:600">' + esc(f.stateSaid || 'Scan asked') + '</span>'
+              /* Patch 347: what is wrong with it, in the counsellor's words. */
+              + (f.query && (f.query.reason || f.query.message)
+                ? '<span class="fquery" style="display:block;flex-basis:100%;margin:4px 0 2px;padding:8px 10px;border-radius:8px;background:#fbf3e3;border:1px solid #ecd9a8;color:#5c3d00;font-size:12.6px;line-height:1.5;white-space:pre-wrap">'
+                  + '<b>' + esc(f.query.reason || 'Your counsellor asked for another copy') + '</b>' + (f.query.message ? '<br>' + esc(f.query.message) : '') + '</span>'
+                : '')
             /* Patch 177 (item 4): an older copy a newer accepted file took over from. */
             : f.state === 'replaced' ? '<span class="dsize fstate replaced" style="color:var(--muted)">' + esc(f.stateSaid || 'Replaced by a newer accepted copy') + '</span>'
             : '') +

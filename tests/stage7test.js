@@ -332,14 +332,15 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
 
     /* The file */
     await page.goto(BASE + '/counsellor.html?student=' + id('QA-08') + '&tab=activity', { waitUntil: 'domcontentloaded' });
-    await until(async () => await page.$('#s7Card .s7btn') && await page.$('#s7Act .s7a li'));
-    check('ST-12 / SS-10: the file shows the Stage next to the name and "Status in Offers"', /Offers/.test(await page.textContent('#s7Head')) && /Status in Offers/.test(await page.textContent('#s7Card')) && /All rejected/.test(await page.textContent('#s7Card')));
+    /* Patch 347: the file draws the stage and status in its own bar. */
+    await until(async () => await page.$('#sfBar [data-s7status]') && await page.$('#s7Act .s7a li'));
+    check('ST-12 / SS-10: the file shows the Stage and "Status in Offers"', /Offers/.test(await page.textContent('#sfBar')) && /Status in Offers/.test(await page.textContent('#sfBar')) && /All rejected/.test(await page.textContent('#sfBar')));
     check('AC-01: the file’s Activity lists the stage and status changes, newest first', /Status changed in Offers/.test(await page.textContent('#s7Act .s7a li:first-child')) && /Change undone/.test(await page.textContent('#s7Act')));
-    await page.click('#s7Card [data-s7status]');
+    await page.click('#sfBar [data-s7status]');
     await until(async () => await page.$('.s7menu'));
     await page.click('.s7menu li[data-i="0"]');
-    await until(async () => /Waiting for decisions/.test(await page.textContent('#s7Card')));
-    check('SS-10: a change in the file shows there at once, with Undo', /Waiting for decisions/.test(await page.textContent('#s7Card')) && await until(async () => await page.isVisible('#s7Toast button'), 3000));
+    await until(async () => /Waiting for decisions/.test(await page.textContent('#sfBar')));
+    check('SS-10: a change in the file shows there at once, with Undo', /Waiting for decisions/.test(await page.textContent('#sfBar')) && await until(async () => await page.isVisible('#sfToast button'), 3000));
     B = await board();
     check('…and on the list', row('QA-08').stage7.status.label === 'Waiting for decisions');
     await page.screenshot({ path: '/tmp/stage7-file.png' });

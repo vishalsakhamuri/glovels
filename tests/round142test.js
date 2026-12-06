@@ -53,7 +53,9 @@ const page = async p => { const r = await fetch(BASE + p); let t = await r.text(
   /* Patch 161 (D17): one ratio — the required documents, the same the ring measures. */
   ok('the student screen leads with the required documents, the ring\'s own ratio', /required documents verified/.test(t));
   t = await page('/counsellor');
-  ok('the counsellor tile names a file sent back', /' sent back'/.test(t));
+  /* Patch 347: the tiles are gone; the document groups count the queried ones. */
+  t = await (await fetch(BASE + '/staff-file.js')).text();
+  ok('the counsellor\'s document counts name a file sent back (queried)', /' queried'/.test(t));
 
   /* 4. who a message is from — on the chat panel too */
   const email = 'r142' + stamp + '@ex.example';

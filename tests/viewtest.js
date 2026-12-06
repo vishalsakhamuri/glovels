@@ -129,7 +129,7 @@ const toCsv = rows => rows.map(r => r.map(c => {
   const fileTab = await page.$('.tab[data-t="file"]');
   if (fileTab) { await fileTab.click(); await page.waitForTimeout(900); }
 
-  const links = await page.$$eval('#docs a[href]',
+  const links = await page.$$eval('#sfdList a[href]',
     a => a.map(x => ({ href: x.getAttribute('href'), text: x.textContent.trim() })))
     .catch(() => []);
   ok(links.length > 0,

@@ -282,6 +282,9 @@ const SECRET = 'Answer within the day and use their name — ' + stamp;
   await cp.waitForTimeout(2600);
   await cp.locator('[data-open]').first().click();
   await cp.waitForTimeout(2400);
+  /* Patch 347: a file opens on Their file; the conversation is a tab. */
+  await cp.click('.tab[data-t="chat"]');
+  await cp.waitForTimeout(300);
 
   check('the counsellor sees it above the conversation it is about',
     await cp.isVisible('.guide'));

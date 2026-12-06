@@ -957,6 +957,21 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     };
   }
 
+  /* Patch 347: WHY A FILE WAS QUERIED. The counsellor picks a reason and a
+     message; the student reads both on their Documents screen and in the
+     email. A file queried before this release has neither. */
+  const QUERY_REASONS = {
+    unreadable: 'Unreadable, cut off or blurred', wrong: 'Wrong document uploaded', expired: 'Expired or out of date',
+    pages: 'Pages missing', name: 'Name does not match the passport', other: 'Something else',
+  };
+  const queryOf = d => ({ reasonKey: String(d.query_reason || ''), reasonLabel: QUERY_REASONS[String(d.query_reason || '')] || '',
+    message: String(d.query_msg || ''), by: String(d.query_by || ''), at: String(d.query_at || '') });
+  /* Patch 347: who may accept, query, upload, replace or remove a student's
+     document — an administrator, the student's own counsellor, or a country
+     admin for a student going to one of their countries (owner, 7 Dec:
+     "country admins also"). Anybody else who can open the file reads it. */
+  const docCanEdit = (s, id) => { const st = db.studentById(Number(id)); return !!st && (s.role === 'admin' || Number(st.counsellor_id) === Number(s.id) || db.inScope(s, st)); };
+  const DOC_NO = { error: 'You don\u2019t have permission to do that.' };
   /* Patch 172 (N17-02): the counsellor's Documents list — one row per FILE,
      oldest first, carrying the document it belongs to. */
   function staffDocRows(id) {
@@ -977,9 +992,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         current: curOf[String(d.doc_key)].has(Number(d.id)),
         id: d.id, key: d.doc_key, name: DOCSLOTS.nameOf(d.doc_key),
         file: d.filename, status: st.state === 'bad' ? 'bad' : d.status, at: d.uploaded_at, bytes: d.bytes,
-        by: String(d.uploaded_by || 'student'), verdict: String(d.verdict || ''),
+        by: String(d.uploaded_by || 'student'), byName: String(d.uploaded_name || ''), verdict: String(d.verdict || ''),
         state: st.state, stateSaid: st.said, bad: st.why,
         slot: slotOf(slots[String(d.doc_key)]),
+        /* Patch 347: the reason and message, while the file stands queried. */
+        query: String(d.status) === 'rescan' ? queryOf(d) : null,
       };
     });
   }
@@ -1138,6 +1155,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         /* Patch 172 (N17-02): the counsellor's word on THIS file — 'ok' is
            the verified copy, which the student cannot remove. */
         verdict: String(d.verdict || ''),
+        /* Patch 347: what the counsellor said when they queried it. */
+        query: String(d.status) === 'rescan' && String(d.query_reason || '')
+          ? { reason: QUERY_REASONS[String(d.query_reason)] || '', message: String(d.query_msg || ''), at: String(d.query_at || '') } : null,
       };
       const slot = docs[d.doc_key] || (docs[d.doc_key] = { files: [] });
       slot.files.push(one);
@@ -2142,6 +2162,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     } catch (e) { /* the account stands; the profile screen asks again */ }
     const claimed = db.claimOrders(s.id, email);
     seedMessages(s);
+    /* Patch 347: the file's steps exist from the day it opens — the welcome
+       call first — so Onboarding reads "from tasks" and the Tasks tab is not
+       empty for somebody nobody has opened yet. */
+    try { TASKS.syncTasks(db, s); } catch (e) { /* the account stands */ }
 
     /*
      * PATCH 266: A SIGN-UP IS A LEAD.
@@ -6650,6 +6674,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           status: t.status, note: t.note || '',
           over: TASKS.lateness(t, now),
           done: t.done_at ? String(t.done_at).slice(0, 10) : '',
+          /* Patch 347: "Call made <date> by <name>" on the file's journey. */
+          doneBy: t.done_by ? String((db.studentById(Number(t.done_by)) || {}).name || '') : '',
           derived: !!t.derived, why: t.derivedWhy || '',
           /* Round 177 (item 3): overtaken by the applications but not backed
              by the file — "Applications are at Submitted but 10 of 10
@@ -6684,6 +6710,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         if (s.role !== 'admin') db.markStaffNotesSeen(id, s.id);
         return notes.map(guideShape);
       })(),
+      /* Patch 347: the seven-stage row the Students list shows, so the file
+         and the list cannot disagree — last, after the
+         tasks above are brought up to date, so Onboarding reads them; and whether this person may act. */
+      stage7: (() => { try { return stgView(s, st, Date.now()); } catch (e) { return null; } })(),
+      canEdit: docCanEdit(s, id),
     });
   }));
 
@@ -7318,6 +7349,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (!db.canSee(s, id)) return json(res, 403, { error: 'That student is not assigned to you' });
       const st = db.studentById(id);
       if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student' });
+      if (!docCanEdit(s, id)) return json(res, 403, DOC_NO);
 
       /* Lower-cased for a checklist slot, whose keys are all lower case and
          whose screens send them that way. NOT for an application file: the
@@ -7427,6 +7459,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       }
       const added = db.addDocument(id, key, parsed.file.filename, stored, parsed.file.data.length,
         'staff');
+      if (added) { try { db.setFileUploader(id, added.id, s.name || ''); } catch (e) { /* the file stands */ } }
       /* Patch 177 (item 4): THIS row only — the other files in the slot keep
          their own states. */
       if (added && (ours || perApp || spare)) db.setFileState(id, added.id, 'ok');
@@ -7498,8 +7531,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         if (rec) landed = FILECHECK.stateOf(key, rec, legacyOk);
       } catch (e) { /* the default above */ }
       landed.said = landed.said || FILECHECK.STATE_SAID[landed.state] || '';
-      return json(res, 200, { key, name: parsed.file.filename,
-        status: landed.state, said: landed.said, verified: landed.state === 'ok' });
+      return json(res, 200, Object.assign({ key, name: parsed.file.filename,
+        status: landed.state, said: landed.said, verified: landed.state === 'ok' }, docFresh(s, id)));
     }));
 
   /* A student's file, to the person looking after them. The student's own
@@ -7564,6 +7597,22 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (f.err) return json(res, f.err[0], { error: f.err[1] });
       const file = path.join(uploadDir, String(f.id), f.rec.stored_name);
       if (!fs.existsSync(file)) return json(res, 404, { error: 'Not found' });
+      /* Patch 347: ?view=1 is the preview pane — a PDF or an image shown in
+         the page, with the staff session, sandboxed, never cached. Anything
+         else is still a download. */
+      const ext = String(f.rec.filename || '').toLowerCase().split('.').pop();
+      const VIEW = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+      if (/^(1|yes)$/.test(String((url.parse(req.url, true).query || {}).view || '')) && VIEW[ext]) {
+        res.writeHead(200, {
+          'Content-Type': VIEW[ext],
+          'Content-Disposition': disposition(f.rec.filename).replace(/^attachment/, 'inline'),
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+          /* An image is shown in a locked-down document. A PDF gets no
+             sandbox: the browser's own PDF viewer refuses to run inside one. */
+          ...(ext === 'pdf' ? {} : { 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" }),
+        });
+        return fs.createReadStream(file).pipe(res);
+      }
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': disposition(f.rec.filename),
@@ -7578,9 +7627,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     caseworkOnly(async (req, res, s, m) => {
       const id = Number(m[1]);
       if (!db.canSee(s, id)) return json(res, 403, { error: 'That student is not assigned to you' });
-      const rows = staffDocRows(id);
-      return json(res, 200, { docs: rows,
-        sig: rows.map(d => d.id + ':' + d.status + ':' + d.verdict).join(',') });
+      /* Patch 347: with the counts and the stage row, so the file page's
+         summary, pending line and journey follow a student's upload. */
+      const fresh = docFresh(s, id);
+      return json(res, 200, Object.assign(fresh, {
+        sig: fresh.docs.map(d => d.id + ':' + d.status + ':' + d.verdict).join(',') }));
     }));
 
   route('POST', /^\/api\/staff\/student\/(\d+)\/document\/([^/]+)\/file\/(\d+)\/verdict$/,
@@ -7588,9 +7639,20 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const f = staffFileOf(s, m);
       if (f.err) return json(res, f.err[0], { error: f.err[1] });
       const { id, key, rec } = f;
+      if (!docCanEdit(s, id)) return json(res, 403, DOC_NO);
       if (DOCSLOTS.APP_FILE.test(key)) return json(res, 422, { error: 'Application files are not accepted or queried.' });
       const b = await readJson(req);
       const verdict = b.status === 'ok' ? 'ok' : b.status === 'rescan' ? 'rescan' : '';
+      /* Patch 347: a query carries a reason (one of six) and a message, at
+         most 500 characters; "Something else" needs the message. */
+      let qReason = '', qMsg = '';
+      if (verdict === 'rescan' && b.reasonKey !== undefined) {
+        qReason = String(b.reasonKey || '');
+        if (!QUERY_REASONS[qReason]) return json(res, 400, { error: 'Choose what is wrong.', field: 'reasonKey' });
+        qMsg = typeof b.message === 'string' ? b.message.replace(/\r\n?/g, '\n').trim() : '';
+        if (qMsg.length > 500) return json(res, 422, { error: 'The message can be at most 500 characters.', field: 'message' });
+        if (qReason === 'other' && !qMsg) return json(res, 400, { error: 'Say what is wrong.', field: 'message' });
+      }
       const files = db.docsInKey(id, key);
       const prevSlot = slotOf(files);
       if (verdict === 'ok') {
@@ -7618,6 +7680,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         }
       } else {
         db.setFileState(id, rec.id, verdict === 'rescan' ? 'rescan' : 'wait');
+        if (verdict === 'rescan') db.setFileQuery(id, rec.id, { reason: qReason, message: qMsg, by: qReason ? (s.name || 'Staff') : '', at: qReason ? new Date().toISOString() : '' });
       }
       const now0 = db.docsInKey(id, key);
       const slot = slotOf(now0);
@@ -7631,7 +7694,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
          another file is waiting — the student still owes a copy). */
       if (verdict === 'rescan' && String(rec.status || '') !== 'rescan' && slot !== 'ok' && prevSlot !== 'ok' && !DOCSLOTS.ours(key)) {
         const what = DOCSLOTS.nameOf(key);
-        const why = str(b.note, 400);
+        /* Patch 347: the reason and the counsellor's message, when given. */
+        const why = qReason ? (QUERY_REASONS[qReason] + (qMsg ? ' — ' + qMsg : '') ) : str(b.note, 400);
         try {
           notice(id,
             'Your ' + what + ' needs another copy — "' + String(rec.filename).slice(0, 80) + '".'
@@ -7646,7 +7710,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
             .catch(() => {});
         }
       }
-      return json(res, 200, { ok: true, status: slot, verdict, fileId: rec.id, docs: staffDocRows(id) });
+      return json(res, 200, Object.assign({ ok: true, status: slot, verdict, fileId: rec.id }, docFresh(s, id)));
     }));
 
   route('DELETE', /^\/api\/staff\/student\/(\d+)\/document\/([^/]+)\/file\/(\d+)$/,
@@ -7654,10 +7718,23 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const f = staffFileOf(s, m);
       if (f.err) return json(res, f.err[0], { error: f.err[1] });
       const { id, key, rec } = f;
+      if (!docCanEdit(s, id)) return json(res, 403, DOC_NO);
       removeStaffFile(s, id, key, rec, 'removed a document file');
-      return json(res, 200, { ok: true, removed: rec.id, docs: staffDocRows(id) });
+      return json(res, 200, Object.assign({ ok: true, removed: rec.id }, docFresh(s, id)));
     }));
 
+  /* Patch 347: everything the file page redraws after a document action —
+     the files, the counts and the stage row — so it updates without a reload. */
+  function docFresh(s, id) {
+    const st = db.studentById(Number(id));
+    let readiness = null, visaReady = null, stage7 = null;
+    try { readiness = JOURNEY.readiness(db, id); } catch (e) { /* none */ }
+    try { visaReady = JOURNEY.visaReadiness(db, id); } catch (e) { /* none */ }
+    let standing = null;
+    try { standing = st ? standingOf(st, Date.now()) : null; } catch (e) { /* none */ }
+    try { stage7 = st ? stgView(s, st, Date.now()) : null; } catch (e) { /* none */ }
+    return { docs: staffDocRows(id), readiness, visaReady, stage7, standing };
+  }
   /* Out of the slot, kept, logged. If it was the only accepted copy and files
      remain, the document goes back to review. */
   function removeStaffFile(s, id, key, rec, what) {
@@ -7710,6 +7787,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     caseworkOnly(async (req, res, s, m) => {
       const id = Number(m[1]);
       if (!db.canSee(s, id)) return json(res, 403, { error: 'Not yours' });
+      if (!docCanEdit(s, id)) return json(res, 403, DOC_NO);
       const b = await readJson(req);
       /* THREE ANSWERS, not two. "In the status of the document, keep the
          options as in review, upload a scanned copy or accepted."

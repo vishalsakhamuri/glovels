@@ -62,11 +62,12 @@ const F='/tmp/visa-funds-'+stamp+'.pdf';
  await ops.waitForTimeout(3000);
  await ops.click('.tab[data-t="file"]');
  await ops.waitForTimeout(900);
+ await ops.click('#sfdList [data-sfa="group"][data-g="visa"][aria-expanded="false"]').catch(()=>{});
  check('the counsellor sees the visa file on their record',
    (await ops.textContent('#docs')).includes('visa-funds-'+stamp),
    (await ops.textContent('#docs')||'').replace(/\s+/g,' ').slice(0,90));
  /* Patch 172 (N17-02): Accept is per file now (data-fverdict="ok"). */
- const v=ops.locator('#docs li.docfile',{hasText:'visa-funds-'+stamp}).locator('[data-fverdict="ok"]');
+ const v=ops.locator('#docs .sfd-file',{hasText:'visa-funds-'+stamp}).locator('[data-sfa="accept"]');
  check('with a way to verify it',await v.count()>=1);
  await v.first().click();
  await ops.waitForTimeout(2200);

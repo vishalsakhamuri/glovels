@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate icon" href="/favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>/* Patch 271: Anton has one weight — never fake a bold of it. */@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/anton-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/anton-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}html{font-synthesis-weight:none}h1,h2,h3{letter-spacing:.012em!important}/* =============================================================================
    Glovels — Block 0: tokens + shared components
    Every block imports this. Nothing here is block-specific, so a button, card,
@@ -976,7 +976,8 @@ select.assign.none:hover{border-color:#a5342b}
 <!-- Patch 345: loaded before the page's own script, so the Stage and Status
      controls are always there when the list first draws (on a slow line the
      end-of-page script arrived after the list, and the cells stayed plain). -->
-<script src="/staff-stage7.js?v=345"></script>
+<script src="/staff-stage7.js?v=347"></script>
+<script src="/staff-file.js?v=347"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12.5c0 3.9-3.6 7-8 7-1 0-2-.2-2.9-.5L4.5 20.5l1.2-3.4A6.6 6.6 0 0 1 4 12.5c0-3.9 3.6-7 8-7s8 3.1 8 7Z"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 7.6"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.8 6.6 8.2 6 8.2-6"/></symbol><symbol id="i-google" viewBox="0 0 24 24"></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v6c0 4.4-3.1 7.9-7.5 9-4.4-1.1-7.5-4.6-7.5-9V6z"/><path d="M9 12.3l2.2 2.2L15.5 10"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.7 5.5 6 .9-4.3 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.3 10l6-.9z"/></symbol><symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 10.6V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.4"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16.5 14.5h.01"/></symbol><symbol id="i-plane" viewBox="0 0 24 24"><path d="M10.2 12.6 3 10.4l1-2 4.8.6 3.6-3.6 1.9.6-1.4 4.2 4.4.5 1.4-1.9 1.6.5-1.1 3 1.1 3-1.6.5-1.4-1.9-4.4.5 1.4 4.2-1.9.6-3.6-3.6-4.8.6-1-2z"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18"/></symbol><symbol id="i-wa" viewBox="0 0 24 24"><path d="M12 3.8a8 8 0 0 0-6.8 12.2L4 20.4l4.5-1.2A8 8 0 1 0 12 3.8Z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2 2 0 0 1 6 4h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 16H6a2 2 0 0 0-2 2"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol></defs></svg>
@@ -1300,6 +1301,9 @@ const api = async (method, path, body) => {
 
    Still not an alert(): nothing is blocked, and it leaves on its own. */
 function toast(msg, tone) {
+  /* Patch 347: on the student file, messages sit at the bottom-left for
+     2.5 seconds, clear of the header and the preview pane. */
+  if (window.GlvFile && document.getElementById('sfRoot')) return GlvFile.toast(msg, tone === 'bad');
   let t = $('#toast');
   if (!t) {
     t = document.createElement('div');
@@ -2017,7 +2021,10 @@ function row(s) {
       : (last.who === 'me' ? '' : last.auto ? 'Glovels: ' : (last.from && ME_NAME && last.from !== ME_NAME ? last.from + ': ' : 'You: '))
         + (last.body || 'sent a file').slice(0, 46))
     : 'No messages yet';
-  return '<button type="button" data-open="' + s.id + '" style="' +
+  /* Patch 347: the open student's row says where they are — "Documents to
+     check · Stage 2" — from the same stage row the file shows. */
+  const where = s.id === openId && window.GlvFile ? GlvFile.rowLine(s) : '';
+  return '<button type="button" data-open="' + s.id + '" title="' + esc(s.name) + '"' + (s.id === openId ? ' aria-current="true"' : '') + ' style="' +
     'display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;' +
     'border:0;border-bottom:1px solid var(--line);background:' +
       (s.id === openId ? 'var(--cream)' : 'transparent') + ';padding:12px 14px">' +
@@ -2030,6 +2037,7 @@ function row(s) {
         'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(preview) + '</span>' +
       /* F4 (8 Oct): the MAIN package, with the add-ons counted — never the
          newest ₹0 add-on standing in for what was actually paid for. */
+      (where ? '<span class="sf-rowst">' + esc(where) + '</span>' : '') +
       (s.package ? '<span class="sl-chip" style="margin-top:6px;display:inline-block">' + esc(s.package) +
         (s.addOnCount ? ' \u00b7 +' + s.addOnCount + ' add-on' + (s.addOnCount === 1 ? '' : 's') : '') + '</span>' : '') +
     '</span>' +
@@ -2250,8 +2258,10 @@ function standHtml(S) {
 function showDoc(key) {
   const tab = document.querySelector('.tab[data-t="file"]');
   if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
+  /* Patch 347: the new list opens the row's group and filter first. */
+  if (window.GlvFile && $('#sfdList')) { setTimeout(() => GlvFile.showDoc(key), 60); return; }
   setTimeout(() => {
-    const li = [...document.querySelectorAll('#docs .docgroup')].find(x => x.dataset.dockey === String(key));
+    const li = [...document.querySelectorAll('#docs .docgroup, #sfdList .sfd-row')].find(x => x.dataset.dockey === String(key));
     if (!li) return;
     li.scrollIntoView({ block: 'center', behavior: 'smooth' });
     li.style.boxShadow = '0 0 0 3px #1a4fb4'; li.style.transition = 'box-shadow .3s';
@@ -2344,6 +2354,9 @@ function fileRow(f, legacyOk) {
     '</span></li>';
 }
 function paintDocs(rows) {
+  /* Patch 347: the documents list is staff-file.js's; this keeps the old
+     callers working. */
+  if (window.GlvFile && $('#sfdList')) { GlvFile.apply({ docs: rows }); DOCSIG = docSig(rows); return; }
   const ul = $('#docs');
   if (!ul) return;
   ul.innerHTML = docGroups(rows);
@@ -2369,10 +2382,19 @@ async function addToList(progId) {
    the live stream says so at once, and every 20 seconds the open tab asks
    anyway, in case the stream was down. */
 async function refreshDocs() {
-  if (!openId || !$('#docs')) return;
+  if (!openId || !($('#sfdList') || $('#docs'))) return;
+  const sid = openId, t0 = Date.now();
   try {
-    const r = await api('GET', '/api/staff/student/' + openId + '/documents');
-    if (docSig(r.docs) !== DOCSIG) paintDocs(r.docs);
+    const r = await api('GET', '/api/staff/student/' + sid + '/documents');
+    if (openId !== sid) return;
+    /* Patch 347: an answer that left before the last action is out of date. */
+    if (window.GlvFile && GlvFile.lastAct() > t0) return;
+    /* Patch 347: with the counts and the stage row, so the status, the
+       pending line and the journey follow a student's upload. */
+    if (docSig(r.docs) !== DOCSIG) {
+      if (window.GlvFile && $('#sfdList')) { GlvFile.apply(r, true); DOCSIG = docSig(r.docs); }
+      else paintDocs(r.docs);
+    }
   } catch (e) { /* the next tick tries again */ }
 }
 setInterval(() => {
@@ -2590,138 +2612,20 @@ const dueDay = s => {
 
 function paintRecord(r) {
   CASE = r;
-  const p = r.profile || {};
-  const facts = [
-    ['Email', r.student.email], ['Mobile', r.student.phone || '—'],
-    ['Degree', p.d_course ? p.d_course + ' · ' + (p.d_uni || '') : 'Not filled in'],
-    ['CGPA', p.d_cgpa || '—'],
-    ['English', p.e_test ? p.e_test + ' ' + (p.e_score || '') : 'Not taken'],
-    ['Destination', p.g_country || '—'],
-    ['Intake', p.g_intake || '—'],
-    ['Budget', p.b_total || '—'],
-  ];
-  const filled = Object.values(p).filter(v => String(v || '').trim()).length;
 
+  /* Patch 347: the file reads in three steps — who the student is (the
+     band), what to do next (stepper, stage and status, the pending line, the
+     journey) and where everything is (the deck and the sections). The parts
+     that move are drawn by staff-file.js (GlvFile.mount, below). The tab the
+     counsellor was on survives a repaint; a new file opens on Their file. */
+  const TAB = window.GlvFile ? GlvFile.openTab(r.student.id) : 'file';
+  const on = t => (t === TAB ? ' active' : '');
   $('#pane').innerHTML =
-    '<div class="p-card" style="margin-bottom:16px">' +
-      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">' +
-        '<h3 style="margin:0;font-size:17px">' + esc(r.student.name) + '</h3>' +
-        /* Patch 344: the stage, changeable here as on the Students list. */
-        '<span id="s7Head" class="s7head"></span>' +
-        (r.counsellor ? '<span class="pill">' + esc(r.counsellor.name) + '</span>' : '') +
-        /* Patch 177 (item 5): which agency sent this student, if one did. */
-        (r.partner ? '<span class="pill referred" title="Added by the partner agency' + (r.partner.closed ? ' (account closed)' : '') + '">Referred by ' + esc(r.partner.agency) + '</span>' : '') +
-        /* F4 (8 Oct): the main package (server rule: taken on, carries a
-           package, unlocks universities), with the add-ons counted — not
-           orders[0], which was the newest ₹0 add-on. */
-        '<span class="pill" style="margin-left:auto" title="' +
-          esc(((r.package && r.package.addOns) || []).join(', ')) + '">' +
-          (r.package && r.package.package
-            ? esc(r.package.package) + (r.package.addOnCount
-                ? ' \u00b7 +' + r.package.addOnCount + ' add-on' + (r.package.addOnCount === 1 ? '' : 's') : '')
-            : (r.orders[0] ? esc(r.orders[0].package) : 'No package')) + '</span>' +
-        /* A student who cannot get in has no portal at all, and the office
-           hears about it by phone. The reset endpoint has existed all along;
-           it was only ever reachable from the staff list, which does not
-           contain students. Admins only — a counsellor resetting the password
-           of somebody else's student is not a thing that should be possible
-           without a decision. */
-        (ME === 'admin'
-          ? '<button type="button" class="btn btn-ghost btn-sm" id="pwReset">'
-            + 'Reset password</button>'
-            /* Patch 327: these two lived only on Organisation → Every student,
-               which is gone; the file is where an admin looks for them now. */
-            + '<button type="button" class="btn btn-ghost btn-sm" id="inviteLink" title="Email them a link to set their password">Send sign-in link</button>'
-            + '<select id="fileState" data-was="' + esc((r.student && r.student.status) || 'active') + '" aria-label="The file" style="padding:6px 9px;font:600 12.2px/1.3 var(--sans);border:1.5px solid #d8dde4;border-radius:9px">'
-            + [['active', 'File open'], ['completed', 'Closed \u2014 completed'], ['left', 'Closed \u2014 left part-way']].map(function (o) {
-                return '<option value="' + o[0] + '"' + (((r.student && r.student.status) || 'active') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('')
-            + '</select>'
-          : '') +
-      '</div>' +
-      /* Patch 344: "Status in <stage>" — the same control as the list. */
-      '<div id="s7Card" class="s7card" hidden></div>' +
-      '<p id="pwOut" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:10px;'
-        + 'background:#f1f8f3;border:1px solid #c8e3d0;color:#14603a;'
-        + 'font:600 13px/1.6 var(--sans)"></p>' +
-      /* WHERE THIS FILE HAS GOT TO, above the numbers.
-         Derived from the tasks, so it is never something to remember to
-         update. Applying carries its own count because it holds one
-         submission per shortlisted university — "Applying" reads the same on
-         day one and day fifty otherwise. */
-      (r.phase ? '<div class="phase' + (r.phase.late ? ' behind' : r.phase.waiting ? ' waiting' : '') + '">' +
-        '<b>' + esc(r.phase.label) +
-          (r.phase.total > 1 ? ' <span>' + r.phase.done + ' of ' + r.phase.total + ' done</span>' : '') +
-        '</b>' +
-        '<small>' + (r.phase.finished ? 'Everything on this file is finished.'
-          : (r.phase.days ? 'Here ' + r.phase.days + ' day' + (r.phase.days === 1 ? '' : 's') + '.'
-             : 'Just arrived here.') +
-            (r.phase.late ? ' ' + r.phase.late + ' past its date.'
-              : r.phase.waiting ? ' Nothing late, but nothing has moved.' : '') +
-            /* N17-01: what the FILE still lacks for this phase. */
-            (r.phase.waitingOn ? ' Waiting on: ' + esc(r.phase.waitingOn) + '.' : '')) +
-        '</small></div>' : '') +
-      /* Patch 291: where the student stands, stage by stage, with whose move
-         it is and the applications by name. */
-      standHtml(r.standing) +
-      '<div class="out tiles" style="--tiles:4;margin:0 0 16px">' +
-        '<div><b>' + r.shortlist.length + '</b><span>Shortlisted</span></div>' +
-        '<div><b>' + Object.keys(r.apps).length + '</b><span>Applications</span></div>' +
-        /* The student reads this same count on their Documents screen, and
-           a file sent back is named on both. */
-        /* Patch 169 (STU-09.2): the server's readiness figure — required
-           documents verified out of the ten asked for, the number the
-           student's own ring shows. */
-        (r.readiness
-          ? '<div><b>' + r.readiness.ok + '/' + r.readiness.of + '</b><span>Required docs verified'
-            + (r.readiness.okExtra ? ' (+' + r.readiness.okExtra + ' optional)' : '')
-          : '<div><b>' + docSlots(r.docs).filter(s => s === 'ok').length + '/' + docSlots(r.docs).length + '</b><span>Docs verified')
-          + (docSlots(r.docs).filter(s => s === 'rescan').length ? ' \u00b7 ' + docSlots(r.docs).filter(s => s === 'rescan').length + ' sent back' : '')
-          + '</span></div>' +
-        '<div><b>' + filled + '</b><span>Profile fields</span></div>' +
-      '</div>' +
-      /* Patch 288: documents uploaded and not yet checked, by name, with a
-         button that goes to each one. */
-      (() => {
-        const seen = {}, wait = [];
-        (r.docs || []).forEach(d => { if ((d.slot || d.status) === 'wait' && !seen[d.key]) { seen[d.key] = 1; wait.push(d); } });
-        if (!wait.length) return '';
-        return '<div class="doccheck" role="status" style="margin:-4px 0 16px;padding:12px 16px;border:1px solid #c9d6f2;background:#eef3fd;border-radius:14px;font-size:13.5px;line-height:1.55">'
-          + '<b style="display:block;margin-bottom:4px">' + wait.length + (wait.length === 1 ? ' document is' : ' documents are') + ' waiting to be checked</b>'
-          + wait.map(d => '<button type="button" data-show-doc="' + esc(d.key) + '" style="display:inline-block;margin:3px 8px 3px 0;padding:4px 11px;border-radius:999px;background:#fff;border:1px solid #c9d6f2;font:inherit;font-size:13px;cursor:pointer"><b>'
-            + esc(docTitle(d.key, d.name)) + '</b> \u00b7 show it</button>').join('')
-          + '</div>';
-      })() +
-      /* Patch 285: which required documents are still missing, and why --
-         "6/10" alone did not say what to chase. */
-      (r.readiness && r.readiness.docs && r.readiness.ok < r.readiness.of
-        ? '<div class="docneed" role="status" style="margin:-4px 0 16px;padding:12px 16px;border:1px solid #ecd9a8;background:#fdf8ea;border-radius:14px;font-size:13.5px;line-height:1.55">'
-          + '<b style="display:block;margin-bottom:4px">' + (r.readiness.of - r.readiness.ok) + ' required '
-          + (r.readiness.of - r.readiness.ok === 1 ? 'document is' : 'documents are')
-          + (r.docException && r.docException.profile ? ' not on the file \u2014 moved forward by exceptional approval' : ' still needed') + '</b>'
-          + (r.docException && r.docException.profile ? '<span style="display:block;margin-bottom:6px">'
-            + esc(r.docException.profile.by || 'Staff') + (r.docException.profile.at ? ', ' + esc(dueDay(r.docException.profile.at.slice(0, 10))) : '')
-            + ': \u201c' + esc(r.docException.profile.note) + '\u201d</span>' : '')
-          + r.readiness.docs.filter(d => d.status !== 'ok').map(d => '<span style="display:inline-block;margin:3px 8px 3px 0;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #ecd9a8"><b>'
-            + esc(d.name) + '</b> \u00b7 ' + esc(d.status === 'none' ? 'Not uploaded' : d.status === 'wait' ? 'Uploaded, to be checked' : d.status === 'rescan' ? 'Sent back for a scanned copy' : (d.word || 'Not accepted yet')) + '</span>').join('')
-          + '</div>' : '') +
-      '<div class="tabs" style="margin-bottom:14px">' +
-        '<button class="tab" data-t="chat" aria-selected="true">' + ico('chat') + ' Conversation</button>' +
-        '<button class="tab" data-t="file" aria-selected="false">' + ico('user') + ' Their file</button>' +
-        /* Round 178 (BUG-094): the automatic notices, out of the conversation. */
-        '<button class="tab" data-t="activity" aria-selected="false">' + ico('clock') + ' Activity' +
-          ((r.activity || []).length ? ' <span class="pill" style="margin-left:4px">' + r.activity.length + '</span>' : '') + '</button>' +
-        /* The third tab, and the number on it is the thing worth seeing from
-           the other two: how much of this file is past its date. */
-        /* Patch 343: staff-only comments on the student. */
-        '<button class="tab" data-t="comments" aria-selected="false">' + ico('chat') + ' Comments <span class="pill" id="cmN" style="margin-left:4px" hidden></span></button>' +
-        '<button class="tab" data-t="tasks" aria-selected="false">' + ico('check') +
-          ' Tasks' + (tkLate(r) ? ' <span style="display:inline-block;min-width:18px;' +
-            'padding:1px 6px;border-radius:9px;background:#a8343a;color:#fff;' +
-            'font:800 10.5px/1.6 var(--sans)">' + tkLate(r) + '</span>' : '') +
-          '</button>' +
-      '</div>' +
+    '<div class="sf" id="sfRoot">' +
+      GlvFile.band(r, ME) +
+      GlvFile.deck(r, TAB) +
 
-      '<section class="pane active" id="t-chat">' +
+      '<section class="pane' + on('chat') + '" id="t-chat">' +
         /* What an administrator has said about this conversation, above the
            conversation. The student never sees it — it is not on their record
            and not in their messages. */
@@ -2774,9 +2678,9 @@ function paintRecord(r) {
         '</div>' +
       '</section>' +
 
-      '<section class="pane" id="t-activity"><div id="s7Act"></div>' + activityHtml(r) + '</section>' +
+      '<section class="pane' + on('activity') + '" id="t-activity"><div id="s7Act"></div>' + activityHtml(r) + '</section>' +
 
-      '<section class="pane" id="t-comments"><div class="cm-wrap">' +
+      '<section class="pane' + on('comments') + '" id="t-comments"><div class="cm-wrap">' +
         '<div class="cm-form"><label for="cmText" class="sr-only" style="position:absolute;left:-9999px">Comment for the team</label>' +
           '<textarea id="cmText" rows="3" maxlength="2400" placeholder="Write a comment for the team. Type @ to mention someone."></textarea>' +
           '<p class="cm-err" id="cmErr" hidden></p>' +
@@ -2786,26 +2690,14 @@ function paintRecord(r) {
         '<div id="cmList"><p class="cm-empty">Loading comments\u2026</p></div>' +
       '</div></section>' +
 
-      '<section class="pane" id="t-file">' +
-        /* Patch 296: the profile runs across the top and the documents sit
-           side by side, so the whole file is checked without scrolling past
-           an empty left half. */
-        '<div class="filewide" style="display:grid;gap:20px">' +
-          '<div><h3 style="font-size:14.5px;margin-bottom:10px">Profile</h3>' +
-            '<ul class="doclist factgrid" style="grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px 26px">' + facts.map(([k, v]) =>
-              '<li style="padding-bottom:7px;border-bottom:1px solid var(--line)"><span style="color:var(--muted);min-width:92px">' + esc(k) + '</span>' +
-              '<span class="st none" style="margin-left:auto;max-width:60%;text-transform:none;' +
-              'letter-spacing:0;font-weight:600">' + esc(v) + '</span></li>').join('') + '</ul></div>' +
-          '<div><h3 style="font-size:14.5px;margin-bottom:10px">Documents</h3>' +
-            /* Patch 172 (N17-02): grouped by document — see docGroups. */
-            '<ul class="doclist docgrid" id="docs" style="grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px;align-items:start">' + ((DOCSIG = docSig(r.docs)), docGroups(r.docs)) + '</ul>' +
-            /* Patch 330 (owner, 27 Nov: "there is no visa documents to add";
-               "counsellor cannot add the visa documents"). They could — but
-               only from the bottom of a long list under "Send finished work".
-               Every slot is now on the file as a checklist, each with its own
-               Upload: what is still missing for the application, and the whole
-               visa file with where each document stands. */
-            slotChecklists(r.docs) +
+      '<section class="pane' + on('file') + '" id="t-file">' +
+        GlvFile.profile(r) +
+        /* Patch 347: every document once, in three groups, with filters —
+           drawn by staff-file.js. It replaces the "waiting to be checked" and
+           "still needed" banners, the document cards, "Still missing for the
+           application" and "Visa documents". */
+        '<section class="sf-sec" id="sfs-docs" data-sfsec="docs" aria-labelledby="sfh-docs">' +
+          GlvFile.docsHead(r) +
             /*
              * Finished work, handed back.
              *
@@ -2860,47 +2752,18 @@ function paintRecord(r) {
                   '<input type="file" id="delivFile" hidden></label>' +
                 '<span id="delivSaid" style="font:600 12.2px/1.4 var(--sans);' +
                   'color:var(--muted)"></span>' +
-              '</div></div></div>' +
-        '</div>' +
+              '</div></div>' +
+        '</section>' +
 
-        /* ---- what they bought, and what has arrived on it (F2, 8 Oct) ----
-           Every order on the file with its ledger. An administrator records
-           the money here — a payment, an instalment, a refund — and makes an
-           order the counsellor agreed on the phone. A counsellor reads it. */
-        '<div style="display:flex;align-items:baseline;gap:10px;margin:18px 0 10px;flex-wrap:wrap">' +
-          '<h3 style="font-size:14.5px;margin:0">Orders &amp; money</h3>' +
-          '<span style="font-size:11.8px;color:var(--muted)">' + r.orders.length +
-            ' on the file</span>' +
-          (ME === 'admin'
-            ? '<button type="button" class="btn btn-primary btn-sm" id="newOrder" ' +
-              'style="margin-left:auto">+ Create order</button>'
-            : '') + '</div>' +
-        '<div id="newOrderBox" hidden style="margin:0 0 12px;padding:12px 14px;border-radius:11px;' +
-          'background:var(--paper);border:1px solid var(--line)"></div>' +
-        '<div id="orderList"></div>' +
-
-        /* The list, and the controls that run it. This is the counsellor's
-           actual job: agree a shortlist on a call, put it here, and move each
-           one along as it goes. Before this the student had to add their own
-           universities from a finder, having just been told which ones over
-           the phone — and the five-stage tracker on their screen sat at zero
-           for everybody, because nothing could move it. */
-        /* Patch 309: invoices for what they bought — several for one order,
-           one per instalment ("they may create 4 to 5 invoices for the same
-           30k"). Filled by the script at the foot of the page. */
-        '<div id="invBox" style="margin:18px 0 0"></div>' +
-        '<div style="display:flex;align-items:baseline;gap:10px;margin:18px 0 10px">' +
-          '<h3 style="font-size:14.5px;margin:0">Their universities</h3>' +
-          '<span style="font-size:11.8px;color:var(--muted)">' + r.shortlist.length +
-            ' on the list</span>' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="fitUni" ' +
-            'style="margin-left:auto">Find what fits</button>' +
+        '<section class="sf-sec" id="sfs-unis" data-sfsec="unis" aria-labelledby="sfh-unis">' +
+        GlvFile.head('unis', 'Their universities', r.shortlist.filter(function (p) { return p.addedBy !== 'student'; }).length + ' on the list',
+          '<button type="button" class="btn btn-ghost btn-sm" id="fitUni">Find what fits</button>' +
           /* Round 178 (F7.5): the office's list as an Excel file - University,
              Programme, Tuition fee, IELTS/TOEFL, GPA, application start and
              end, link (GET /api/staff/student/:id/shortlist.xlsx). */
           '<a class="btn btn-ghost btn-sm" id="exportList" download ' +
             'href="/api/staff/student/' + encodeURIComponent(openId) + '/shortlist.xlsx">Export to Excel</a>' +
-          '<button type="button" class="btn btn-primary btn-sm" id="addUni">+ Add a university</button></div>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="addUni">+ Add a university</button>') +
         /* Patch 147: the finder's filters, with names, run through the same
            rules as the paid shortlist — so a counsellor can test and build a
            shortlist the student cannot see until they pay. */
@@ -2934,9 +2797,7 @@ function paintRecord(r) {
           ? '<ul class="doclist" id="uniList">'
             + r.shortlist.filter(function (p) { return p.addedBy !== 'student'; })
                 .map(uniRow).join('') + '</ul>'
-          : '<p style="font-size:12.8px;color:var(--muted)" id="uniList">Nothing on their list ' +
-            'yet. Agree one on a call, then put it here \u2014 this is what the admission ' +
-            'guarantee attaches to.</p>') +
+          : GlvFile.empty(GlvFile.icons.list, 'Nothing on their list yet. Agree one on a call, then put it here \u2014 this is what the admission guarantee attaches to.', 'uniList')) +
 
         /* Patch 153: the machine's picks waiting on this counsellor. Each
            fits on paper and carries a condition a person should look at —
@@ -2992,13 +2853,39 @@ function paintRecord(r) {
               }).join('') + '</ul></div>';
         })() +
 
+        '</section>' +
+
+        /* ---- what they bought, and what has arrived on it (F2, 8 Oct) ----
+           Every order on the file with its ledger. An administrator records
+           the money here — a payment, an instalment, a refund — and makes an
+           order the counsellor agreed on the phone. A counsellor reads it. */
+        '<section class="sf-sec" id="sfs-money" data-sfsec="money" aria-labelledby="sfh-money">' +
+        GlvFile.head('money', 'Orders & money', r.orders.length + ' on the file \u00b7 no invoice raised',
+          /* Patch 347: the invoice form opens from here (the script at the
+             foot of the page), closed until it is wanted. */
+          '<button type="button" class="btn btn-ghost btn-sm" id="invToggle" aria-expanded="false" aria-controls="invBox">Raise an invoice</button>' +
+          (ME === 'admin' ? '<button type="button" class="btn btn-primary btn-sm" id="newOrder">+ Create order</button>' : '')) +
+        '<div id="newOrderBox" hidden style="margin:0 0 12px;padding:12px 14px;border-radius:11px;' +
+          'background:var(--paper);border:1px solid var(--line)"></div>' +
+        '<div id="orderList"></div>' +
+
+        /* The list, and the controls that run it. This is the counsellor's
+           actual job: agree a shortlist on a call, put it here, and move each
+           one along as it goes. Before this the student had to add their own
+           universities from a finder, having just been told which ones over
+           the phone — and the five-stage tracker on their screen sat at zero
+           for everybody, because nothing could move it. */
+        /* Patch 309: invoices for what they bought — several for one order,
+           one per instalment ("they may create 4 to 5 invoices for the same
+           30k"). Filled by the script at the foot of the page. */
+        '<div id="invBox" style="margin:12px 0 0"></div>' +
+        '</section>' +
+
+        '<section class="sf-sec" id="sfs-drafts" data-sfsec="drafts" aria-labelledby="sfh-drafts">' +
         /* The drafts the student wrote in the studio. This is the copy the
            rewrite is billed against, so it belongs on the counsellor's screen
            rather than in an email the student has to be asked for. */
-        '<h3 style="font-size:14.5px;margin:18px 0 10px">Drafts from the studio' +
-          (r.drafts && r.drafts.length
-            ? ' <span class="st none" style="text-transform:none;letter-spacing:0">' +
-              r.drafts.length + '</span>' : '') + '</h3>' +
+        GlvFile.head('drafts', 'Drafts from the studio', ((r.drafts || []).length) + ' draft' + ((r.drafts || []).length === 1 ? '' : 's')) +
         ((r.drafts && r.drafts.length)
           ? r.drafts.slice(0, 6).map((d, i) =>
               '<details' + (i === 0 ? ' open' : '') + ' style="border:1px solid var(--line);' +
@@ -3013,8 +2900,8 @@ function paintRecord(r) {
                 esc(t) + '</p>').join('') +
               '<p style="margin:12px 0 0;font-size:11.6px;color:var(--muted)">' +
                 esc(d.caveat) + '</p></details>').join('')
-          : '<p style="font-size:12.8px;color:var(--muted)">They have not written one yet. ' +
-            'The studio is on the home page, under the SOP and LOR cards.</p>') +
+          : GlvFile.empty(GlvFile.icons.draft, 'They have not written one yet. The studio is on the student\u2019s home page, under the SOP and LOR cards.')) +
+        '</section>' +
       '</section>' +
 
       /* ---- what is owed on this file, and by when ----
@@ -3022,7 +2909,7 @@ function paintRecord(r) {
          Every line is a date somebody agreed to; the two controls are the
          only two answers that mean anything — it is done, or it is stuck and
          here is why. */
-      '<section class="pane" id="t-tasks">' +
+      '<section class="pane' + on('tasks') + '" id="t-tasks">' +
         /* Round 178 (BUG-091): the step in hand first, then every step. */
         tkcTimeline(r) +
         /* N17-05: the visa result and the travel date. Granted and refused
@@ -3090,7 +2977,10 @@ function paintRecord(r) {
     box.style.height = 'auto';
     await sendReply(v);
   });
-  box.focus();
+  /* Patch 347: the stepper, the bar, the pending line, the journey, the
+     documents and the counts. */
+  GlvFile.mount(r);
+  if (TAB === 'chat') box.focus({ preventScroll: true });
 }
 
 /* Typing hints are throttled: one every 1.5s is enough to show the dots, and
@@ -4019,8 +3909,9 @@ function paintOrderCards() {
   if (!box || !CASE) return;
   const list = CASE.orders || [];
   box.innerHTML = list.length ? list.map(orderCard).join('')
-    : '<p style="font-size:12.8px;color:var(--muted)">Nothing bought yet.' +
-      (ME === 'admin' ? ' <b>Create order</b> puts one on the file for what was agreed on the phone.' : '') + '</p>';
+    : (window.GlvFile ? GlvFile.empty(GlvFile.icons.money, 'Nothing bought yet.' + (ME === 'admin' ? ' Create order puts one on the file for what was agreed on the phone.' : ''))
+      : '<p style="font-size:12.8px;color:var(--muted)">Nothing bought yet.' +
+      (ME === 'admin' ? ' <b>Create order</b> puts one on the file for what was agreed on the phone.' : '') + '</p>');
 }
 
 /* Each order's ledger, read once per file. */
@@ -4322,10 +4213,18 @@ document.addEventListener('click', e => {
 
 /* ---------------------------------------------- stage and status (patch 344) */
 let S7 = null;
+/* Patch 347: the student file's moving parts (staff-file.js). */
+if (window.GlvFile) GlvFile.init({
+  list: () => paintCase(),
+  onStage7: row => { if (S7 && S7.s && CASE && Number(S7.s.id) === Number(CASE.student.id)) S7.s.stage7 = row; },
+  reload: () => refreshCase(),
+});
 function s7Paint() {
   if (!S7 || !window.GlvS7) return;
   const s = S7.s, r = s.stage7;
   const head = $('#s7Head'), card = $('#s7Card'), act = $('#s7Act');
+  /* Patch 347: the stepper, the bar, the pending line and the journey. */
+  if (window.GlvFile && CASE && Number(CASE.student.id) === Number(s.id)) GlvFile.stage7(r);
   if (head) head.innerHTML = GlvS7.stageCell(s).replace(/<span class="s7bar"[\s\S]*$/, '');
   if (card) {
     card.hidden = false;
@@ -4348,7 +4247,14 @@ async function s7Load(id) {
   try {
     const j = await api('GET', '/api/staff/student/' + id + '/stage');
     if (openId !== id || !window.GlvS7) return;
-    if (!GlvS7.ready()) GlvS7.init({ model: j.model, meName: ME_NAME || '', toast: s7Toast, onRow: function () { if (openId) s7Load(openId); } });
+    /* Patch 347: on the file, a status that ends the stage does not move
+       it (the pending line offers the move), and the words follow the spec. */
+    if (!GlvS7.ready()) GlvS7.init({ model: j.model, meName: ME_NAME || '', toast: s7Toast, moveDefault: false,
+      autoLabel: 'Back to automatic', stageMsg: label => 'Stage changed \u00b7 ' + label + ' (undo in Activity)',
+      onRow: function (sid, row) {
+        if (row && CASE && Number(CASE.student.id) === Number(sid)) { CASE.stage7 = row; if (window.GlvFile) GlvFile.stage7(row); }
+        if (openId) s7Load(openId);
+      } });
     S7 = { s: { id, name: (CASE && CASE.student && CASE.student.name) || '', stage7: j.row }, activity: j.activity || [] };
     GlvS7.register(S7.s);
     s7Paint();
@@ -4360,6 +4266,7 @@ async function s7Load(id) {
 /* The bottom-of-screen message with Undo, as on the Students list. */
 let s7Undo = null;
 function s7Toast(msg, undo) {
+  if (window.GlvFile && document.getElementById('sfRoot')) return GlvFile.toast(msg, false, undo || null);
   let t = document.getElementById('s7Toast');
   if (!t) { t = document.createElement('div'); t.id = 's7Toast'; t.setAttribute('role', 'status'); t.className = 's7toast'; document.body.appendChild(t); }
   t.innerHTML = '<span></span>' + (undo ? '<button type="button">Undo</button>' : '');
@@ -4883,9 +4790,19 @@ if (location.protocol === 'file:') {
   var m = function (o, n) { var v = Math.round(Number(n) || 0) / 100; return o.symbol + v.toLocaleString(o.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var say = function (t, bad) { try { toast(t, bad ? 'bad' : undefined); } catch (x) { /* no toast on this screen */ } };
   var ST = { paid: ['ok', 'Paid'], part: ['rescan', 'Part paid'], unpaid: ['none', 'Unpaid'], overdue: ['rescan', 'Overdue'], cancelled: ['none', 'Cancelled'] };
+  /* Patch 347: the "invoice an amount" form is closed until Raise an invoice
+     (in the section header) opens it; the header counts the invoices. */
+  var FORM_OPEN = false;
+  function counted(d) {
+    var c = document.getElementById('sfc-money');
+    var n = (d.invoices || []).filter(function (i) { return i.state !== 'cancelled'; }).length;
+    var orders = (typeof CASE !== 'undefined' && CASE && CASE.orders) ? CASE.orders.length : 0;
+    if (c) c.textContent = orders + ' on the file \u00b7 ' + (n ? n + ' invoice' + (n === 1 ? '' : 's') + ' raised' : 'no invoice raised');
+  }
   function paint(box, sid, d) {
+    counted(d);
     var by = {}; d.orders.forEach(function (o) { by[o.ref] = o; });
-    box.innerHTML = '<h3 style="font-size:14.5px;margin:0 0 10px">Invoices</h3>' +
+    box.innerHTML = '<h4 style="font:800 13.4px/1.3 var(--sans);margin:4px 0 10px">Invoices</h4>' +
       d.orders.map(function (o) {
         return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;background:var(--paper)">' +
           '<span style="font:600 12.6px/1.4 var(--sans)"><b>' + e(o.ref) + '</b> · ' + e(o.package) + ' · ' + m(o, o.total) + ' in all, ' + m(o, o.invoiced) + ' invoiced, ' + m(o, o.received) + ' received</span>' +
@@ -4897,20 +4814,23 @@ if (location.protocol === 'file:') {
       }).join('') +
       /* Patch 311: any student can be invoiced for an amount, with or without
          an order on the site; one invoice per instalment. */
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;background:var(--paper)">' +
+      '<div id="invForm"' + (FORM_OPEN ? '' : ' hidden') + ' style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;background:var(--paper)">' +
         '<span style="font:600 12.6px/1.4 var(--sans)">Invoice an amount' + (d.orders.length ? ' outside an order' : '') + '</span>' +
-        '<input id="invLText" placeholder="What it is for" style="flex:1;min-width:160px;padding:7px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans)">' +
-        '<input id="invLAmt" inputmode="decimal" placeholder="Amount ₹" style="width:110px;padding:7px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans);text-align:right">' +
+        '<input id="invLText" aria-label="What it is for" placeholder="What it is for" maxlength="200" style="flex:1;min-width:160px;padding:7px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans)">' +
+        '<input id="invLAmt" aria-label="Amount in rupees" inputmode="decimal" placeholder="Amount ₹" style="width:110px;padding:7px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans);text-align:right">' +
         '<select id="invLRate" title="GST" style="padding:7px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans)"><option value="18">GST 18% inside</option><option value="0">No GST (abroad)</option></select>' +
-        '<input id="invLDue" type="date" title="Due date" style="padding:6px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans)">' +
-        '<button type="button" class="btn btn-primary btn-sm" data-invgo="">Raise an invoice</button></div>' +
+        '<input id="invLDue" type="date" title="Due date" aria-label="Due date" style="padding:6px 9px;border:1.5px solid var(--line);border-radius:9px;font:500 13px var(--sans)">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-invgo="">Raise</button></div>' +
       (d.invoices.length ? '<ul class="doclist" style="margin:0">' + d.invoices.map(function (i) {
-        return '<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span><b>' + e(i.number) + '</b> · ' + e(i.date) + (i.orderRef ? ' · ' + e(i.orderRef) : '') + ' · ' + m(i, i.gross) + (i.paid && i.state !== 'paid' ? ' (' + m(i, i.paid) + ' received)' : '') + '</span>' +
+        var what = (i.items || []).map(function (x) { return x.text; }).filter(Boolean).join(', ');
+        return '<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="min-width:0;overflow-wrap:anywhere"><b>' + m(i, i.gross) + '</b>' + (what ? ' · ' + e(what) : '') + ' · <b>' + e(i.number) + '</b> · ' + e(i.date) + (i.by ? ' · ' + e(i.by) : '') + (i.orderRef ? ' · ' + e(i.orderRef) : '') + (i.paid && i.state !== 'paid' ? ' (' + m(i, i.paid) + ' received)' : '') + '</span>' +
           '<span class="st ' + ST[i.state][0] + '" style="margin-left:auto">' + ST[i.state][1] + '</span>' +
           '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="/api/staff/finance/invoice/' + i.id + '/print">Print</a></li>';
       }).join('') + '</ul>' : '<p style="margin:0;font-size:12.2px;color:var(--muted)">No invoice raised yet.</p>');
   }
   function load(box, sid) {
+    if (box.dataset.was !== sid) FORM_OPEN = false;
+    box.dataset.was = sid;
     box.dataset.for = sid;
     fetch('/api/staff/student/' + encodeURIComponent(sid) + '/invoices', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -4923,6 +4843,15 @@ if (location.protocol === 'file:') {
   };
   new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', function (ev) {
+    var tg = ev.target.closest && ev.target.closest('#invToggle');
+    if (tg) {
+      var f0 = document.getElementById('invForm');
+      FORM_OPEN = f0 ? f0.hidden : !FORM_OPEN;
+      if (f0) f0.hidden = !FORM_OPEN;
+      tg.setAttribute('aria-expanded', String(FORM_OPEN));
+      if (FORM_OPEN && f0) { var t0 = f0.querySelector('#invLText'); if (t0) t0.focus(); }
+      return;
+    }
     var b = ev.target.closest && ev.target.closest('[data-invgo]');
     if (!b || typeof openId === 'undefined' || !openId) return;
     var box = document.getElementById('invBox');
@@ -4930,8 +4859,9 @@ if (location.protocol === 'file:') {
     var body = { orderRef: b.dataset.invgo };
     if (!b.dataset.invgo) {
       inp = box.querySelector('#invLAmt');
-      body = { text: box.querySelector('#invLText').value, taxRate: Number(box.querySelector('#invLRate').value), due: box.querySelector('#invLDue').value };
-      if (!inp.value.trim()) return say('Type the amount of this invoice.', true);
+      body = { text: box.querySelector('#invLText').value.trim(), taxRate: Number(box.querySelector('#invLRate').value), due: box.querySelector('#invLDue').value };
+      /* Patch 347: both are needed — what it is for, and how much. */
+      if (!inp.value.trim() || !body.text) return say('What it is for, and the amount', true);
     }
     var raw = inp ? inp.value.trim() : '';
     if (raw) {
@@ -4940,12 +4870,16 @@ if (location.protocol === 'file:') {
       if (/^\d{1,3}(,\d{2,3})+(\.\d{1,2})?$/.test(t0)) t0 = t0.replace(/,/g, '');
       if (!/^\d{1,9}(\.\d{1,2})?$/.test(t0) || !(Number(t0) > 0)) return say('\u201c' + raw + '\u201d is not an amount. Type it as 30000 or 30,000.00.', true);
       body.amount = Math.round(Number(t0) * 100);
-      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Yes \u2014 raise it for \u20b9' + Number(t0).toLocaleString('en-IN', { minimumFractionDigits: 2 }); setTimeout(function () { b.dataset.sure = ''; b.textContent = 'Raise an invoice'; }, 6000); return; }
+      if (b.dataset.sure !== '1') { var was0 = b.textContent; b.dataset.sure = '1'; b.textContent = 'Yes \u2014 raise it for \u20b9' + Number(t0).toLocaleString('en-IN', { minimumFractionDigits: 2 }); setTimeout(function () { if (!document.body.contains(b)) return; b.dataset.sure = ''; b.textContent = was0; }, 6000); return; }
     }
     b.disabled = true;
     fetch('/api/staff/student/' + encodeURIComponent(openId) + '/invoice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'That did not go through.'); return d; }); })
-      .then(function (d) { say('Invoice ' + d.invoice.number + ' raised.'); paint(box, String(openId), d); })
+      .then(function (d) {
+        say('Invoice ' + d.invoice.number + ' raised.');
+        if (!b.dataset.invgo) { FORM_OPEN = false; var tg2 = document.getElementById('invToggle'); if (tg2) tg2.setAttribute('aria-expanded', 'false'); }
+        paint(box, String(openId), d);
+      })
       .catch(function (er) { b.disabled = false; say(er.message, true); });
   });
 })();

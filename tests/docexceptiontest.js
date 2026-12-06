@@ -141,7 +141,9 @@ const login = async (email) => {
       const t3 = await p.textContent('#t-tasks');
       check('the step reads "Exceptional approval by …" with the reason', /Exceptional approval by Kavya/.test(t3) && /visa stage/.test(t3), t3.slice(0, 260));
       check('and names what it went without', /without: /.test(t3) && missing.every(n => t3.includes(n)), t3.slice(0, 300));
-      const strip = (await p.$('.docneed')) ? await p.textContent('.docneed') : '';
+      /* Patch 347: the note sits under the Documents summary. */
+      await p.click('.tab[data-t="file"]'); await p.waitForTimeout(400);
+      const strip = (await p.$('#sfdExc:not([hidden])')) ? await p.textContent('#sfdExc') : '';
       check('the file header says it was moved forward by exceptional approval, not "still needed"',
         /moved forward by exceptional approval/.test(strip) && !/still needed/.test(strip), strip.slice(0, 200));
     }

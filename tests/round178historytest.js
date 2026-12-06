@@ -344,16 +344,18 @@ const SEED = require(path.join(__dirname, '..', 'server', 'seed.js'));
     await cp.locator('[data-apphistlist="' + P1.id + '"]').scrollIntoViewIfNeeded();
     await cp.screenshot({ path: path.join(SHOTS, 'r178-counsellor-history-' + W + '.png') });
     /* Documents panel. */
-    const grp = cp.locator('.docgroup[data-dockey="cv"]');
+    /* Patch 347: the documents list (staff-file.js). */
+    await cp.click('#sfdF [data-f="all"]');
+    const grp = cp.locator('.sfd-row[data-dockey="cv"]');
     await grp.scrollIntoViewIfNeeded();
-    const firstFile = await grp.locator('.docfilelink').first().textContent();
-    const summ = await grp.locator('details.docearlier summary').textContent().catch(() => '');
+    const firstFile = await grp.locator('.sfd-files > .sfd-file a.sfd-fn').first().textContent();
+    const summ = await grp.locator('.sfd-ev').textContent().catch(() => '');
     ok(W + ' counsellor: the CV shows the accepted file FIRST, the two older ones under "Earlier versions (2)"',
       firstFile === 'Academic CV final.pdf' && /Earlier versions \(2\)/.test(summ), firstFile + ' | ' + summ);
-    await grp.locator('details.docearlier summary').click();
-    const earlierTxt = await grp.locator('details.docearlier').innerText();
-    ok(W + ' counsellor: each earlier version says what happened to it (Scan asked / Not accepted)',
-      /Scan asked/i.test(earlierTxt) && /Not accepted/i.test(earlierTxt), earlierTxt.slice(0, 300));
+    await grp.locator('.sfd-ev').click();
+    const earlierTxt = await grp.locator('.sfd-evl').innerText();
+    ok(W + ' counsellor: each earlier version says what happened to it (Queried / Not accepted)',
+      /Queried|Scan asked/i.test(earlierTxt) && /Not accepted/i.test(earlierTxt), earlierTxt.slice(0, 300));
     await grp.screenshot({ path: path.join(SHOTS, 'r178-counsellor-docs-' + W + '.png') });
     /* Activity tab vs the conversation. */
     await cp.click('.tab[data-t="activity"]');
