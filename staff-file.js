@@ -204,7 +204,8 @@
     + '.sf-chip b{color:#fff;font-weight:600}.sf-chip svg{color:#f4d58a}.sf-copy.sf-chip:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)}'
     + '.sf-chip .cav{width:18px;height:18px;border-radius:50%;background:#f4d58a;color:#14213d;font-style:normal;font-size:8.5px;font-weight:800;display:grid;place-items:center;margin-left:-5px}'
     + '.sf-idc{font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:5px;padding:3px 8px;color:#fff;letter-spacing:.3px}'
-    + '.sf-right select{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}.sf-right select option{color:#14213d}'
+    /* The staff theme paints every select white: keep the text navy on it. */
+    + '.sf-band .sf-right select{background-color:#fff !important;color:#14213d !important;border-color:rgba(255,255,255,.4);min-height:34px}'
     + '.sf-step{margin:0;padding:20px 24px 4px}.sf-step li:not(:first-child)::before{top:13px}'
     + '.sf-step li.done::before,.sf-step li.cur::before{background:linear-gradient(90deg,#14213d,#e3b23c)}'
     + '.sf-step li.cur .sf-dot{box-shadow:0 0 0 4px #fdf3d6}'
