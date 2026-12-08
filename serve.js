@@ -367,6 +367,24 @@ mail.localize = ({ to, subject, text, html }) => {
   if (missing.length) TRANSLATOR.learn(missing, { page: 'email', kind: 'email' });
   return out;
 };
+/* Patch 351: "Glovels does not email this student" — checked for every
+   message, by every sender (server/mail.js). A list of addresses is refused
+   whole if any of them is such a student. */
+mail.blocked = to => {
+  const list = String(to || '').split(',').map(x => x.replace(/^.*<|>.*$/g, '').trim().toLowerCase()).filter(Boolean);
+  if (!list.length) return 'no address';
+  let past = [];
+  try { const v = db.content('noEmailPast'); past = Array.isArray(v) ? v : []; } catch (e) { past = []; }
+  for (const a of list) {
+    if (/\.invalid$/.test(a)) return 'no address';
+    if (past.includes(a)) return 'Glovels does not email this student (an address they used to have)';
+    /* If the check itself fails, nothing goes: better a held message than one
+       to a student who must not get any. */
+    let st = null; try { st = db.studentByEmail(a); } catch (e) { return 'could not check the address'; }
+    if (st && Number(st.no_email)) return 'Glovels does not email this student';
+  }
+  return '';
+};
 const api = makeApi({ leadwatch, guard, turnstile: TURNSTILE, marketing, db, i18n: I18N, translator: TRANSLATOR, uploadDir: UPLOADS, imageDir: IMAGES_DIR, catalogue: liveCatalogue, countries: liveCountries,
   universityRows, bakedIds,
   mail, notify, instagram, live, push, siteUrl: SITE_URL, config: CFG, content, backup, traffic,

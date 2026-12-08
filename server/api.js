@@ -298,7 +298,9 @@ const safeEqual = (a, b) => {
   return A.length === B.length && crypto.timingSafeEqual(A, B);
 };
 
-const validEmail = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || ''));
+/* Patch 351: never a reserved, undeliverable .invalid address (RFC 2606) —
+   that domain is the stand-in for a student with no email. */
+const validEmail = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || '')) && !/\.invalid$/i.test(String(e || '').trim());
 /*
  * Reduce anything a person might type to the ten digits of an Indian mobile.
  *
@@ -6609,7 +6611,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     db.markRead(id, 'staff');
     const c = st.counsellor_id ? db.studentById(st.counsellor_id) : null;
     return json(res, 200, {
-      student: { id: st.id, name: st.name, email: st.email, phone: st.phone, joined: st.created_at, status: st.status || 'active' },
+      student: { id: st.id, name: st.name, email: st.email, phone: st.phone, joined: st.created_at, status: st.status || 'active',
+        /* Patch 351 */ noEmail: !!Number(st.no_email), staffAdded: st.staff_added_at ? { by: st.staff_added_by || '', at: st.staff_added_at } : null },
       /* Patch 177 (item 5): "Referred by <agency>" on the file header. */
       partner: partnerOf(st),
       source: studentSourceOf(st),
@@ -8045,7 +8048,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       else if (name.length > 80) errors.push({ field: 'name', why: 'Keep the name to 80 characters or fewer.' });
     }
     const email = has('email') ? String(b.email == null ? '' : b.email).trim().toLowerCase() : String(st.email || '').toLowerCase();
-    if (has('email')) {
+    /* Patch 351: a student who has no email (one an agency sent without one)
+       may stay without; one who has an email keeps having one. */
+    const noneNow = !String(st.email || '').trim();
+    if (has('email') && !(noneNow && typeof b.email === 'string' && !email)) {
       if (typeof b.email !== 'string' || !validEmail(email) || email.length > 120) errors.push({ field: 'email', why: 'Enter a valid email address, e.g. name@example.com.' });
       else if (email !== String(st.email || '').toLowerCase()) {
         const other = db.studentByEmail(email);
@@ -8076,6 +8082,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (!lines.length) return json(res, 200, { ok: true, unchanged: true, changed: [], student: out() });
 
     const emailMoved = lines.some(l => l.key === 'email');
+    /* Patch 351: an address a student Glovels does not email used to have
+       stays blocked — a guest chat, lead or order under it must not reach them. */
+    if (emailMoved && Number(st.no_email) && was.email) {
+      try { const past = db.content('noEmailPast'); const list = Array.isArray(past) ? past : []; if (!list.includes(was.email.toLowerCase())) db.setContent('noEmailPast', list.concat(was.email.toLowerCase()).slice(-5000), 'system'); } catch (e) { /* the block on the current address still holds */ }
+    }
     if (emailMoved) {
       try { db.setStudentEmail(id, email); }
       catch (e) { if (!/UNIQUE/i.test(String(e && e.message))) throw e; return json(res, 409, { error: 'This email already belongs to another Glovels account. One email can have only one account.', field: 'email', fields: [{ field: 'email', why: 'This email already belongs to another Glovels account. One email can have only one account.' }] }); }
@@ -8121,11 +8132,14 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       try { db.dropResets(id); } catch (e) { /* best effort */ }
       try { db.dropSessions(id); } catch (e) { /* best effort */ }
       let link = '';
-      if (st.must_change) {
+      /* Patch 351: a student Glovels does not email is told nothing, at
+         either address. */
+      const quiet = !!Number(st.no_email);
+      if (st.must_change && !quiet) {
         try { const t = newToken(); db.createReset(t, id, 60 * 24 * 7); link = (siteUrl || '') + '/login?token=' + t; } catch (e) { link = ''; }
       }
       [{ to: was.email, toOld: true }, { to: email, toOld: false }].forEach(x => {
-        if (!x.to) return;
+        if (!x.to || quiet) return;
         try {
           Promise.resolve(mail.send(Object.assign({ to: x.to },
             EMAILS.signInEmailChanged({ name, oldEmail: was.email, newEmail: email, by: s.name, toOld: x.toOld, siteUrl, link: x.toOld ? '' : link })))).catch(() => {});
@@ -11103,6 +11117,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         /* Patch 344: the seven-stage stage and status (stage/stageKey above keep
            the office's nine phases for the screens that still read them). */
         stage7: (() => { try { const C = stgView(s, st, now, S ? S.key : null); delete C.universities; return C; } catch (e) { return null; } })(),
+        /* Patch 351: added by the office for the agency — and never emailed. */
+        staffAdded: st.staff_added_at ? { by: st.staff_added_by || '', at: st.staff_added_at } : null,
+        noEmail: !!Number(st.no_email),
+        created: st.created_at || '',
         commentCount: CS[String(sid)] ? CS[String(sid)].count : 0,
         latestComment: CS[String(sid)] && CS[String(sid)].latest ? commentLatestOut(CS[String(sid)].latest, s) : null,
       };
@@ -11176,28 +11194,205 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return names.length;
   }
 
+  /* Patch 351: one agency's line, for the list and for the page redrawn after
+     the office adds a student for them. */
+  function agencyLine(a, ams, staff) {
+    const d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+    ams = ams || partnerAMs(); staff = staff || db.activeCaseworkers();
+    const all = db.partnerStudents(a.id) || [], open = all.filter(st => db.openFile(st));
+    const lastNew = all.reduce((m, st) => (String(st.created_at || '') > m ? String(st.created_at) : m), '');
+    const amId = Number(ams[String(a.id)] || 0), am = staff.find(c => Number(c.id) === amId) || null;
+    return {
+      id: a.id, name: a.name || '', email: a.email || '', since: a.created_at || '',
+      active: String(a.status || 'active') === 'active',
+      am: am ? { id: am.id, name: am.name } : null,
+      open: open.length, closed: all.length - open.length,
+      new30: open.filter(st => String(st.created_at || '') >= d30).length,
+      noCounsellor: open.filter(st => { try { return !db.liveCounsellorOf(st); } catch (e) { return !st.counsellor_id; } }).length,
+      lastNew,
+    };
+  }
+  const agencyById = id => { const a = db.studentById(Number(id)); return a && a.role === 'partner' && !Number(a.partner_id) ? a : null; };
+  /* Patch 351: who may add a student for an agency — an admin, or the
+     agency's account manager. */
+  const canAddFor = (s, agencyId) => s.role === 'admin' || (() => { const c = liveAM(agencyId); return !!c && Number(c.id) === Number(s.id); })();
+
   route('GET', '/api/staff/partners/summary', caseworkOnly(async (req, res, s) => {
-    if (s.role !== 'admin') return json(res, 403, { error: 'Admins only' });
-    const now = Date.now(), d30 = new Date(now - 30 * 864e5).toISOString();
+    /* Patch 351: an account manager sees the agencies they manage (and adds
+       students for them); everything else here stays the admins'. */
+    const admin = s.role === 'admin';
     const ams = partnerAMs(), staff = db.activeCaseworkers();
-    const agencies = db.partners().filter(p => !Number(p.partner_id)).map(a => {
-      const all = db.partnerStudents(a.id) || [], open = all.filter(st => db.openFile(st));
-      const lastNew = all.reduce((m, st) => (String(st.created_at || '') > m ? String(st.created_at) : m), '');
-      const amId = Number(ams[String(a.id)] || 0), am = staff.find(c => Number(c.id) === amId) || null;
-      return {
-        id: a.id, name: a.name || '', email: a.email || '', since: a.created_at || '',
-        active: String(a.status || 'active') === 'active',
-        am: am ? { id: am.id, name: am.name } : null,
-        open: open.length, closed: all.length - open.length,
-        new30: open.filter(st => String(st.created_at || '') >= d30).length,
-        noCounsellor: open.filter(st => { try { return !db.liveCounsellorOf(st); } catch (e) { return !st.counsellor_id; } }).length,
-        lastNew,
-      };
-    });
+    /* A counsellor who manages no agency gets an empty list (not a refusal:
+       every staff page's menu asks, and a 403 there is console noise). */
+    if (!admin && !Object.values(ams).some(v => Number(v) === Number(s.id))) return json(res, 200, { agencies: [], totals: { agencies: 0, withStudents: 0, students: 0, noCounsellor: 0, noManager: 0 }, admin: false, counsellors: [] });
+    const agencies = db.partners().filter(p => !Number(p.partner_id))
+      .filter(a => admin || Number(ams[String(a.id)] || 0) === Number(s.id))
+      .map(a => Object.assign(agencyLine(a, ams, staff), { canAdd: String(a.status || 'active') === 'active' }));
     const totals = { agencies: agencies.length, withStudents: agencies.filter(a => a.open).length,
       students: agencies.reduce((n, a) => n + a.open, 0), noCounsellor: agencies.reduce((n, a) => n + a.noCounsellor, 0),
       noManager: agencies.filter(a => a.open && !a.am).length };
-    return json(res, 200, { agencies, totals, counsellors: staff.map(c => ({ id: c.id, name: c.name })) });
+    return json(res, 200, { agencies, totals, admin, counsellors: admin ? staff.map(c => ({ id: c.id, name: c.name })) : [] });
+  }));
+
+  /*
+   * Patch 351 (owner's requirements, 8 Dec): ADD A STUDENT ON BEHALF OF AN AGENCY.
+   *
+   * Agencies send students by WhatsApp or email; the office enters them. The
+   * record is the one the partner portal makes (POST /api/partner/students):
+   * linked to the agency, held by one of its team, source = partner — plus who
+   * at Glovels added it and when, and "Glovels does not email this student":
+   * they are the agency's customer. No password is given out, nothing is
+   * emailed to the student or the agency, and the email is optional.
+   */
+  const PA_DEST = ['Germany', 'France', 'Canada', 'United Kingdom', 'Ireland', 'Poland', 'Spain', 'Italy'];
+  const paWhose = st => {
+    if (!st || st.role !== 'student') return { whose: 'another Glovels account', agency: null };
+    const ag = Number(st.partner_id) ? db.studentById(Number(st.partner_id)) : null;
+    return ag ? { whose: (ag.name || 'a partner agency') + '’s student', agency: { id: ag.id, name: ag.name || '' } } : { whose: 'a direct Glovels student', agency: null };
+  };
+  const paName = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const paPhone = v => { const t = String(v == null ? '' : v).replace(/[\s-]/g, ''); return /^(\+91)?\d{10}$/.test(t) ? t.slice(-10) : null; };
+  /* The duplicate rules, for the form as it is typed and for the save. */
+  function paCheck(a, { email, phone, name }, notId) {
+    const out = { email: null, warnings: [] };
+    if (email) {
+      const other = db.studentByEmail(email);
+      if (other && Number(other.id) !== Number(notId || 0)) {
+        const w = paWhose(other);
+        out.email = other.role !== 'student'
+          ? { why: 'This email already belongs to another Glovels account. Use a different one, or leave it empty.' }
+          : Number(other.partner_id) === Number(a.id)
+            ? { why: other.name + ' is already a student of ' + (a.name || 'this agency') + ' with this email. Open their file instead.', id: other.id, name: other.name, whose: w.whose, same: true }
+            : { why: 'This email is already on ' + other.name + ', ' + w.whose + '. One email can have only one student account.', id: other.id, name: other.name, whose: w.whose };
+      }
+    }
+    if (phone) {
+      const ten = paPhone(phone);
+      if (ten) {
+        const hits = db.studentsByPhone(storePhone(ten), notId).filter(x => Number(x.id) !== Number(notId || 0));
+        if (hits.length) { const w = paWhose(db.studentById(hits[0].id)); out.warnings.push({ field: 'phone', why: hits[0].name + ' (' + w.whose + ') already has this mobile. You can still add this student.', id: hits[0].id }); }
+      }
+    }
+    if (!email && name) {
+      const n = paName(name).toLowerCase();
+      const same = (db.partnerStudents(a.id) || []).find(x => paName(x.name).toLowerCase() === n && Number(x.id) !== Number(notId || 0));
+      if (same) out.warnings.push({ field: 'name', why: (a.name || 'This agency') + ' already has a student called ' + same.name + '. You can still add this one.', id: same.id });
+    }
+    if (!email && !phone && name) out.warnings.push({ field: 'contact', why: 'With no email and no mobile, this student can only be told apart by name.' });
+    return out;
+  }
+
+  route('GET', /^\/api\/staff\/partners\/(\d+)\/add$/, caseworkOnly(async (req, res, s, m) => {
+    const a = agencyById(m[1]);
+    if (!a) return json(res, 404, { error: 'That is not a partner agency.' });
+    if (!canAddFor(s, a.id)) return json(res, 403, { error: 'Only an admin or ' + (a.name || 'the agency') + '’s account manager can add a student for them.' });
+    const am = liveAM(a.id);
+    const team = db.partners().filter(p => Number(p.partner_id) === Number(a.id) && String(p.status || 'active') === 'active')
+      .map(p => ({ id: p.id, name: p.name || p.email }));
+    return json(res, 200, {
+      agency: { id: a.id, name: a.name || '', active: String(a.status || 'active') === 'active' },
+      owner: { id: a.id, name: (a.name || 'The agency') + ' (agency owner)' }, team,
+      am: am ? { id: am.id, name: am.name } : null,
+      canChooseCounsellor: s.role === 'admin',
+      counsellors: s.role === 'admin' ? db.activeCaseworkers().map(c => ({ id: c.id, name: c.name })) : [],
+      destinations: PA_DEST,
+    });
+  }));
+
+  route('POST', /^\/api\/staff\/partners\/(\d+)\/students\/check$/, caseworkOnly(async (req, res, s, m) => {
+    const a = agencyById(m[1]);
+    if (!a) return json(res, 404, { error: 'That is not a partner agency.' });
+    if (!canAddFor(s, a.id)) return json(res, 403, { error: 'Not yours to add to.' });
+    const b = await readJson(req);
+    const email = String((b && b.email) || '').trim().toLowerCase().slice(0, 120);
+    const phone = String((b && b.phone) || '').trim().slice(0, 24);
+    const out = paCheck(a, { email: validEmail(email) ? email : '', phone, name: String((b && b.name) || '').slice(0, 80) });
+    return json(res, 200, out);
+  }));
+
+  route('POST', /^\/api\/staff\/partners\/(\d+)\/students$/, caseworkOnly(async (req, res, s, m) => {
+    const a = agencyById(m[1]);
+    if (!a) return json(res, 404, { error: 'That is not a partner agency.' });
+    if (!canAddFor(s, a.id)) return json(res, 403, { error: 'Only an admin or ' + (a.name || 'the agency') + '’s account manager can add a student for them.' });
+    if (String(a.status || 'active') !== 'active') return json(res, 422, { error: (a.name || 'That agency') + '’s account is closed.' });
+    const b = await readJson(req);
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 422, { error: 'That is not a student.' });
+    const errors = [];
+    const name = paName(b.name).slice(0, 80);
+    if (typeof b.name !== 'string' || name.length < 2 || !/\p{L}/u.test(name)) errors.push({ field: 'name', why: 'Enter the student’s name.' });
+    const email = String(b.email == null ? '' : b.email).trim().toLowerCase();
+    if (b.email != null && typeof b.email !== 'string') errors.push({ field: 'email', why: 'That is not an email address. Leave it empty if the agency did not send one.' });
+    else if (email && (email.length > 120 || !validEmail(email) || !/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email))) errors.push({ field: 'email', why: 'That is not an email address. Leave it empty if the agency did not send one.' });
+    const rawPhone = String(b.phone == null ? '' : b.phone).trim();
+    const ten = rawPhone ? paPhone(rawPhone) : '';
+    if (rawPhone && !ten) errors.push({ field: 'phone', why: 'Enter a 10-digit mobile number; +91 in front is allowed.' });
+    const destSaid = String(b.destination == null ? '' : b.destination).trim();
+    const destination = /^not decided$/i.test(destSaid) ? '' : destSaid;
+    if (destination && !PA_DEST.includes(destination)) errors.push({ field: 'destination', why: 'Choose a destination from the list, or Not decided.' });
+    /* Held by: the agency (its owner) or one of its active team. */
+    let ownerId = null;
+    if (b.ownerId != null && String(b.ownerId) !== '' && Number(b.ownerId) !== Number(a.id)) {
+      const o = db.studentById(Number(b.ownerId));
+      if (!o || o.role !== 'partner' || Number(o.partner_id) !== Number(a.id) || String(o.status || 'active') !== 'active') errors.push({ field: 'ownerId', why: 'Choose somebody from ' + (a.name || 'the agency') + '’s team.' });
+      else ownerId = o.id;
+    }
+    /* The counsellor: an admin chooses (or "No counsellor yet"); for anybody
+       else it is the account manager, whatever was sent. */
+    const am = liveAM(a.id);
+    let c = am;
+    if (s.role === 'admin' && Object.prototype.hasOwnProperty.call(b, 'counsellorId')) {
+      const raw = b.counsellorId;
+      if (raw === null || raw === '') c = null;
+      else {
+        c = db.activeCaseworkers().find(x => Number(x.id) === Number(raw)) || null;
+        if (!c) errors.push({ field: 'counsellorId', why: 'Choose an active counsellor, or No counsellor yet.' });
+      }
+    }
+    const note = String(b.note == null ? '' : b.note).replace(/\r\n?/g, '\n').trim();
+    if (note.length > 2000) errors.push({ field: 'note', why: 'Keep what the agency sent to 2,000 characters — the rest can go in a comment.' });
+    if (errors.length) return json(res, 422, { error: errors[0].why, field: errors[0].field, fields: errors });
+    const chk = paCheck(a, { email, phone: ten, name });
+    if (chk.email) return json(res, 409, { error: chk.email.why, field: 'email', fields: [{ field: 'email', why: chk.email.why }], existing: chk.email });
+
+    let person;
+    try {
+      const salt = newSalt();
+      /* No password is given to anybody: an unknown random one, and no sign-in link. */
+      person = db.createStudent(email, name, ten ? storePhone(ten) : '', hashPassword(newPassword() + newPassword(), salt), salt);
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e && e.message))) return json(res, 409, { error: 'This email already belongs to another account.', field: 'email', fields: [{ field: 'email', why: 'This email already belongs to another account.' }] });
+      throw e;
+    }
+    const id = person.id;
+    db.setNoEmail(id, true);
+    db.setPartner(id, a.id);
+    if (ownerId) db.setPartnerOwner(id, ownerId);
+    db.setStaffAdded(id, s.id, s.name || s.email);
+    try { db.putProfile(id, { g_country: destination, fullName: name }); } catch (e) { /* the account is the record */ }
+    if (c) {
+      db.assignCounsellor(id, c.id);
+      db.log(s.name, 'reassigned a counsellor', name + ' (#' + id + '): nobody → ' + c.name);
+    }
+    /* The welcome call, so Onboarding has a task to read. */
+    try { TASKS.syncTasks(db, db.studentById(id)); } catch (e) { /* not fatal */ }
+    try {
+      db.addStageChange({ studentId: id, byId: s.id, byName: s.name || s.email, what: 'Added for agency', from: '', to: a.name || 'a partner agency' });
+    } catch (e) { /* the student stands */ }
+    if (note) {
+      try { db.addComment({ studentId: id, authorId: s.id, authorName: s.name || s.email, body: note, mentions: [] }); } catch (e) { /* the student stands */ }
+    }
+    db.log(s.name, 'added a student for a partner agency', name + ' (#' + id + ') for ' + (a.name || 'agency #' + a.id) + (email ? '' : ' — no email'));
+    /* The counsellor hears, if it is not the person who just did it. Never the
+       student, never the agency. */
+    if (c && Number(c.id) !== Number(s.id)) { try { tellCounsellor(c, s.name || 'Glovels', [name], 'added for ' + (a.name || 'a partner agency')); } catch (e) { /* not fatal */ } }
+    const fresh = db.studentById(id);
+    return json(res, 200, {
+      ok: true,
+      student: { id, name: fresh.name, email: fresh.email || '', phone: fresh.phone || '', destination, counsellor: c ? { id: c.id, name: c.name } : null,
+        heldBy: ownerId ? (db.studentById(ownerId) || {}).name : (a.name || '') },
+      agency: agencyLine(a),
+      warnings: chk.warnings,
+    });
   }));
 
   route('PUT', /^\/api\/staff\/partners\/(\d+)\/manager$/, caseworkOnly(async (req, res, s, m) => {
@@ -11443,7 +11638,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   /* Patch 350: comment edits and contact-detail changes sit in the same
      Activity but are not stage changes, so they never name the "last
      updater" of a stage. */
-  const STG_NOT_STAGE = new Set(['Comment edited', 'Name changed', 'Email changed', 'Mobile changed', 'Counsellor changed']);
+  const STG_NOT_STAGE = new Set(['Comment edited', 'Name changed', 'Email changed', 'Mobile changed', 'Counsellor changed', 'Added for agency']);
   const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone && !STG_NOT_STAGE.has(x.what)); return c ? c.by_name : 'somebody'; };
   function stgGuard(req, res, s, m, b) {
     const st = db.studentById(Number(m[1]));
@@ -12363,6 +12558,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (!db.canSee(s, id)) {
         return json(res, 403, { error: 'That student is not assigned to you.' });
       }
+      /* Patch 351: no email, no sign-in. */
+      if (!String(student.email || '').trim()) {
+        return json(res, 422, { error: 'They have no email, so they have no sign-in. Add an email on Edit first.' });
+      }
 
       const token = newToken();
       db.createReset(token, student.id, 60 * 24 * 7);
@@ -12373,11 +12572,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       }))).catch(e => ({ ok: false, mode: 'error', error: e.message }));
 
       db.log(s.name, 'Sign-in link sent', student.email
-        + (out && out.ok && out.mode !== 'outbox' ? ' — by email' : ' — written to the outbox'));
+        + (out && out.suppressed ? ' — not emailed (Glovels does not email this student)' : out && out.ok && out.mode !== 'outbox' ? ' — by email' : ' — written to the outbox'));
 
       return json(res, 200, {
         email: student.email,
         link,
+        /* Patch 351: "Glovels does not email this student" — say so, and hand over the link. */
+        suppressed: !!(out && out.suppressed),
         sent: !!(out && out.ok && out.mode !== 'outbox'),
         mode: (out && out.mode) || 'unknown',
         days: 7,
@@ -12844,6 +13045,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const person = db.studentById(id);
     if (!person) return json(res, 404, { error: 'No such person' });
     if (person.role === 'admin' && Number(id) !== Number(s.id) && superOnly(s, res)) return;
+    /* Patch 351: no email, no sign-in — nothing to reset. */
+    if (!String(person.email || '').trim()) return json(res, 422, { error: 'They have no email, so they have no sign-in. Add an email on Edit first.' });
 
     const password = newPassword();
     const salt = newSalt();
@@ -12856,9 +13059,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       role: person.role || 'student', madeBy: s.name,
     }))).catch(e => ({ ok: false, mode: 'error' }));
     db.log(s.name, 'password reset', person.name
-      + (out && out.ok && out.mode !== 'outbox' ? ' — emailed' : ' — written to the outbox'));
+      + (out && out.suppressed ? ' — not emailed (Glovels does not email this student)' : out && out.ok && out.mode !== 'outbox' ? ' — emailed' : ' — written to the outbox'));
     return json(res, 200, {
       password, name: person.name, email: person.email,
+      suppressed: !!(out && out.suppressed),
       /* So the screen can say "read it to them" rather than "we sent it", when
          nothing was sent. */
       sent: !!(out && out.ok && out.mode !== 'outbox'),

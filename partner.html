@@ -2484,7 +2484,7 @@ function row(s) {
   return '<tr class="prow' + (s.closed ? ' shut' : '') + '" data-open="' + s.id + '">'
     + '<td><b>' + esc(s.name) + '</b>'
       + '<span style="display:block;font-size:11.6px;color:var(--muted)">'
-      + esc(s.email) + (s.phone ? ' · ' + esc(s.phone) : '') + '</span>'
+      + [s.email, s.phone].filter(Boolean).map(esc).join(' · ') + '</span>'
       /* Patch 289: which of the agency's logins holds this student. */
       + (ME && ME.isOwner && TEAM.some(t => !t.owner)
           ? '<span class="heldby" style="display:block;margin-top:3px;font-size:11.4px;color:var(--navy-800)">Held by '
@@ -2603,7 +2603,7 @@ function head(s) {
     + '<div style="flex:1;min-width:220px"><h2 style="margin:0;font-size:21px">'
       + esc(s.name) + '</h2>'
     + '<p style="margin:5px 0 0;font-size:12.8px;color:var(--muted)">'
-      + esc(s.email) + (s.phone ? ' · ' + esc(s.phone) : '') + '</p></div>'
+      + [s.email, s.phone].filter(Boolean).map(esc).join(' · ') + '</p></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     + (destOf(s) ? '<span class="route">' + esc(destOf(s)) + '</span>' : '')
     + (bits ? '<span class="sl-chip">' + esc(bits) + '</span>' : '')

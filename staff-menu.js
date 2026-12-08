@@ -147,7 +147,20 @@
     fetch('/api/staff/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
         var u = me && (me.user || me);
-        if (!u || u.role !== 'admin') return;
+        if (!u) return;
+        /* Patch 351: an account manager gets the link too — to the agencies they manage. */
+        if (u.role !== 'admin') {
+          if (u.role !== 'counsellor') return;
+          return fetch('/api/staff/partners/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.agencies && d.agencies.length) addLink(d); });
+        }
+        return addLink(null);
+      }).catch(function () { /* no link */ });
+  }
+  function addLink(pre) {
+    var stu = document.querySelector('aside a[href="ops.html#students"]');
+    if (!stu || document.querySelector('aside a[href="ops.html#partners"]')) return;
+    {
         var a = stu.cloneNode(true);
         a.setAttribute('href', 'ops.html#partners');
         a.id = 'navPartners'; a.classList.remove('on'); a.removeAttribute('aria-current'); a.hidden = false;
@@ -167,12 +180,12 @@
           [].forEach.call(document.querySelectorAll('aside a.on'), function (x) { x.classList.remove('on'); });
           a.classList.add('on');
         }
-        return fetch('/api/staff/partners/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-          .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        return (pre ? Promise.resolve(pre) : fetch('/api/staff/partners/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })).then(function (d) {
             var n = d && d.totals ? d.totals.noCounsellor : 0;
             if (n) { badge.textContent = n; badge.style.display = 'inline-block'; }
-          });
-      }).catch(function () { /* no link */ });
+          }).catch(function () { /* no badge */ });
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();

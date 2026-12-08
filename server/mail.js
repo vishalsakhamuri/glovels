@@ -437,6 +437,20 @@ function open({ dir, configFile, siteUrl, env, stored }) {
   const sent = [];
 
   async function send({ to, subject, text, html, replyTo }) {
+    /* Patch 351: some addresses are never written to — a student the office
+       added for an agency ("Glovels does not email this student"), and the
+       no-email stand-in. Asked here, where every message passes, so no
+       sender — a reply, a reminder, a digest, a reset — can forget to ask.
+       Nothing is written to the outbox either: it was never sent. */
+    try {
+      const why = typeof self.blocked === 'function' ? self.blocked(to) : '';
+      if (why || /\.invalid>?\s*$/i.test(String(to || '').trim())) {
+        sent.push({ to, subject, at: new Date().toISOString(), mode: 'suppressed' });
+        if (sent.length > 200) sent.shift();
+        console.log(`  mail ✗ ${to}  "${subject}"  (not sent: ${why || 'no address'})`);
+        return { ok: false, mode: 'suppressed', suppressed: true, why: why || 'no address' };
+      }
+    } catch (e) { /* a broken check must not stop the office's mail */ }
     /* patch 265: a student who reads the site in another language gets the
        email in it. The server sets `localize` once the dictionary is open;
        anything it cannot translate yet goes out in English. */
@@ -583,7 +597,7 @@ function open({ dir, configFile, siteUrl, env, stored }) {
      and are now settings that can change while the server is running, so they
      are getters rather than values captured at start-up. */
   const self = {
-    send, status, siteUrl, localize: null,
+    send, status, siteUrl, localize: null, blocked: null,
     get mode() { return modeOf(cfgNow()); },
     get from() { return fromOf(cfgNow()); },
     get office() { return officeOf(cfgNow()); },

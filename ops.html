@@ -252,6 +252,7 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .pacts{display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start}
 .pbtn{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:9px 14px;font:700 13px var(--sans);color:var(--ink);cursor:pointer}
 .pbtn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.pbtn.gold{background:#e7bf55;border-color:#d4a93c;color:#14213d}.pbtn.gold:hover{background:#ddb243}
 .pback{border:0;background:none;padding:0;margin:0 0 10px;font:700 13px var(--sans);color:var(--muted);cursor:pointer}
 .pback:hover{color:var(--ink)}
 .pstats{display:grid;grid-template-columns:repeat(5,1fr)}
@@ -260,7 +261,24 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .pstat b{display:block;font:800 22px var(--disp);color:var(--ink)}
 .pstat span{font:500 12.3px var(--sans);color:var(--muted)}
 .pstat.need b{color:#8a5a14}.pstat.good b{color:#1e7a46}
-.pcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:820px){.pcols{grid-template-columns:1fr}}
+/* Patch 351: add a student for the agency. */
+.ptag{display:inline-block;font-style:normal;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e8f0fb;color:#1d4f91;font:700 10.5px/1.6 var(--sans);white-space:nowrap}
+#parDAdd .pnote{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:#efecfb;border:1px solid #dcd5f5;color:#3b2a7a;font:500 13px/1.55 var(--sans)}
+#parDAdd .pnote svg{flex:none;width:18px;height:18px;margin-top:2px;color:#4b3a9a}#parDAdd .pnote b{font-weight:800;color:#2e1f6b}
+#parDAdd .fld label{display:block;margin-bottom:5px;font:700 12.6px var(--sans);color:var(--ink)}#parDAdd .fld label i{font-style:normal;font-weight:500;color:#8a93a3;margin-left:6px}
+#parDAdd .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}#parDAdd .pgrid .full{grid-column:1/-1}
+#parDAdd .fld input,#parDAdd .fld select,#parDAdd .fld textarea{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:9px;padding:9px 11px;font:500 13px var(--sans);color:var(--ink);background:#fff}
+#parDAdd .fld small{display:block;margin-top:4px;font:500 11.8px/1.4 var(--sans);color:#6b7380}
+#parDAdd .fld .ro{display:block;padding:9px 11px;border-radius:9px;background:#f4f6fa;border:1px solid var(--rule);font:600 13px var(--sans);color:var(--ink)}
+#parDAdd [aria-invalid="true"]{border-color:#c2413b;background:#fff8f7}
+#parDAdd .fe{margin:3px 0 0;color:#9a2a2f;font:600 12px/1.4 var(--sans)}
+#parDAdd .pwarn{margin:10px 0 0;padding:0;list-style:none}#parDAdd .pwarn li{margin-top:6px;padding:8px 11px;border-radius:9px;background:#fff7e6;border:1px solid #f0dcae;color:#7a4c08;font:600 12.4px/1.45 var(--sans)}
+#parDAdd .perr{margin:10px 0 0;color:#9a2a2f;font:700 12.6px/1.4 var(--sans)}
+#parDAdd .pmore{display:flex;align-items:center;gap:7px;margin-right:auto;font:600 12.6px var(--sans);color:var(--ink)}
+@media (max-width:560px){#parDAdd .pgrid{grid-template-columns:1fr}}
+#parToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#0b1e31;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;font:700 13px var(--sans);z-index:70;box-shadow:0 14px 34px -12px rgba(0,0,0,.45);max-width:94vw}
+#parToast button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:6px 10px;font:700 12.4px var(--sans);cursor:pointer;white-space:nowrap}
 .pcol{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);overflow:hidden}
 .pcol h4{display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;border-bottom:1px solid var(--rule);font:700 13.5px var(--sans);color:var(--ink)}
 .pcol h4 .pcnt{margin-left:auto}
@@ -269,6 +287,7 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .pcol li a:hover{background:#f4f8fc}
 .pcol li b{color:var(--ink);white-space:nowrap}
 .pcol li span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcol li a .popen{margin-left:auto;font-style:normal;font-weight:700;color:#2563c9;white-space:nowrap}
 .pcol .pempty{padding:16px;color:var(--muted);font:500 12.8px var(--sans);margin:0}
 .navbadge{margin-left:auto;background:#8a5a14;color:#fff;border-radius:999px;min-width:20px;padding:0 6px;font:700 11px/18px var(--sans);text-align:center}
 .navbadge:empty{display:none}
@@ -668,6 +687,8 @@ body.open{overflow:hidden}
       <div class="db"><textarea id="parUpdText" aria-label="Update text"></textarea></div>
       <div class="df"><button type="button" class="bn" data-dx>Close</button><button type="button" class="bn primary" id="parUpdCopy">Copy text</button></div>
     </dialog>
+    <!-- Patch 351: add a student for the agency (filled by parAddOpen). -->
+    <dialog class="studlg wide" id="parDAdd" aria-labelledby="parDAddT"></dialog>
     <!-- Patch 338: the row menu, the close and delete dialogs, and the Undo toast. -->
     <div class="stumenu" id="stuMenu" role="menu" hidden></div>
     <dialog class="studlg" id="stuDClose" aria-labelledby="stuDCloseT">
@@ -1943,6 +1964,8 @@ body.open{overflow:hidden}
   }
   function pSince(at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); }
   function pAmSel(a) {
+    /* Patch 351: an account manager sees who manages the agency; only an admin changes it. */
+    if (!PAR.sum.admin) return '<b>' + esc(a.am ? a.am.name : 'Nobody') + '</b>';
     return '<select class="pam' + (a.am ? '' : ' nomgr') + '" data-pam="' + a.id + '" aria-label="Account manager for ' + esc(a.name) + '"><option value="">' + (a.am ? 'No account manager' : 'Choose a manager') + '</option>'
       + (PAR.sum.counsellors || []).map(function (c) { return '<option value="' + c.id + '"' + (a.am && Number(a.am.id) === Number(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
   }
@@ -1987,20 +2010,176 @@ body.open{overflow:hidden}
     var waitUs = rows.filter(function (r) { return r.counsellor && (r.pendingWith === 'counsellor' || r.pendingWith === 'office'); });
     var needC = rows.filter(function (r) { return !r.counsellor; });
     var offers = rows.filter(function (r) { return r.apps && r.apps.offers; });
-    var li = function (r, what) { return '<li><a href="counsellor.html?student=' + r.id + '&tab=file"><b>' + esc(r.name) + '</b><span>' + esc(what) + '</span></a></li>'; };
+    /* Patch 351 (as the prototype): a student the office added for the agency carries "Added by Glovels". */
+    var li = function (r, what) {
+      return '<li><a href="counsellor.html?student=' + r.id + '&tab=file"><b>' + esc(r.name) + '</b>'
+        + (r.staffAdded ? '<em class="ptag" title="Added by ' + esc(r.staffAdded.by) + '">Added by Glovels</em>' : '')
+        + '<span>' + esc(what) + '</span><i class="popen">Open file</i></a></li>';
+    };
     $('#parOne').innerHTML = '<button type="button" class="pback" id="parBack">← All partner agencies</button>'
       + '<div class="phero"><div class="phero-top">' + pMono(a) + '<div class="grow"><h2>' + esc(a.name) + '</h2><div class="pchips">'
       + '<span class="pchip">' + esc(a.email) + '</span>' + (a.since ? '<span class="pchip">Partner since ' + esc(pSince(a.since)) + '</span>' : '')
       + '<span class="pchip">Last new student: ' + esc(pWhen(a.lastNew).toLowerCase()) + '</span><span class="pchip">Account manager ' + pAmSel(a) + '</span></div></div>'
-      + '<div class="pacts"><button type="button" class="pbtn" id="parSee">See their ' + a.open + ' student' + (a.open === 1 ? '' : 's') + '</button><button type="button" class="pbtn pri" id="parUpd">Copy update for the agency</button></div></div>'
+      + '<div class="pacts">' + (a.canAdd ? '<button type="button" class="pbtn gold" id="parAdd">+ Add a student</button>' : '')
+      + '<button type="button" class="pbtn" id="parSee">See their ' + a.open + ' student' + (a.open === 1 ? '' : 's') + '</button>'
+      /* Patch 351: an account manager's board holds only their own students, so
+         the agency-wide update is the admins' (it would leave students out). */
+      + (PAR.sum.admin ? '<button type="button" class="pbtn pri" id="parUpd">Copy update for the agency</button>' : '') + '</div></div>'
+      + (PAR.sum.admin ? '' : '<p class="wnote" style="margin:8px 0 0">The lists below show the students you hold. The numbers count every student of the agency.</p>')
       + '<div class="pstats"><div class="pstat"><b>' + a.open + '</b><span>open students</span></div><div class="pstat"><b>' + a.new30 + '</b><span>new in 30 days</span></div>'
       + '<div class="pstat"><b>' + waitUs.length + '</b><span>waiting on us</span></div><div class="pstat need"><b>' + needC.length + '</b><span>need a counsellor</span></div>'
       + '<div class="pstat good"><b>' + offers.length + '</b><span>with an offer</span></div></div></div>'
       + '<div class="pcols"><div class="pcol"><h4>Waiting on us<span class="pcnt need">' + waitUs.length + '</span></h4>'
       + (waitUs.length ? '<ul>' + waitUs.map(function (r) { return li(r, r.pendingWhat + ' · ' + r.counsellor.name); }).join('') + '</ul>' : '<p class="pempty">Nothing is waiting on our side.</p>') + '</div>'
       + '<div class="pcol"><h4>Need a counsellor<span class="pcnt need">' + needC.length + '</span></h4>'
-      + (needC.length ? '<ul>' + needC.map(function (r) { return li(r, [r.destination, r.intake].filter(Boolean).join(' · ') || r.email); }).join('') + '</ul>' : '<p class="pempty">Everybody has a counsellor' + (a.am ? ' — new students go to ' + esc(a.am.name) + '.' : '.') + '</p>') + '</div></div>';
+      + (needC.length ? '<ul>' + needC.map(function (r) { return li(r, [r.destination, r.intake].filter(Boolean).join(' · ') || r.email || 'No email'); }).join('') + '</ul>' : '<p class="pempty">Everybody has a counsellor' + (a.am ? ' — new students go to ' + esc(a.am.name) + '.' : '.') + '</p>') + '</div></div>';
     PAR.one = { a: a, rows: rows, waitUs: waitUs, offers: offers };
+  }
+  /*
+   * Patch 351: ADD A STUDENT FOR THE AGENCY. An admin, or the agency's
+   * account manager (the server checks again). Errors stay in the form beside
+   * their box; duplicates of the email refuse, other look-alikes only warn.
+   */
+  var PA_MSG = { name: 'Enter the student’s name.', email: 'That is not an email address. Leave it empty if the agency did not send one.', phone: 'Enter a 10-digit mobile number; +91 in front is allowed.' };
+  function paLocal(v) {
+    var e = {}, n = v.name.replace(/\s+/g, ' ').trim();
+    if (n.length < 2 || !/[A-Za-zÀ-￿]/.test(n)) e.name = PA_MSG.name;
+    var em = v.email.trim();
+    if (em && (em.length > 120 || !/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(em))) e.email = PA_MSG.email;
+    var ph = v.phone.replace(/[\s-]/g, '');
+    if (ph && !/^(\+91)?\d{10}$/.test(ph)) e.phone = PA_MSG.phone;
+    return e;
+  }
+  function parToast(msg, label, fn) {
+    var el = document.getElementById('parToast');
+    if (!el) { el = document.createElement('div'); el.id = 'parToast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.innerHTML = '<span></span>' + (label ? '<button type="button"></button>' : '');
+    el.firstChild.textContent = msg;
+    if (label) { var b = el.querySelector('button'); b.textContent = label; b.onclick = function () { el.style.display = 'none'; fn(); }; }
+    el.style.display = 'flex'; clearTimeout(parToast.t); parToast.t = setTimeout(function () { el.style.display = 'none'; }, msg.length > 90 ? 12000 : 7000);
+  }
+  function parAddOpen(a) {
+    var d = $('#parDAdd'); if (!d) return;
+    d.innerHTML = '<div class="dh"><h3 id="parDAddT">Add a student for ' + esc(a.name) + '</h3></div><div class="db"><div class="sk" style="height:200px"></div></div>';
+    if (!d.open) d.showModal();
+    api('/api/staff/partners/' + a.id + '/add').then(function (f) { parAddPaint(a, f); }, function (er) {
+      if (er.message === 'signed out') return;
+      d.querySelector('.db').innerHTML = '<p class="perr">' + esc(er.message) + '</p>';
+      d.insertAdjacentHTML('beforeend', '<div class="df"><button type="button" class="bn" data-dx>Close</button></div>');
+    });
+  }
+  function parAddPaint(a, f) {
+    var d = $('#parDAdd');
+    var holders = [f.owner].concat(f.team || []);
+    var amOf = function (c) { return f.am && Number(f.am.id) === Number(c.id); };
+    var cl = (f.counsellors || []).slice().sort(function (x, y) { return (amOf(y) ? 1 : 0) - (amOf(x) ? 1 : 0); });
+    var cSel = f.canChooseCounsellor
+      ? '<select id="paCoun">' + cl.map(function (c) { return '<option value="' + c.id + '"' + (amOf(c) ? ' selected' : '') + '>' + esc(c.name) + (amOf(c) ? ' — the agency’s account manager' : '') + '</option>'; }).join('')
+        + '<option value=""' + (f.am ? '' : ' selected') + '>No counsellor yet</option></select>'
+        + '<small>' + (f.am ? 'New students of this agency go to its account manager unless you choose otherwise.' : 'This agency has no account manager yet — choose a counsellor, or leave it for later.') + '</small>'
+      : '<span class="ro" id="paCounRo">' + esc(f.am ? f.am.name + ' — the agency’s account manager' : 'No counsellor yet') + '</span><small>New students of this agency go to its account manager. Only an admin can choose another.</small>';
+    d.innerHTML = '<form novalidate id="paForm"><div class="dh"><h3 id="parDAddT">Add a student for ' + esc(f.agency.name) + '</h3></div><div class="db">'
+      /* As the prototype: the notice first, with no way to close it. */
+      + '<p class="pnote" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/><path d="M4 20 20 4"/></svg><span><b>No email goes to this student.</b> They are ' + esc(f.agency.name) + '’s customer. Glovels sends no welcome, no sign-in details and no counsellor notice. The agency sees the student in its own list straight away.</span></p>'
+      + '<div class="pgrid">'
+      + '<div class="fld full"><label for="paName">Name<i>required</i></label><input id="paName" maxlength="80" autocomplete="off" aria-describedby="paNameE" required><p class="fe" id="paNameE" hidden></p></div>'
+      + '<div class="fld"><label for="paEmail">Email<i>optional</i></label><input id="paEmail" type="email" maxlength="120" autocomplete="off" aria-describedby="paEmailH paEmailE"><small id="paEmailH">Kept on the file if given. Never emailed by Glovels.</small><p class="fe" id="paEmailE" hidden></p></div>'
+      + '<div class="fld"><label for="paPhone">Mobile<i>optional — 10 digits, +91 allowed</i></label><input id="paPhone" inputmode="tel" maxlength="20" autocomplete="off" aria-describedby="paPhoneE"><p class="fe" id="paPhoneE" hidden></p></div>'
+      + '<div class="fld"><label for="paDest">Where they want to go<i>optional</i></label><select id="paDest"><option value="">Not decided</option>' + (f.destinations || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fld"><label for="paHeld">Held by<i>at the agency</i></label><select id="paHeld">' + holders.map(function (h) { return '<option value="' + h.id + '">' + esc(h.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fld full"><label for="' + (f.canChooseCounsellor ? 'paCoun' : 'paCounRo') + '">Counsellor at Glovels</label>' + cSel + '<p class="fe" id="paCounE" hidden></p></div>'
+      + '<div class="fld full"><label for="paNote">What the agency sent<i>optional · saved as a staff comment</i></label><textarea id="paNote" rows="3" maxlength="2000" placeholder="e.g. WhatsApp from Ritu, 8 Dec: wants MSc Data Science, Winter 2027, IELTS booked"></textarea><p class="fe" id="paNoteE" hidden></p></div>'
+      + '</div><ul class="pwarn" id="paWarn" aria-live="polite"></ul><p class="perr" id="paErr" role="alert" hidden></p></div>'
+      + '<div class="df"><label class="pmore"><input type="checkbox" id="paMore"> Add another after this</label><button type="button" class="bn" id="paCancel">Cancel</button><button type="submit" class="bn primary" id="paGo">Add student</button></div></form>';
+    var formEl = $('#paForm');
+    var F = { name: '#paName', email: '#paEmail', phone: '#paPhone', counsellorId: '#paCoun', note: '#paNote', ownerId: '#paHeld', destination: '#paDest' };
+    var EID = { name: '#paNameE', email: '#paEmailE', phone: '#paPhoneE', counsellorId: '#paCounE', note: '#paNoteE' };
+    var setErr = function (k, msg) {
+      var el = d.querySelector(F[k]), p = d.querySelector(EID[k] || '#none');
+      if (!p) { var pe = d.querySelector('#paErr'); if (msg && pe) { pe.textContent = msg; pe.hidden = false; } return; }
+      if (msg) { p.textContent = msg; p.hidden = false; if (el) el.setAttribute('aria-invalid', 'true'); }
+      else { p.textContent = ''; p.hidden = true; if (el) el.removeAttribute('aria-invalid'); }
+    };
+    var emailBlock = '';
+    var warn = function (list) {
+      $('#paWarn').innerHTML = (list || []).map(function (w) { return '<li>' + esc(w.why) + '</li>'; }).join('');
+    };
+    var vals = function () { return { name: $('#paName').value, email: $('#paEmail').value, phone: $('#paPhone').value }; };
+    var tCheck = 0, seq = 0;
+    var check = function () {
+      clearTimeout(tCheck);
+      tCheck = setTimeout(function () {
+        var v = vals(), my = ++seq, loc = paLocal(v);
+        var em = loc.email ? '' : v.email.trim(), ph = loc.phone ? '' : v.phone.trim();
+        if (!v.name.trim() && !em && !ph) { warn([]); return; }
+        send('POST', '/api/staff/partners/' + f.agency.id + '/students/check', { email: em, phone: ph, name: v.name }).then(function (r) {
+          /* Only for this form: it may have been closed, or reopened, meanwhile. */
+          if (my !== seq || !d.open || !document.body.contains(formEl)) return;
+          emailBlock = r.email ? r.email.why : '';
+          if (r.email) setErr('email', r.email.why); else if ($('#paEmailE').textContent && !paLocal(vals()).email) setErr('email', '');
+          warn((r.warnings || []).filter(function (w) { return w.field !== 'contact' || v.name.trim().length > 1; }));
+        }, function () { /* the save checks again */ });
+      }, 350);
+    };
+    ['name', 'email', 'phone', 'note', 'counsellorId'].forEach(function (k) {
+      var el = d.querySelector(F[k]); if (!el) return;
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { setErr(k, ''); $('#paErr').hidden = true; if (k === 'email') emailBlock = ''; if (k === 'name' || k === 'email' || k === 'phone') check(); });
+    });
+    var busy = false;
+    var close = function () { clearTimeout(tCheck); seq++; if (d.open) d.close(); var b = $('#parAdd'); if (b) b.focus(); };
+    $('#paCancel').onclick = function () { if (!busy) close(); };
+    d.oncancel = function (e) { e.preventDefault(); if (!busy) close(); };
+    $('#paForm').onsubmit = function (e) {
+      e.preventDefault(); if (busy) return;
+      $('#paErr').hidden = true;
+      var v = vals(), loc = paLocal(v), keys = Object.keys(loc);
+      ['name', 'email', 'phone'].forEach(function (k) { setErr(k, loc[k] || ''); });
+      if (!loc.email && emailBlock && v.email.trim()) { setErr('email', emailBlock); keys.push('email'); }
+      if (keys.length) { d.querySelector(F[keys[0]]).focus(); return; }
+      var body = { name: v.name.replace(/\s+/g, ' ').trim(), email: v.email.trim(), phone: v.phone.trim(), destination: $('#paDest').value, ownerId: $('#paHeld').value, note: $('#paNote').value };
+      if (f.canChooseCounsellor) body.counsellorId = $('#paCoun').value ? Number($('#paCoun').value) : null;
+      busy = true; var go = $('#paGo'), cx = $('#paCancel'); go.disabled = true; cx.disabled = true; go.textContent = 'Adding…';
+      send('POST', '/api/staff/partners/' + f.agency.id + '/students', body).then(function (r) {
+        busy = false; go.disabled = false; cx.disabled = false; go.textContent = 'Add student';
+        parAdded(a, r);
+        if ($('#paMore').checked) {
+          /* A check still on its way is about the student just added: drop it. */
+          clearTimeout(tCheck); seq++;
+          ['#paName', '#paEmail', '#paPhone', '#paNote'].forEach(function (q) { $(q).value = ''; });
+          ['name', 'email', 'phone', 'note', 'counsellorId'].forEach(function (k) { setErr(k, ''); });
+          $('#paDest').value = ''; emailBlock = ''; warn([]);
+          (r.warnings || []).length && warn(r.warnings.map(function (w) { return { why: 'Added ' + r.student.name + ' — ' + w.why }; }));
+          $('#paName').focus();
+        } else close();
+      }, function (er) {
+        busy = false; go.disabled = false; cx.disabled = false; go.textContent = 'Add student';
+        if (er.message === 'signed out') return;
+        var fl = er.fields || [];
+        if (fl.length) fl.forEach(function (o) { setErr(o.field, o.why); }); else { $('#paErr').textContent = er.message; $('#paErr').hidden = false; }
+        var first = fl.length && d.querySelector(F[fl[0].field]); if (first) first.focus();
+      });
+    };
+    $('#paName').focus();
+  }
+  /* After a save: the agency's numbers from the answer at once, then the
+     board and the Students list fetched again — no page reload. */
+  function parAdded(a, r) {
+    var line = PAR.sum && PAR.sum.agencies.find(function (x) { return Number(x.id) === Number(a.id); });
+    if (line && r.agency) { var keep = line.canAdd; Object.assign(line, r.agency); line.canAdd = keep; }
+    if (PAR.sum) {
+      var T = PAR.sum.totals, A = PAR.sum.agencies;
+      T.withStudents = A.filter(function (x) { return x.open; }).length; T.students = A.reduce(function (n, x) { return n + x.open; }, 0);
+      T.noCounsellor = A.reduce(function (n, x) { return n + x.noCounsellor; }, 0);
+    }
+    parPaint();
+    PAR.boardP = api('/api/staff/students/board').then(function (bd) { PAR.board = bd; if (parAgencyId() && document.body.classList.contains('vpar')) parPaint(); return bd; }, function () { return null; });
+    if (STU) loadStudents();
+    var b = document.querySelector('aside a[href="ops.html#partners"] .glv-pbadge');
+    if (b && PAR.sum) { b.textContent = PAR.sum.totals.noCounsellor || ''; b.style.display = PAR.sum.totals.noCounsellor ? 'inline-block' : 'none'; }
+    var w = (r.warnings || []).map(function (x) { return x.why; });
+    parToast(r.student.name + ' added to ' + a.name + ' · no email sent to the student' + (w.length ? '. Note: ' + w.join(' ') : ''), 'See in Students', function () {
+      $('#stuQ').value = ''; stuOpenPartner(a.id, a.name);
+    });
   }
   function parUpdateText() {
     var o = PAR.one, a = o.a, rows = o.rows;
@@ -2049,6 +2228,7 @@ body.open{overflow:hidden}
     var tr = e.target.closest('#parRows tr[data-pid]'); if (tr) { location.hash = 'partners/' + tr.dataset.pid; return; }
     if (e.target.closest('#parBack')) { location.hash = 'partners'; return; }
     if (e.target.closest('#parSee')) return stuOpenPartner(PAR.one.a.id, PAR.one.a.name);
+    if (e.target.closest('#parAdd')) return parAddOpen(PAR.one.a);
     if (e.target.closest('#parUpd')) { $('#parUpdText').value = parUpdateText(); $('#parDUpd').showModal(); return; }
   });
   document.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('#parRows tr[data-pid]'); if (tr && e.key === 'Enter') location.hash = 'partners/' + tr.dataset.pid; });
@@ -2064,7 +2244,7 @@ body.open{overflow:hidden}
   var CALLS = { when: 'upcoming', data: null, admin: false };
   function send(method, path, body) {
     return fetch(path, { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That did not save.'); return j; }); });
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var er = new Error(j.error || 'That did not save.'); er.fields = j.fields || null; er.status = r.status; throw er; } return j; }); });
   }
   function flash(t) { var el = document.getElementById('opsToast'); if (!el) { el = document.createElement('div'); el.id = 'opsToast'; el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b1e31;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:70'; document.body.appendChild(el); } el.textContent = t; el.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(function () { el.style.display = 'none'; }, 2600); }
   /* Patch 327: conversations across the team (was Organisation → Conversations). */
@@ -2179,6 +2359,14 @@ body.open{overflow:hidden}
     $('#meName').textContent = u.name || ''; $('#meRole').textContent = u.role || '';
     if (u.role !== 'admin' && (u.perms || []).indexOf('marketing') < 0) $('#navMkt').hidden = true;
     if (u.role === 'admin') { PAR.admin = true; $('#tabPartners').hidden = false; if (/^#partners/.test(location.hash)) tabFromHash(); }
+    /* Patch 351: an account manager opens the agencies they manage. */
+    else if (u.role === 'counsellor') {
+      api('/api/staff/partners/summary').then(function (r) {
+        if (!r || !r.agencies || !r.agencies.length) return;
+        PAR.admin = true; $('#tabPartners').hidden = false;
+        if (/^#partners/.test(location.hash)) tabFromHash();
+      }, function () { /* not an account manager */ });
+    }
     if (u.role !== 'admin') { $('#navOrg').hidden = true; $('#navOrders').hidden = true; if ($('#navFinance')) $('#navFinance').hidden = (u.perms || []).indexOf('finance') < 0; if ($('#navUsers')) $('#navUsers').hidden = true; }
     /* Patch 215 (QA): each link only for the permission its screen needs. */
     var pm = u.role === 'admin' ? ['content', 'catalogue', 'marketing'] : (u.perms || []);

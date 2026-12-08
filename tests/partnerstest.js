@@ -79,7 +79,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('made a counsellor, two agencies and five students', Object.values(made).every(m => m.ok && m.id));
 
     /* ------------------------------------------------------ summary */
-    check('summary: counsellors are refused', (await call('/api/staff/partners/summary', K)).status === 403);
+    /* Patch 351: a counsellor who manages no agency gets an empty list, not a refusal. */
+    { const ks = await call('/api/staff/partners/summary', K); check('summary: a counsellor managing no agency sees none', ks.status === 200 && !ks.body.agencies.length && !(ks.body.counsellors || []).length, ks.status + ''); }
     let sum = (await call('/api/staff/partners/summary', A)).body;
     let ag = x => (sum.agencies || []).find(a => a.id === x);
     check('summary: Sunrise has 3 open, 3 new in 30 days, 3 with no counsellor, no manager',
@@ -238,7 +239,14 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     kp.on('pageerror', e => errs.push('kavya: ' + String(e && e.message || e)));
     await kp.goto(BASE + '/ops#partners', { waitUntil: 'domcontentloaded' });
     await sleep(2500);
-    check('a counsellor gets no Partners tab, link or view', !(await kp.isVisible('#tabPartners')) && !(await kp.$('aside a[href="ops.html#partners"]')) && !(await kp.isVisible('#parView')));
+    /* Patch 351: an account manager now opens Partners — only the agencies they
+       manage, the manager shown but not changeable. (A counsellor who manages
+       none still gets nothing: tests/partneraddtest.js, PA-03.) */
+    await until(async () => await kp.isVisible('#parView') && (await kp.$$('#parRows tr[data-pid]')).length > 0, 8000);
+    const kRows = await kp.$$eval('#parRows tr[data-pid]', t => t.map(x => x.textContent));
+    check('an account manager gets Partners with only the agencies they manage, manager not changeable',
+      await kp.isVisible('#tabPartners') && !!(await kp.$('aside a[href="ops.html#partners"]')) && kRows.length >= 1
+      && kRows.every(t => /Kavya/.test(t)) && !(await kp.$('#parRows select[data-pam]')), JSON.stringify(kRows));
     check('a counsellor sees no partner filter or Assign', !(await kp.isVisible('#stuPartner')));
     await kp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await kp.$('#stuRows tr[data-stu]'));

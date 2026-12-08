@@ -85,6 +85,17 @@ function stampTouch(subject, id) {
 }
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+/* Patch 351: STUDENTS WITH NO EMAIL. An agency may send a student with no
+   email address. students.email is NOT NULL UNIQUE (and changing a column on a
+   live SQLite table means rebuilding it), so such a student is stored with a
+   stand-in on a reserved domain that can never receive mail (.invalid, RFC
+   2606), unique per student — and reads turn it back into ''. */
+const NO_EMAIL_DOMAIN = '@no-email.glovels.invalid';
+const isNoEmail = e => typeof e === 'string' && e.toLowerCase().endsWith(NO_EMAIL_DOMAIN);
+const noEmailStandIn = () => 'none-' + crypto.randomBytes(9).toString('hex') + NO_EMAIL_DOMAIN;
+const noEmailRow = r => { if (r && isNoEmail(r.email)) r.email = ''; return r; };
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS students (
@@ -740,6 +751,12 @@ function sqliteDriver(file) {
    /* Patch 349: a comment its author changed afterwards — when, and by whom. */
    "ALTER TABLE student_comments ADD COLUMN edited_at TEXT",
    "ALTER TABLE student_comments ADD COLUMN edited_by INTEGER",
+   /* Patch 351: "Glovels does not email this student", and a student the
+      office added for an agency — who, and when. */
+   "ALTER TABLE students ADD COLUMN no_email INTEGER NOT NULL DEFAULT 0",
+   "ALTER TABLE students ADD COLUMN staff_added_by_id INTEGER",
+   "ALTER TABLE students ADD COLUMN staff_added_by TEXT",
+   "ALTER TABLE students ADD COLUMN staff_added_at TEXT",
    /* Patch 344: the seven stages. The student's stage and status, and every
       change made to them (the staff Activity and Undo). */
    "ALTER TABLE students ADD COLUMN stage7 TEXT",
@@ -1235,8 +1252,11 @@ function sqliteDriver(file) {
       by_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
   ].forEach(sql => { try { db.exec(sql); } catch (e) { /* already applied */ } });
 
-  const all = (sql, ...a) => db.prepare(sql).all(...a);
-  const one = (sql, ...a) => db.prepare(sql).get(...a) || null;
+  /* Patch 351: a student with no email is stored with a private stand-in
+     (students.email is NOT NULL UNIQUE), and every row read back says ''
+     for it — so no screen, export, search or mail ever sees the stand-in. */
+  const all = (sql, ...a) => db.prepare(sql).all(...a).map(noEmailRow);
+  const one = (sql, ...a) => noEmailRow(db.prepare(sql).get(...a) || null);
   const run = (sql, ...a) => db.prepare(sql).run(...a);
 
   /* Patch 201: there is always a super administrator. On the first start
@@ -1344,7 +1364,7 @@ function jsonDriver(file) {
     }
     return rows;
   }
-  const one = (sql, ...args) => all(sql, ...args)[0] || null;
+  const one = (sql, ...args) => { const r = all(sql, ...args)[0] || null; return r && isNoEmail(r.email) ? Object.assign({}, r, { email: '' }) : r; };
 
   function run(sql, ...args) {
     const s = sql.trim();
@@ -1597,7 +1617,7 @@ function open(dir) {
       const r = db.run(
         `INSERT INTO students (email, name, phone, pass_hash, pass_salt, role, terms_at, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        email.toLowerCase(), name, phone || '', hash, salt, role || 'student',
+        String(email || '').trim() ? String(email).trim().toLowerCase() : noEmailStandIn(), name, phone || '', hash, salt, role || 'student',
         termsAt ? String(termsAt) : '', now());
       if ((role || 'student') === 'student') stampTouch('student', Number(r.lastInsertRowid));
       return this.studentById(Number(r.lastInsertRowid));
@@ -1611,7 +1631,17 @@ function open(dir) {
         now(), Number(id));
       return this.studentById(Number(id));
     },
-    studentByEmail: e => db.one('SELECT * FROM students WHERE email = ?', String(e).toLowerCase()),
+    /* Patch 351: nobody is found by "no email" — two students without one are
+       two students, never a clash. */
+    studentByEmail: e => { const x = String(e == null ? '' : e).trim().toLowerCase(); return x && !isNoEmail(x) ? db.one('SELECT * FROM students WHERE email = ?', x) : null; },
+    isNoEmail,
+    /* Patch 351: "Glovels does not email this student" — set for a student an
+       agency's account manager or an admin added for the agency. Checked by
+       mail.send (serve.js) for every message, whatever sent it. */
+    setNoEmail: (id, on) => db.run('UPDATE students SET no_email = ? WHERE id = ?', on ? 1 : 0, Number(id)),
+    setStaffAdded: (id, byId, byName) => db.run('UPDATE students SET staff_added_by_id = ?, staff_added_by = ?, staff_added_at = ? WHERE id = ?', Number(byId) || null, String(byName || ''), now(), Number(id)),
+    /* Other students on the same mobile (stored form), for the duplicate warning. */
+    studentsByPhone: (phone, notId) => { const p = String(phone || '').trim(); return p ? db.all("SELECT id, name, partner_id, role FROM students WHERE role = 'student' AND phone = ? AND id != ?", p, Number(notId) || 0) : []; },
     studentById:    id => db.one('SELECT * FROM students WHERE id = ?', Number(id)),
     updateStudent(id, name, phone) {
       db.run('UPDATE students SET name = ?, phone = ? WHERE id = ?', name, phone, Number(id));
@@ -1619,7 +1649,8 @@ function open(dir) {
     /* Patch 350: a student's sign-in email, corrected by the office. Lower
        case, as every lookup (studentByEmail) compares it. */
     setStudentEmail(id, email) {
-      db.run('UPDATE students SET email = ? WHERE id = ?', String(email).trim().toLowerCase(), Number(id));
+      const e = String(email == null ? '' : email).trim().toLowerCase();
+      db.run('UPDATE students SET email = ? WHERE id = ?', e && !isNoEmail(e) ? e : noEmailStandIn(), Number(id));
     },
     /* Every sign-in link the account has, spent: a link sent to an address
        that is no longer theirs must not open the account. */
@@ -3229,9 +3260,11 @@ function open(dir) {
       }
       const was = this.studentById(id);
       if (!was) return { error: 'No such person' };
-      db.run('UPDATE students SET name = ?, email = ?, phone = ? WHERE id = ?',
+      /* Patch 351: no email given keeps what is stored (a no-email student's
+         stand-in is never read back, so it is never written back as ''). */
+      if (email) db.run('UPDATE students SET email = ? WHERE id = ?', email, Number(id));
+      db.run('UPDATE students SET name = ?, phone = ? WHERE id = ?',
         String(p.name || was.name).slice(0, 120),
-        email || was.email,
         String(p.phone == null ? was.phone : p.phone).slice(0, 30),
         Number(id));
       return { person: this.studentById(id) };
@@ -4831,4 +4864,4 @@ function open(dir) {
   return store;
 }
 
-module.exports = { open, CONTACT_KINDS, destCode, slotStatus, openFile };
+module.exports = { open, CONTACT_KINDS, destCode, slotStatus, openFile, isNoEmail, NO_EMAIL_DOMAIN };

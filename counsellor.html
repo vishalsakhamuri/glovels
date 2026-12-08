@@ -3265,7 +3265,8 @@ document.addEventListener('click', async e => {
       out.style.display = 'block';
       out.innerHTML = r.sent
         ? 'Emailed to ' + esc(r.email) + '. The link lasts ' + r.days + ' days.'
-        : 'Email is not connected, so nothing was sent. Send them this link \u2014 it lasts ' + r.days + ' days and works once:<br>'
+        : (r.suppressed ? 'Glovels does not email this student (a partner agency\u2019s customer), so nothing was sent. ' : 'Email is not connected, so nothing was sent. ')
+          + 'Send them this link \u2014 it lasts ' + r.days + ' days and works once:<br>'
           + '<input readonly value="' + esc(r.link) + '" style="width:100%;margin-top:6px;padding:6px 8px;font:400 11.5px/1.4 ui-monospace,monospace;border:1px solid #c8e3d0;border-radius:7px">';
     } catch (err) { toast('That did not send: ' + err.message); }
     inv.disabled = false; inv.textContent = was;
@@ -3285,6 +3286,7 @@ document.addEventListener('click', async e => {
       out.style.display = 'block';
       out.innerHTML = (r.sent
         ? 'Sent to ' + esc(r.email) + '. '
+        : r.suppressed ? 'Nothing was emailed — Glovels does not email this student, so give it to them yourself. '
         : 'Nothing was emailed — no mail server is configured yet, so read it to them. ')
         + 'New password: <code style="font:700 13.4px/1 ui-monospace,monospace;'
         + 'background:#fff;border:1px solid #c8e3d0;border-radius:6px;padding:3px 7px">'
@@ -4260,11 +4262,12 @@ function s7Paint() {
   }
   if (act) {
     const a = S7.activity || [];
-    act.innerHTML = a.length ? '<h4 class="s7a-h">' + (a.some(x => /^(Name|Email|Mobile|Counsellor) changed$/.test(x.what)) ? 'Changes to this file' : a.some(x => x.what === 'Comment edited') ? 'Stage, status and comment changes' : 'Stage and status changes') + ' <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
-      '<li><div class="s7a-m"><b>' + esc(x.what) + '</b> · ' + esc(x.by || 'Glovels') + ' · ' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })) + (x.undone ? ' · <i>undone</i>' : '') + '</div>'
+    act.innerHTML = a.length ? '<h4 class="s7a-h">' + (a.some(x => /^(Name|Email|Mobile|Counsellor) changed$|^Added for agency$/.test(x.what)) ? 'Changes to this file' : a.some(x => x.what === 'Comment edited') ? 'Stage, status and comment changes' : 'Stage and status changes') + ' <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
+      '<li><div class="s7a-m"><b>' + esc(x.what === 'Added for agency' ? 'Added by ' + (x.by || 'Glovels') + ' on behalf of ' + x.to : x.what) + '</b> · ' + esc(x.by || 'Glovels') + ' · ' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })) + (x.undone ? ' · <i>undone</i>' : '') + '</div>'
       + (x.what === 'Comment edited'
         /* Patch 349: a comment's earlier and new wording, in full. */
         ? '<div class="s7a-n" data-own-words><span class="s7a-w">Was</span> ' + esc(x.from) + '</div><div class="s7a-n" data-own-words><span class="s7a-w">Now</span> ' + esc(x.to) + '</div>'
+        : x.what === 'Added for agency' ? ''
         : (x.from || x.to) ? '<div class="s7a-p">' + (x.from ? '<span class="s7pill c-grey">' + esc(x.from) + '</span> → ' : '') + '<span class="s7pill c-blue">' + esc(x.to) + '</span></div>' : '')
       + (x.note ? '<div class="s7a-n" data-own-words>' + esc(x.note) + '</div>' : '') + '</li>').join('') + '</ol>' : '';
   }

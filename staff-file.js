@@ -272,6 +272,7 @@
     + '#sfD .fe{margin:0;color:#9a2a2f;font:600 12px/1.4 var(--sans,inherit)}'
     + '#sfD .ro b{font:600 13.5px/1.4 var(--sans,inherit);padding:9px 11px;border-radius:9px;background:#f4f6fa;border:1px solid #e5e7ee;color:#3a4560}'
     + '#sfD .warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f0dcae;color:#7a4c08;font:600 12.4px/1.5 var(--sans,inherit)}'
+    + '.sf-chip.sf-quiet{background:rgba(244,213,138,.16);border-color:rgba(244,213,138,.45);color:#fbe7b5}.sf-acctn{margin:4px 10px 6px;max-width:220px;font:500 11.8px/1.4 var(--sans,inherit);color:#5d6877}'
     + '#sfD .err{color:#9a2a2f;font:700 12.6px/1.4 var(--sans,inherit);margin:12px 0 0}#sfD .f{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}'
     + '@media (max-width:560px){#sfD .g{grid-template-columns:1fr}}'
     + '@media (prefers-reduced-motion:reduce){.sf-step li.cur .sf-dot{animation:none}.sfpv,.sfpv-scrim{animation:none}.sf-toast{transition:none}.sf-card{transition:none}.sf-card:hover{transform:none}}';
@@ -403,6 +404,8 @@
       /* Patch 350: the package chip goes to Orders & money (it is not edited here). */
       + '<button type="button" class="sf-chip sf-pkg" data-sfgo="money" title="' + esc((((r.package && r.package.addOns) || []).join(', ') ? ((r.package.addOns || []).join(', ') + ' — ') : '') + 'Go to Orders & money') + '"><span class="sf-sr">Package </span><b>' + esc(pkg) + '</b></button>'
       + (r.partner ? '<span class="sf-chip" title="Added by the partner agency' + (r.partner.closed ? ' (account closed)' : '') + '">Referred by <b>' + esc(r.partner.agency) + '</b></span>' : '')
+      /* Patch 351: an agency's customer, whom Glovels never emails. */
+      + (r.student.noEmail ? '<span class="sf-chip sf-quiet" title="Added for a partner agency. Glovels sends this student no email of any kind.">No emails from Glovels</span>' : '')
       + (r.student.email ? '<button type="button" class="sf-copy sf-chip" data-sfcopy="' + esc(r.student.email) + '" data-sfwhat="Email" aria-label="Copy the email address ' + esc(r.student.email) + '">' + I.copy + esc(r.student.email) + '</button>' : '')
       + (r.student.phone ? '<button type="button" class="sf-copy sf-chip" data-sfcopy="' + esc(r.student.phone) + '" data-sfwhat="Mobile number" aria-label="Copy the mobile number ' + esc(r.student.phone) + '">' + I.copy + esc(r.student.phone) + '</button>' : '<span class="sf-nomob">No mobile</span>')
       + '</div></div>'
@@ -411,8 +414,14 @@
         ? '<label class="sf-sr" for="fileState">The file</label><select id="fileState" data-was="' + esc(st) + '">' + FS.map(function (o) { return '<option value="' + o[0] + '"' + (st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
           + '<div class="sf-acct"><button type="button" id="sfAcct" aria-haspopup="menu" aria-expanded="false">Account ' + I.caret + '</button>'
           + '<div class="sf-acctm" id="sfAcctM" role="menu" hidden>'
-          + '<button type="button" role="menuitem" id="inviteLink" title="Email them a link to set their password">Send sign-in link</button>'
-          + '<button type="button" role="menuitem" id="pwReset">Reset password</button></div></div>'
+          /* Patch 351: no email, no sign-in — nothing to send or reset. */
+          + (r.student.email
+            ? '<button type="button" role="menuitem" id="inviteLink" title="Email them a link to set their password">Send sign-in link</button>'
+              + '<button type="button" role="menuitem" id="pwReset">Reset password</button>'
+            : '<button type="button" role="menuitem" disabled title="Add an email on Edit first">Send sign-in link</button>'
+              + '<button type="button" role="menuitem" disabled title="Add an email on Edit first">Reset password</button>'
+              + '<p class="sf-acctn">No email, so no sign-in. Add an email on Edit first.</p>')
+          + '</div></div>'
         : '<span class="sf-fs">' + esc((FS.find(function (o) { return o[0] === st; }) || FS[0])[1]) + '</span>')
       + '</div></header>'
       + '<ol class="sf-step" id="sfStep" aria-label="Stages"></ol>'
@@ -1143,7 +1152,7 @@
     var e = {};
     var n = v.name.replace(/\s+/g, ' ').trim();
     if (n.length < 2) e.name = DET_MSG.name; else if (n.length > 80) e.name = 'Keep the name to 80 characters or fewer.';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim()) || v.email.trim().length > 120) e.email = DET_MSG.email;
+    if (!(v.noneOk && !v.email.trim()) && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim()) || v.email.trim().length > 120)) e.email = DET_MSG.email;
     var ph = v.phone.trim();
     if (ph) {
       var dg = ph.replace(/\D/g, ''), t10 = dg.length === 12 && /^91/.test(dg) ? dg.slice(2) : dg.length === 11 && /^0/.test(dg) ? dg.slice(1) : dg;
@@ -1170,7 +1179,7 @@
       + '<p class="sub">Changes are saved to ' + esc(first) + '’s account and written to the file’s Activity.</p>'
       + '<div class="g">'
       + field('name', 'Full name', 'text', ' maxlength="80" autocomplete="off" required')
-      + field('email', 'Email <i>— they sign in with this</i>', 'email', ' maxlength="120" autocomplete="off" required')
+      + field('email', base.email ? 'Email <i>— they sign in with this</i>' : 'Email <i>— optional; none on the file yet</i>', 'email', ' maxlength="120" autocomplete="off"' + (base.email ? ' required' : ''))
       + field('phone', 'Mobile <i>— optional, with country code</i>', 'tel', ' maxlength="24" autocomplete="off" placeholder="+91 98765 43210"')
       + (admin
         ? '<label>Counsellor<select name="cid" aria-describedby="sfDe-cid"><option value="">Unassigned</option>'
@@ -1192,7 +1201,10 @@
     var showWarn = function () {
       var now = inp('email').value.trim().toLowerCase();
       if (now && now !== String(base.email).toLowerCase()) {
-        warn.textContent = 'Changing the email changes how ' + first + ' signs in. The password stays the same, and we will email both the old and the new address.';
+        warn.textContent = r.student.noEmail
+          ? 'Glovels does not email this student, so nobody is told about the change.'
+          : !base.email ? 'This becomes the email ' + first + ' signs in with. We will email the new address.'
+          : 'Changing the email changes how ' + first + ' signs in. The password stays the same, and we will email both the old and the new address.';
         warn.hidden = false;
       } else warn.hidden = true;
     };
@@ -1218,7 +1230,7 @@
       e.preventDefault();
       if (busy) return;
       er.hidden = true;
-      var v = { name: inp('name').value, email: inp('email').value, phone: inp('phone').value, cid: inp('cid') ? inp('cid').value : base.cid };
+      var v = { name: inp('name').value, email: inp('email').value, phone: inp('phone').value, cid: inp('cid') ? inp('cid').value : base.cid, noneOk: !String(base.email).trim() };
       var bad = detCheck(v), keys = Object.keys(bad);
       ['name', 'email', 'phone'].forEach(function (k) { setErr(k, bad[k] || ''); });
       if (keys.length) { inp(keys[0]).focus(); return; }
