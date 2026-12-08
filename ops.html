@@ -361,6 +361,8 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .cmt-head svg{flex:none;color:#5b6b80}
 .cmt-head{max-width:100%}
 .cmt-head span{font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cmt-head{cursor:default}.cmt-ed{font-style:italic;color:#7b8798}
+.cmt-txt:hover{color:#1a4fb4;text-decoration:underline}.cmt-txt:focus-visible{outline:2px solid #1a4fb4;outline-offset:2px;border-radius:4px}
 .cmt-txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:3px 0 4px;font:500 12.6px/1.45 var(--sans);color:var(--ink);cursor:pointer;white-space:pre-line;word-break:break-word}
 .cmt-none{display:block;color:#9aa5b4;font:500 12.5px var(--sans);margin-bottom:3px}
 .cmt-acts{display:flex;gap:10px;flex-wrap:wrap}
@@ -1199,13 +1201,15 @@ body.open{overflow:hidden}
     var t = function (x) { return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); };
     return t(d) === t(new Date()) ? 'today' : t(d);
   }
+  /* Patch 349: no count and no "View all" — the comment itself opens the
+     thread; "Edit" when the latest comment is the signed-in person's own. */
   function cmtCell(r) {
     var n = r.commentCount || 0, l = r.latestComment;
     var add = '<button type="button" data-cadd="' + r.id + '" aria-label="Add a comment on ' + esc(r.name) + '">+ Add comment</button>';
     if (!n || !l) return '<td class="cmt"><span class="cmt-none">No comments</span><span class="cmt-acts">' + add + '</span></td>';
-    return '<td class="cmt"><button type="button" class="cmt-head" data-cview="' + r.id + '" aria-label="Read the ' + n + ' comment' + (n === 1 ? '' : 's') + ' on ' + esc(r.name) + '">' + BUBBLE + '<b>' + n + '</b><span>· ' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</span></button>'
-      + '<span class="cmt-txt" data-own-words data-cview="' + r.id + '" title="' + esc(l.text) + '">' + esc(l.text) + '</span>'
-      + '<span class="cmt-acts">' + add + '<a href="counsellor.html?student=' + r.id + '&tab=comments" data-cview="' + r.id + '">View all ' + n + '</a></span></td>';
+    return '<td class="cmt"><span class="cmt-head">' + BUBBLE + '<span>' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + (l.editedAt ? ' · <i class="cmt-ed">edited</i>' : '') + '</span></span>'
+      + '<span class="cmt-txt" data-own-words data-cview="' + r.id + '" role="link" tabindex="0" title="' + esc(l.text) + '" aria-label="Open all comments on ' + esc(r.name) + ': ' + esc(l.text.slice(0, 80)) + '">' + esc(l.text) + '</span>'
+      + '<span class="cmt-acts">' + add + (l.mine ? '<button type="button" data-cedit="' + r.id + '" aria-label="Edit your comment on ' + esc(r.name) + '">Edit</button>' : '') + '</span></td>';
   }
   var CPOP = null;
   function cmtClose() {
@@ -1213,30 +1217,36 @@ body.open{overflow:hidden}
     var back = CPOP.from; CPOP.el.remove(); if (CPOP.ml) CPOP.ml.remove(); CPOP = null;
     if (back && document.body.contains(back)) back.focus();
   }
-  function cmtOpen(btn, id) {
+  function cmtOpen(btn, id, editing) {
     cmtClose();
     var r = stuById(id); if (!r) return;
     var el = document.createElement('div');
-    el.className = 'cmtpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Comment on ' + r.name);
     var l = r.latestComment;
-    el.innerHTML = '<h4>Comment on ' + esc(r.name) + '</h4><span class="cp-staff">Staff only</span>'
-      + (l ? '<div class="cp-last" data-own-words><small>Latest · ' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</small>' + esc(l.text) + '</div>' : '')
+    if (editing && !(l && l.mine)) return;
+    var title = editing ? 'Edit your comment on ' + r.name : 'Comment on ' + r.name;
+    el.className = 'cmtpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+    el.innerHTML = '<h4>' + esc(title) + '</h4><span class="cp-staff">Staff only</span>'
+      + (l && !editing ? '<div class="cp-last" data-own-words><small>Latest · ' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</small>' + esc(l.text) + '</div>' : '')
       + '<textarea aria-label="Your comment" maxlength="2400" placeholder="Write a comment for the team. Type @ to mention someone."></textarea>'
       + '<p class="cp-err" hidden></p>'
-      + '<div class="cp-foot"><small class="cp-n">Ctrl + Enter to post</small><button type="button" class="cp-x">Cancel</button><button type="button" class="pri cp-go">Post</button></div>';
+      + '<div class="cp-foot"><small class="cp-n">Ctrl + Enter to ' + (editing ? 'save' : 'post') + '</small><button type="button" class="cp-x">Cancel</button><button type="button" class="pri cp-go">' + (editing ? 'Save changes' : 'Post') + '</button></div>';
     document.body.appendChild(el);
     var b = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
     var left = Math.min(Math.max(8, b.left + window.scrollX), window.scrollX + document.documentElement.clientWidth - w - 8);
     var top = b.bottom + window.scrollY + 6;
     if (b.bottom + h + 12 > window.innerHeight && b.top - h - 6 > 0) top = b.top + window.scrollY - h - 6;
     el.style.left = left + 'px'; el.style.top = top + 'px';
-    CPOP = { el: el, id: Number(id), from: btn, people: null };
-    var ta = el.querySelector('textarea'); ta.focus();
+    /* The author's own latest comment comes whole (full), never the 600-character preview. */
+    var whole = editing ? (typeof l.full === 'string' ? l.full : l.text) : '';
+    CPOP = { el: el, id: Number(id), from: btn, people: null, edit: editing ? { cid: l.id, was: whole } : null };
+    var ta = el.querySelector('textarea');
+    if (editing) { ta.value = whole; ta.setSelectionRange(ta.value.length, ta.value.length); }
+    ta.focus();
     send0('GET', '/api/staff/student/' + id + '/comments?peek=1').then(function (j) { if (CPOP && CPOP.id === Number(id)) CPOP.people = j.people || []; }).catch(function () {});
     mentionWire(ta, function () { return CPOP && CPOP.people; }, function (ml) { if (CPOP) CPOP.ml = ml; });
     ta.addEventListener('input', function () {
       var n = ta.value.trim().length, sm = el.querySelector('.cp-n');
-      sm.textContent = n > 2000 ? n.toLocaleString('en-IN') + ' / 2,000 — too long' : n > 1800 ? n.toLocaleString('en-IN') + ' / 2,000' : 'Ctrl + Enter to post';
+      sm.textContent = n > 2000 ? n.toLocaleString('en-IN') + ' / 2,000 — too long' : n > 1800 ? n.toLocaleString('en-IN') + ' / 2,000' : 'Ctrl + Enter to ' + (CPOP && CPOP.edit ? 'save' : 'post');
       sm.classList.toggle('over', n > 2000); ta.classList.remove('cp-bad'); el.querySelector('.cp-err').hidden = true;
     });
     ta.addEventListener('keydown', function (e) {
@@ -1249,8 +1259,19 @@ body.open{overflow:hidden}
     if (!CPOP) return;
     var el = CPOP.el, ta = el.querySelector('textarea'), go = el.querySelector('.cp-go'), id = CPOP.id, text = ta.value;
     var err = function (m) { var p = el.querySelector('.cp-err'); p.textContent = m; p.hidden = false; ta.classList.add('cp-bad'); ta.focus(); };
-    if (!text.trim()) return err('Write something first.');
+    if (!text.trim()) return err(CPOP.edit ? 'An empty comment is not saved. Write something, or Cancel.' : 'Write something first.');
     if (text.trim().length > 2000) return err('A comment can be at most 2,000 characters.');
+    if (CPOP.edit) {
+      var ed = CPOP.edit;
+      /* The same words: nothing to save, no "edited", no Activity entry. */
+      if (text.trim() === String(ed.was).trim()) { cmtClose(); return; }
+      go.disabled = true;
+      return send('PUT', '/api/staff/student/' + id + '/comments/' + ed.cid, { text: text, was: ed.was }).then(function (j) {
+        cmtApply(id, j.summary);
+        cmtClose();
+        stuToast(j.unchanged ? 'Nothing changed.' : 'Comment updated' + (j.mentioned && j.mentioned.length ? ' · ' + j.mentioned.join(', ') + ' notified' : ''));
+      }).catch(function (er) { go.disabled = false; err(er.message || 'That did not save.'); });
+    }
     go.disabled = true;
     send('POST', '/api/staff/student/' + id + '/comments', { text: text }).then(function (j) {
       cmtApply(id, j.summary);
@@ -1264,7 +1285,7 @@ body.open{overflow:hidden}
   }
   function cmtApply(id, sum) {
     var r = stuById(id); if (!r || !sum) return;
-    r.commentCount = sum.count; r.latestComment = sum.latest ? { by: sum.latest.by, at: sum.latest.at, text: sum.latest.text } : null;
+    r.commentCount = sum.count; r.latestComment = sum.latest ? { id: sum.latest.id, by: sum.latest.by, at: sum.latest.at, text: sum.latest.text, mine: !!sum.latest.mine, full: sum.latest.full, editedAt: sum.latest.editedAt || null } : null;
     var tr = document.querySelector('#stuRows tr[data-stu="' + id + '"] td.cmt');
     if (tr) tr.outerHTML = cmtCell(r); else paintStudents();
   }
@@ -1309,11 +1330,18 @@ body.open{overflow:hidden}
   document.addEventListener('click', function (e) {
     var add = e.target.closest('[data-cadd]');
     if (add) { e.preventDefault(); e.stopPropagation(); return cmtOpen(add, Number(add.dataset.cadd)); }
+    var ce = e.target.closest('[data-cedit]');
+    if (ce) { e.preventDefault(); e.stopPropagation(); return cmtOpen(ce, Number(ce.dataset.cedit), true); }
     var v = e.target.closest('[data-cview]');
     if (v && e.target.closest('td.cmt')) { e.preventDefault(); location.href = 'counsellor.html?student=' + v.dataset.cview + '&tab=comments'; return; }
     if (CPOP && !e.target.closest('.cmtpop') && !e.target.closest('.mentlist')) cmtClose();
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && CPOP) { e.preventDefault(); cmtClose(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && CPOP) { e.preventDefault(); cmtClose(); return; }
+    /* The comment text is a link to the thread: Enter opens it. */
+    var t = e.target && e.target.closest && e.target.closest('td.cmt .cmt-txt[data-cview]');
+    if (t && e.key === 'Enter') { e.preventDefault(); location.href = 'counsellor.html?student=' + t.dataset.cview + '&tab=comments'; }
+  });
 
   /* ------------------------------------------------ the actions */
   /* What a file was before a change, so Undo can put exactly that back. */

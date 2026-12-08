@@ -10972,7 +10972,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
            the office's nine phases for the screens that still read them). */
         stage7: (() => { try { const C = stgView(s, st, now, S ? S.key : null); delete C.universities; return C; } catch (e) { return null; } })(),
         commentCount: CS[String(sid)] ? CS[String(sid)].count : 0,
-        latestComment: CS[String(sid)] && CS[String(sid)].latest ? { by: CS[String(sid)].latest.author_name || 'Staff', at: CS[String(sid)].latest.created_at, text: String(CS[String(sid)].latest.body || '').slice(0, 600) } : null,
+        latestComment: CS[String(sid)] && CS[String(sid)].latest ? commentLatestOut(CS[String(sid)].latest, s) : null,
       };
     }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const stages = TASKS.PHASES ? TASKS.PHASES.map(ph => ({ key: ph.key, label: ph.short || ph.label })) : [];
@@ -11170,12 +11170,22 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   const commentOut = (c, me) => ({
     id: c.id, by: c.author_name || 'Staff', byId: Number(c.author_id), at: c.created_at, text: String(c.body || ''),
     mine: Number(c.author_id) === Number(me.id),
+    /* Patch 349: "edited" beside the date. */
+    editedAt: c.edited_at || null, editedBy: c.edited_by == null ? null : Number(c.edited_by),
     mentions: (() => { try { return JSON.parse(c.mentions || '[]'); } catch (e) { return []; } })(),
   });
-  const commentSummaryOf = sid => {
+  /* The latest comment as the Students list shows it — "mine" is whether the
+     person asking wrote it (patch 349: Edit shows only then). */
+  const commentLatestOut = (l, me) => {
+    if (!l) return null;
+    const mine = !!me && Number(l.author_id) === Number(me.id);
+    /* The author's own latest comment comes whole, so Edit starts from every word. */
+    return Object.assign({ id: l.id, by: l.author_name || 'Staff', at: l.created_at, text: String(l.body || '').slice(0, 600), mine, editedAt: l.edited_at || null },
+      mine ? { full: String(l.body || '') } : {});
+  };
+  const commentSummaryOf = (sid, me) => {
     const all = db.commentsFor(sid) || [];
-    const l = all[0];
-    return { count: all.length, latest: l ? { id: l.id, by: l.author_name || 'Staff', at: l.created_at, text: String(l.body || '').slice(0, 600) } : null };
+    return { count: all.length, latest: commentLatestOut(all[0], me) };
   };
   const commentStudent = (s, id) => {
     const st = db.studentById(Number(id));
@@ -11209,7 +11219,41 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     mentioned.forEach(p => {
       try { live.toStaff(p.id, 'mention', { studentId: r.st.id, studentName: r.st.name }); } catch (e) { /* the bell will show it */ }
     });
-    return json(res, 200, { comment: commentOut(c, s), summary: commentSummaryOf(r.st.id), mentioned: mentioned.map(p => p.name) });
+    return json(res, 200, { comment: commentOut(c, s), summary: commentSummaryOf(r.st.id, s), mentioned: mentioned.map(p => p.name) });
+  }));
+
+  /*
+   * Patch 349: EDIT a comment — its author only (an admin cannot change
+   * somebody else's words), any time. Empty text is refused; the same text
+   * changes nothing. The file's staff Activity keeps "Comment edited" with
+   * the earlier and the new wording. Only people the edit newly @mentions are
+   * told; anyone already mentioned is not told again.
+   */
+  route('PUT', /^\/api\/staff\/student\/(\d+)\/comments\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
+    const r = commentStudent(s, m[1]); if (r.err) return json(res, r.err[0], r.err[1]);
+    const c = db.getComment(Number(m[2]));
+    if (!c || Number(c.student_id) !== Number(r.st.id) || c.deleted_at) return json(res, 404, { error: 'That comment is not there.' });
+    if (Number(c.author_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who wrote a comment can edit it.' });
+    const b = await readJson(req);
+    const text = typeof (b && b.text) === 'string' ? b.text.replace(/\r\n?/g, '\n').replace(/^\s+|\s+$/g, '') : '';
+    if (!text) return json(res, 422, { error: 'Write something first — an empty comment is not saved.', field: 'text' });
+    if (text.length > COMMENT_MAX) return json(res, 422, { error: 'A comment can be at most ' + COMMENT_MAX.toLocaleString('en-IN') + ' characters — this one is ' + text.length.toLocaleString('en-IN') + '.', field: 'text' });
+    const was = String(c.body || '');
+    /* The wording the editor started from, if sent: a changed comment is not overwritten. */
+    if (b && typeof b.was === 'string' && b.was.replace(/\r\n?/g, '\n') !== was) return json(res, 409, { error: 'This comment was changed since you opened it. Close and open it again.' });
+    if (text === was) return json(res, 200, { unchanged: true, comment: commentOut(c, s), summary: commentSummaryOf(r.st.id, s), mentioned: [] });
+    const before = (() => { try { return JSON.parse(c.mentions || '[]').map(Number); } catch (e) { return []; } })();
+    const mentioned = mentionsIn(text, commentPeople(r.st.id)).filter(p => p.id !== Number(s.id));
+    const fresh = mentioned.filter(p => !before.includes(p.id));
+    const keep = before.filter(id => mentioned.some(p => p.id === id));
+    const e = db.editComment(c.id, text, keep.concat(fresh.map(p => p.id)), s.id, fresh.map(p => p.id));
+    try {
+      db.addStageChange({ studentId: r.st.id, byId: s.id, byName: s.name || s.email, what: 'Comment edited', from: was, to: text });
+    } catch (er) { /* the edit stands */ }
+    fresh.forEach(p => {
+      try { live.toStaff(p.id, 'mention', { studentId: r.st.id, studentName: r.st.name }); } catch (er) { /* the bell will show it */ }
+    });
+    return json(res, 200, { comment: commentOut(e, s), summary: commentSummaryOf(r.st.id, s), mentioned: fresh.map(p => p.name) });
   }));
 
   route('DELETE', /^\/api\/staff\/student\/(\d+)\/comments\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
@@ -11218,7 +11262,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (!c || Number(c.student_id) !== Number(r.st.id) || c.deleted_at) return json(res, 404, { error: 'That comment is not there.' });
     if (Number(c.author_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who wrote a comment can delete it.' });
     db.deleteComment(c.id);
-    return json(res, 200, { deleted: c.id, summary: commentSummaryOf(r.st.id) });
+    return json(res, 200, { deleted: c.id, summary: commentSummaryOf(r.st.id, s) });
   }));
 
   /* Undo of a delete — the author, within ten minutes (the screen offers it for six seconds). */
@@ -11229,7 +11273,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (Number(c.author_id) !== Number(s.id)) return json(res, 403, { error: 'Only the person who wrote a comment can bring it back.' });
     if (Date.now() - new Date(c.deleted_at).getTime() > 600000) return json(res, 409, { error: 'Too late to undo.' });
     db.restoreComment(c.id);
-    return json(res, 200, { comment: commentOut(db.getComment(c.id), s), summary: commentSummaryOf(r.st.id) });
+    return json(res, 200, { comment: commentOut(db.getComment(c.id), s), summary: commentSummaryOf(r.st.id, s) });
   }));
 
   /*
@@ -11264,7 +11308,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const C = STG.current(db, st, Date.now());
     return { key: C.stageKey, status: C.status.source === 'auto' ? null : { key: C.status.key, source: C.status.source, by: C.status.by, byId: null, at: C.status.at, note: C.status.note, details: C.status.details || {} }, hold: null, v: 0 };
   }
-  const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone); return c ? c.by_name : 'somebody'; };
+  const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone && x.what !== 'Comment edited'); return c ? c.by_name : 'somebody'; };
   function stgGuard(req, res, s, m, b) {
     const st = db.studentById(Number(m[1]));
     if (!st || st.role !== 'student') { json(res, 404, { error: 'No such student.' }); return null; }

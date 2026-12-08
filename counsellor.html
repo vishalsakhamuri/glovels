@@ -100,6 +100,7 @@ h1,h2,h3,h4{font-family:var(--disp);font-weight:600;letter-spacing:-.01em;margin
 .s7a li{padding:9px 0;border-bottom:1px solid var(--line);font:500 13px var(--sans)}
 .s7a-m{color:var(--muted)}.s7a-m b{color:var(--ink)}
 .s7a-p{margin-top:5px}.s7a-n{margin-top:4px;white-space:pre-wrap}
+.s7a-w{display:inline-block;min-width:34px;margin-right:4px;font:800 10.5px/1.6 var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .s7toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);z-index:95;display:flex;align-items:center;gap:12px;background:#0b1e31;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px var(--sans);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .s7toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .s7toast button{border:0;background:#fff;color:#0b1e31;border-radius:8px;padding:5px 11px;font:800 12.5px var(--sans);cursor:pointer}
@@ -121,6 +122,14 @@ h1,h2,h3,h4{font-family:var(--disp);font-weight:600;letter-spacing:-.01em;margin
 .cm-text{margin-top:3px;white-space:pre-wrap;word-break:break-word;font:500 14px/1.55 var(--sans);color:var(--ink)}
 .cm-at{color:#1a4fb4;background:#eef3fb;border-radius:4px;padding:0 2px}
 .cm-del{margin-top:4px;border:0;background:none;padding:0;color:#a8343a;font:700 12px var(--sans);cursor:pointer}
+/* Patch 349: Edit beside Delete, the editor in place, "edited" by the date. */
+.cm-acts{display:flex;gap:14px;margin-top:4px}.cm-acts .cm-del{margin-top:0}
+.cm-edit{border:0;background:none;padding:0;color:#1a4fb4;font:700 12px var(--sans);cursor:pointer}
+.cm-ed{font-style:italic;color:#7b8798}
+.cm-editor textarea{width:100%;min-height:76px;box-sizing:border-box;margin-top:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:500 13px/1.5 var(--sans);resize:vertical}
+.cm-editor textarea.cm-bad{border-color:#a8343a}
+.cm-editor .cm-eb{display:flex;gap:8px;align-items:center;margin-top:6px}.cm-editor .cm-eb small{color:var(--muted);font:500 11.6px var(--sans);margin-right:auto}
+.cm-editor .cm-ee{margin:4px 0 0;color:#a8343a;font:700 12px var(--sans)}
 .cm-empty{color:var(--muted);font-size:13.5px}
 .cm-ment{position:absolute;z-index:80;min-width:180px;max-height:200px;overflow:auto;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -12px rgba(11,30,49,.4)}
 .cm-ment li{padding:6px 9px;border-radius:7px;font:600 13px var(--sans);cursor:pointer}
@@ -4237,9 +4246,12 @@ function s7Paint() {
   }
   if (act) {
     const a = S7.activity || [];
-    act.innerHTML = a.length ? '<h4 class="s7a-h">Stage and status changes <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
+    act.innerHTML = a.length ? '<h4 class="s7a-h">' + (a.some(x => x.what === 'Comment edited') ? 'Stage, status and comment changes' : 'Stage and status changes') + ' <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
       '<li><div class="s7a-m"><b>' + esc(x.what) + '</b> · ' + esc(x.by || 'Glovels') + ' · ' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })) + (x.undone ? ' · <i>undone</i>' : '') + '</div>'
-      + ((x.from || x.to) ? '<div class="s7a-p">' + (x.from ? '<span class="s7pill c-grey">' + esc(x.from) + '</span> → ' : '') + '<span class="s7pill c-blue">' + esc(x.to) + '</span></div>' : '')
+      + (x.what === 'Comment edited'
+        /* Patch 349: a comment's earlier and new wording, in full. */
+        ? '<div class="s7a-n" data-own-words><span class="s7a-w">Was</span> ' + esc(x.from) + '</div><div class="s7a-n" data-own-words><span class="s7a-w">Now</span> ' + esc(x.to) + '</div>'
+        : (x.from || x.to) ? '<div class="s7a-p">' + (x.from ? '<span class="s7pill c-grey">' + esc(x.from) + '</span> → ' : '') + '<span class="s7pill c-blue">' + esc(x.to) + '</span></div>' : '')
       + (x.note ? '<div class="s7a-n" data-own-words>' + esc(x.note) + '</div>' : '') + '</li>').join('') + '</ol>' : '';
   }
 }
@@ -4296,17 +4308,64 @@ function cmPaint() {
   const n = CM.list.length, pill = $('#cmN');
   if (pill) { pill.textContent = n; pill.hidden = !n; }
   const box = $('#cmList'); if (!box) return;
+  /* A repaint while somebody is editing keeps what they have typed. */
+  const open0 = CM.editing && $('#cmEd' + CM.editing), keep = open0 ? open0.value : null;
+  if (CM.editing && !CM.list.some(x => Number(x.id) === Number(CM.editing))) CM.editing = null;
   box.innerHTML = n ? CM.list.map(c => '<div class="cm-item" data-cmid="' + c.id + '"><span class="cm-av" aria-hidden="true">' + esc(cmInit(c.by)) + '</span><div class="cm-body">'
-      + '<div class="cm-meta"><b>' + esc(c.by) + '</b> · <span>' + esc(cmDay(c.at)) + '</span></div>'
-      + '<div class="cm-text" data-own-words>' + cmText(c) + '</div>'
-      + (c.mine ? '<button type="button" class="cm-del" data-cmdel="' + c.id + '">Delete</button>' : '') + '</div></div>').join('')
+      + '<div class="cm-meta"><b>' + esc(c.by) + '</b> · <span>' + esc(cmDay(c.at)) + '</span>' + (c.editedAt ? ' · <i class="cm-ed" title="Edited ' + esc(cmDay(c.editedAt)) + '">edited</i>' : '') + '</div>'
+      + (CM.editing === c.id
+        ? '<div class="cm-editor"><label class="sr-only" style="position:absolute;left:-9999px" for="cmEd' + c.id + '">Edit your comment</label>'
+          + '<textarea id="cmEd' + c.id + '" maxlength="2400"></textarea><p class="cm-ee" hidden></p>'
+          + '<div class="cm-eb"><small>Ctrl + Enter to save · Esc to cancel</small><button type="button" class="btn btn-ghost btn-sm" data-cmcancel>Cancel</button><button type="button" class="btn btn-sm" data-cmsave="' + c.id + '">Save changes</button></div></div>'
+        : '<div class="cm-text" data-own-words>' + cmText(c) + '</div>'
+          + (c.mine ? '<div class="cm-acts"><button type="button" class="cm-edit" data-cmedit="' + c.id + '" aria-label="Edit your comment">Edit</button><button type="button" class="cm-del" data-cmdel="' + c.id + '">Delete</button></div>' : ''))
+      + '</div></div>').join('')
     : '<p class="cm-empty">No comments yet. Comments are for the team — the student never sees them.</p>';
+  if (CM.editing) {
+    const c = CM.list.find(x => Number(x.id) === Number(CM.editing)), ta = $('#cmEd' + CM.editing);
+    if (c && ta) {
+      ta.value = keep != null ? keep : c.text;
+      /* The cursor goes in when the editor opens — not on every repaint (a post or a delete elsewhere). */
+      if (CM.focusEd) { CM.focusEd = false; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+      cmMentions(ta, () => cmSave(c.id));
+    }
+  }
+}
+/* Patch 349: the author edits their own comment in place. */
+function cmEditStart(cid) {
+  if (CM.editing && Number(CM.editing) !== Number(cid)) {
+    const ta = $('#cmEd' + CM.editing), c = CM.list.find(x => Number(x.id) === Number(CM.editing));
+    if (ta && c && ta.value.trim() !== String(c.text).trim()) { toast('Save or cancel the comment you are editing first.'); ta.focus(); return; }
+  }
+  CM.editing = Number(cid); CM.focusEd = true; cmPaint();
+}
+function cmEditStop() {
+  const was = CM.editing; CM.editing = null; cmPaint();
+  const b = document.querySelector('[data-cmedit="' + was + '"]'); if (b) b.focus();
+}
+async function cmSave(cid) {
+  const c = CM.list.find(x => Number(x.id) === Number(cid)), ta = $('#cmEd' + cid); if (!c || !ta) return;
+  const box = ta.closest('.cm-editor'), er = box.querySelector('.cm-ee'), go = box.querySelector('[data-cmsave]');
+  const say = m => { er.textContent = m; er.hidden = false; ta.classList.add('cm-bad'); ta.focus(); };
+  const t = ta.value;
+  if (!t.trim()) return say('An empty comment is not saved. Write something, or Cancel.');
+  if (t.trim().length > 2000) return say('A comment can be at most 2,000 characters.');
+  if (t.trim() === String(c.text).trim()) return cmEditStop();
+  const sid = openId; go.disabled = true;
+  try {
+    const j = await api('PUT', '/api/staff/student/' + sid + '/comments/' + cid, { text: t, was: c.text });
+    if (openId !== sid) return;
+    const at = CM.list.findIndex(x => Number(x.id) === Number(cid)); if (at >= 0) CM.list[at] = j.comment;
+    cmEditStop();
+    toast(j.unchanged ? 'Nothing changed.' : 'Comment updated' + (j.mentioned && j.mentioned.length ? ' · ' + j.mentioned.join(', ') + ' notified' : ''));
+    if (typeof s7Load === 'function' && openId) s7Load(openId);
+  } catch (e) { go.disabled = false; say(e.message || 'That did not save.'); }
 }
 async function cmLoad(id, quiet) {
   try {
     const j = await api('GET', '/api/staff/student/' + id + '/comments' + (quiet ? '?peek=1' : ''));
     if (openId !== id) return;
-    CM = { id, people: j.people || [], list: j.comments || [] };
+    CM = { id, people: j.people || [], list: j.comments || [], editing: null };
     cmPaint();
   } catch (e) { const box = $('#cmList'); if (box && openId === id) box.innerHTML = '<p class="cm-empty">' + esc(e.message) + '</p>'; }
 }
@@ -4344,7 +4403,7 @@ async function cmDelete(cid) {
   } catch (e) { toast(e.message || 'That did not delete.'); }
 }
 /* @mentions: the people who can open this file, under the box. */
-function cmMentions(ta) {
+function cmMentions(ta, onSave) {
   let ml = null, items = [], at = -1, sel = 0;
   const hide = () => { if (ml) { ml.remove(); ml = null; } at = -1; };
   const show = () => {
@@ -4377,12 +4436,16 @@ function cmMentions(ta) {
       if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') { e.preventDefault(); pick(sel); return; }
       if (e.key === 'Escape') { e.preventDefault(); hide(); return; }
     }
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); cmPost(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (onSave) onSave(); else cmPost(); }
+    else if (e.key === 'Escape' && onSave) { e.preventDefault(); e.stopPropagation(); cmEditStop(); }
   });
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#cmPost')) return cmPost();
   const d = e.target.closest('[data-cmdel]'); if (d) return cmDelete(Number(d.dataset.cmdel));
+  const ed = e.target.closest('[data-cmedit]'); if (ed) return cmEditStart(Number(ed.dataset.cmedit));
+  if (e.target.closest('[data-cmcancel]')) return cmEditStop();
+  const sv = e.target.closest('[data-cmsave]'); if (sv) return cmSave(Number(sv.dataset.cmsave));
 });
 document.addEventListener('focusin', e => {
   const ta = e.target.closest && e.target.closest('#cmText');

@@ -141,7 +141,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const heads = await page.$$eval('#stuHead th', t => t.map(x => x.textContent.trim()));
     check('a Comments column, after Status (patch 344)', heads.indexOf('Comments') === heads.indexOf('Status') + 1 && !heads.some(h => /Latest from the counsellor/.test(h)), heads.join('|'));
     const minaCell = await page.textContent('#stuRows tr[data-stu="' + id('Mina QA') + '"] td.cmt');
-    check('CM-01: with comments — count, latest author and date, text, + Add, View all', /3/.test(minaCell) && /Glovels Admin/.test(minaCell) && /today/.test(minaCell) && /side-effect check/.test(minaCell) && /\+ Add comment/.test(minaCell) && /View all 3/.test(minaCell), minaCell.replace(/\s+/g, ' '));
+    /* Patch 349: no count and no "View all" (owner, 8 Dec). */
+    check('CM-01: with comments — latest author and date, text, + Add (no count, no View all)', /Glovels Admin/.test(minaCell) && /today/.test(minaCell) && /side-effect check/.test(minaCell) && /\+ Add comment/.test(minaCell) && !/View all/.test(minaCell), minaCell.replace(/\s+/g, ' '));
     const noraCell = await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt');
     check('CM-01: without — "No comments" and + Add comment', /No comments/.test(noraCell) && /\+ Add comment/.test(noraCell));
     check('the comment text is shown as text, never run', await page.evaluate(() => window.__x === undefined));
@@ -176,7 +177,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const msg = await page.textContent('#stuToastMsg');
     check('CM-03: posted — message names the student and who was notified, with Undo', /Comment posted on Nora QA · staff only/.test(msg) && /Kavya Menon notified/.test(msg) && await page.isVisible('#stuToastUndo'), msg);
     const nc = await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt');
-    check('CM-03: the cell updates at once (count 1, today, the text)', /1/.test(nc) && /today/.test(nc) && /First line/.test(nc), nc.replace(/\s+/g, ' '));
+    check('CM-03: the cell updates at once (today, the text; no count since patch 349)', /today/.test(nc) && /First line/.test(nc), nc.replace(/\s+/g, ' '));
     check('CM-03: the list keeps its filter', await page.inputValue('#stuQ') === 'QA');
     check('CM-03: …and its scroll position', Math.abs((await page.evaluate(() => window.scrollY)) - y0) < 40, String(await page.evaluate(() => window.scrollY)));
     await page.click('#stuToastUndo');
@@ -189,11 +190,11 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await until(async () => /Posted with the keyboard/.test(await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt')));
     check('CM-04: Ctrl + Enter posts', /Posted with the keyboard/.test(await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt')));
     await page.screenshot({ path: '/tmp/comments-list.png' });
-    /* View all → the file's Comments */
-    await page.click('#stuRows tr[data-stu="' + id('Mina QA') + '"] .cmt-acts a');
+    /* The comment itself → the file's Comments (patch 349; was "View all") */
+    await page.click('#stuRows tr[data-stu="' + id('Mina QA') + '"] .cmt-txt');
     await until(async () => /tab=comments/.test(page.url()) && await page.$('#cmList .cm-item'));
     await until(async () => await page.evaluate(() => { const t = document.querySelector('.tab[data-t="comments"]'); return t && t.getAttribute('aria-selected') === 'true'; }));
-    check('CM-08: View all opens the file on Comments, newest first', /side-effect check/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.$$('#cmList .cm-item')).length === 3);
+    check('CM-08: the comment opens the file on Comments, newest first', /side-effect check/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.$$('#cmList .cm-item')).length === 3);
     check('CM-08: the cursor is in the box', await until(async () => await page.evaluate(() => document.activeElement && document.activeElement.id === 'cmText'), 3000));
     /* Patch 347: the Comments tab carries no badge (spec, section 5). */
     check('the Comments tab carries no badge', !(await page.$('#sfDeck .tab[data-t="comments"] .sf-badge')));

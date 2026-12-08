@@ -737,6 +737,9 @@ function sqliteDriver(file) {
    "CREATE INDEX IF NOT EXISTS idx_comments_student ON student_comments(student_id)",
    "ALTER TABLE student_comments ADD COLUMN from_note_id INTEGER",
    "CREATE INDEX IF NOT EXISTS idx_comments_note ON student_comments(from_note_id)",
+   /* Patch 349: a comment its author changed afterwards — when, and by whom. */
+   "ALTER TABLE student_comments ADD COLUMN edited_at TEXT",
+   "ALTER TABLE student_comments ADD COLUMN edited_by INTEGER",
    /* Patch 344: the seven stages. The student's stage and status, and every
       change made to them (the staff Activity and Undo). */
    "ALTER TABLE students ADD COLUMN stage7 TEXT",
@@ -4148,11 +4151,21 @@ function open(dir) {
         Number(o.studentId), Number(o.authorId));
     },
     deleteComment: id => db.run('UPDATE student_comments SET deleted_at = ? WHERE id = ?', now(), Number(id)),
+    /* Patch 349: the author's new wording; the mentions follow the new text. */
+    editComment(id, body, mentions, byId, fresh) {
+      /* Somebody mentioned again after being taken out sees it in the bell again. */
+      const c = db.one('SELECT seen_by FROM student_comments WHERE id = ?', Number(id));
+      let seen = []; try { seen = JSON.parse((c && c.seen_by) || '[]').map(Number); } catch (e) { seen = []; }
+      seen = seen.filter(x => !(fresh || []).map(Number).includes(x));
+      db.run('UPDATE student_comments SET body = ?, mentions = ?, seen_by = ?, edited_at = ?, edited_by = ? WHERE id = ?',
+        String(body), JSON.stringify(mentions || []), JSON.stringify(seen), now(), Number(byId), Number(id));
+      return db.one('SELECT * FROM student_comments WHERE id = ?', Number(id));
+    },
     restoreComment: id => db.run('UPDATE student_comments SET deleted_at = NULL WHERE id = ?', Number(id)),
     /** Everyone's comments at once, for the list: { sid: { count, latest } }. */
     commentSummary() {
       const out = {};
-      db.all('SELECT id, student_id, author_name, body, created_at FROM student_comments WHERE deleted_at IS NULL ORDER BY id asc')
+      db.all('SELECT id, student_id, author_id, author_name, body, created_at, edited_at FROM student_comments WHERE deleted_at IS NULL ORDER BY id asc')
         .forEach(c => {
           const k = String(c.student_id);
           const o = out[k] || (out[k] = { count: 0, latest: null });
