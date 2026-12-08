@@ -1616,6 +1616,14 @@ function open(dir) {
     updateStudent(id, name, phone) {
       db.run('UPDATE students SET name = ?, phone = ? WHERE id = ?', name, phone, Number(id));
     },
+    /* Patch 350: a student's sign-in email, corrected by the office. Lower
+       case, as every lookup (studentByEmail) compares it. */
+    setStudentEmail(id, email) {
+      db.run('UPDATE students SET email = ? WHERE id = ?', String(email).trim().toLowerCase(), Number(id));
+    },
+    /* Every sign-in link the account has, spent: a link sent to an address
+       that is no longer theirs must not open the account. */
+    dropResets: studentId => db.run('UPDATE password_resets SET used = 1 WHERE student_id = ?', Number(studentId)),
     /* Permissions are a set, stored as a sorted comma-separated string so the
        same set is always the same string — which makes "did this change?"
        answerable without parsing. An administrator is not consulted: they have

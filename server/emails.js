@@ -80,6 +80,58 @@ const rows = pairs => `<table role="presentation" cellpadding="0" cellspacing="0
 
 const T = {
 
+  /* Patch 350: the office changed the email a student signs in with. Sent
+     to both addresses — the old one so a change they did not ask for is
+     seen where they will look, the new one so they know it works. */
+  signInEmailChanged({ name, oldEmail, newEmail, by, toOld, siteUrl, link }) {
+    const first = String(name || '').split(' ')[0] || 'there';
+    const who = by ? ' ' + by + ' at Glovels made the change.' : '';
+    /* The old address is told THAT it changed, never to what — it may be
+       somebody else's address, which is why it was changed. */
+    if (toOld) {
+      return {
+        subject: 'Your Glovels sign-in email has changed',
+        text: `Hi ${first},
+
+The email you sign in to Glovels with has been changed to a different address, so this one no longer signs in.${who}
+
+If you did not ask for this, reply to this email or call +91 70933 14089 and we will put it right.
+
+Glovels
++91 70933 14089`,
+        html: shell('Your sign-in email has changed',
+          p(`Hi ${esc(first)},`) +
+          p('The email you sign in to Glovels with has been changed to a different address, so this one no longer signs in.' + esc(who)) +
+          small('If you did not ask for this, reply to this email or call +91 70933 14089 and we will put it right.')),
+      };
+    }
+    const pw = link
+      ? 'Set your password with this link (it works for 7 days): ' + link
+      : 'Your password has not changed — sign in with ' + newEmail + ' and the password you already use.';
+    return {
+      subject: 'Your Glovels sign-in email has changed',
+      text: `Hi ${first},
+
+This is now the email you sign in to Glovels with (it was ${oldEmail}).${who}
+
+${pw}
+
+If you did not ask for this, reply to this email or call +91 70933 14089 and we will put it right.
+
+Glovels
++91 70933 14089`,
+      html: shell('Your sign-in email has changed',
+        p(`Hi ${esc(first)},`) +
+        p('This is now the email you sign in to Glovels with.' + esc(who)) +
+        rows([['Was', oldEmail || '—'], ['Now', newEmail]]) +
+        (link
+          ? p('Set your password to sign in:') + button(link, 'Set my password') + small('This link works for 7 days.')
+          : p(`Your password has not changed — sign in with <b>${esc(newEmail)}</b> and the password you already use.`) + (siteUrl ? button(siteUrl + '/login', 'Sign in') : '')) +
+        small('If you did not ask for this, reply to this email or call +91 70933 14089 and we will put it right.')),
+    };
+  },
+
+
   welcome({ name, email, siteUrl }) {
     const first = String(name || '').split(' ')[0] || 'there';
     return {

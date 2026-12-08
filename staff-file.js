@@ -257,6 +257,23 @@
     + '.sf-card .v{white-space:nowrap}'
     + '#sfQ fieldset label{border:1px solid #e5e7ee;padding:8px 11px;border-radius:9px}#sfQ fieldset label:has(input:checked){border-color:#14213d;background:#f4f6fa}'
     + '@media (max-width:1099px){.sf-dd{min-width:180px}.sf-bar,#sfPend .sf-pend{margin-left:14px;margin-right:14px}.sf-sec>*{margin-left:14px;margin-right:14px}.sf-sec>.sf-sh{padding:13px 14px}}'
+    /* Patch 350: Edit beside the name, the package chip that goes to Orders & money, and the dialog. */
+    + '.sf-nm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}'
+    + '.sf-edit{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:4px 10px;font:600 12px/1.4 Inter,var(--sans,inherit);cursor:pointer}'
+    + '.sf-edit:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45)}.sf-edit:focus-visible,.sf-pkg:focus-visible{outline:2px solid #f4d58a;outline-offset:2px}.sf-edit svg{width:13px;height:13px}'
+    + 'button.sf-pkg{cursor:pointer;font:inherit;font-size:12.5px}button.sf-pkg:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)}'
+    + '#sfD{border:0;border-radius:16px;padding:0;width:min(560px,94vw);box-shadow:0 24px 60px -20px rgba(11,30,49,.5);font-family:var(--sans,inherit)}#sfD::backdrop{background:rgba(11,30,49,.45)}'
+    + '#sfD form{margin:0;padding:20px 22px}#sfD h3{margin:0 0 4px;font:800 17px/1.3 var(--sans,inherit);color:#14213d}#sfD .sub{margin:0 0 14px;font:500 12.6px/1.5 var(--sans,inherit);color:#5d6877}'
+    + '#sfD .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}#sfD .full{grid-column:1/-1}'
+    + '#sfD label,#sfD .ro{display:grid;gap:5px;font:700 12.2px/1.3 var(--sans,inherit);color:#14213d}#sfD label i{font-style:normal;font-weight:500;color:#667089}'
+    + '#sfD input,#sfD select{padding:9px 11px;border:1px solid #cfd8e5;border-radius:9px;font:500 13.5px/1.4 var(--sans,inherit);color:#14213d;background:#fff}'
+    + '#sfD input:focus,#sfD select:focus{outline:2px solid #2563c9;outline-offset:0;border-color:#2563c9}'
+    + '#sfD [aria-invalid="true"]{border-color:#c2413b;background:#fff8f7}'
+    + '#sfD .fe{margin:0;color:#9a2a2f;font:600 12px/1.4 var(--sans,inherit)}'
+    + '#sfD .ro b{font:600 13.5px/1.4 var(--sans,inherit);padding:9px 11px;border-radius:9px;background:#f4f6fa;border:1px solid #e5e7ee;color:#3a4560}'
+    + '#sfD .warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f0dcae;color:#7a4c08;font:600 12.4px/1.5 var(--sans,inherit)}'
+    + '#sfD .err{color:#9a2a2f;font:700 12.6px/1.4 var(--sans,inherit);margin:12px 0 0}#sfD .f{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}'
+    + '@media (max-width:560px){#sfD .g{grid-template-columns:1fr}}'
     + '@media (prefers-reduced-motion:reduce){.sf-step li.cur .sf-dot{animation:none}.sfpv,.sfpv-scrim{animation:none}.sf-toast{transition:none}.sf-card{transition:none}.sf-card:hover{transform:none}}';
   var tag = document.createElement('style'); tag.textContent = css; document.head.appendChild(tag);
 
@@ -379,13 +396,15 @@
     var admin = role === 'admin';
     return '<div class="sf-hdr"><header class="sf-band" aria-label="The student">'
       + '<span class="sf-av" aria-hidden="true">' + esc(initials(r.student.name)) + '</span>'
-      + '<div class="sf-who"><h3>' + esc(r.student.name) + '</h3>'
+      + '<div class="sf-who"><div class="sf-nm"><h3>' + esc(r.student.name) + '</h3>'
+      + (r.canEditDetails ? '<button type="button" class="sf-edit" id="sfEditDet" aria-haspopup="dialog" aria-label="Edit student details">' + I.pen + ' Edit</button>' : '') + '</div>'
       + '<div class="sf-meta"><span class="sf-idc">ID ' + esc(r.student.id) + '</span>'
-      + '<span class="sf-chip">' + (r.counsellor ? '<i class="cav" aria-hidden="true">' + esc(initials(r.counsellor.name)) + '</i>' : '') + 'Counsellor <b>' + esc(r.counsellor ? r.counsellor.name : 'Not assigned') + '</b></span>'
-      + '<span class="sf-chip" title="' + esc(((r.package && r.package.addOns) || []).join(', ')) + '"><span class="sf-sr">Package </span><b>' + esc(pkg) + '</b></span>'
+      + '<span class="sf-chip">' + (r.counsellor ? '<i class="cav" aria-hidden="true">' + esc(initials(r.counsellor.name)) + '</i>' : '') + 'Counsellor <b>' + esc(r.counsellor ? r.counsellor.name : 'Unassigned') + '</b></span>'
+      /* Patch 350: the package chip goes to Orders & money (it is not edited here). */
+      + '<button type="button" class="sf-chip sf-pkg" data-sfgo="money" title="' + esc((((r.package && r.package.addOns) || []).join(', ') ? ((r.package.addOns || []).join(', ') + ' — ') : '') + 'Go to Orders & money') + '"><span class="sf-sr">Package </span><b>' + esc(pkg) + '</b></button>'
       + (r.partner ? '<span class="sf-chip" title="Added by the partner agency' + (r.partner.closed ? ' (account closed)' : '') + '">Referred by <b>' + esc(r.partner.agency) + '</b></span>' : '')
       + (r.student.email ? '<button type="button" class="sf-copy sf-chip" data-sfcopy="' + esc(r.student.email) + '" data-sfwhat="Email" aria-label="Copy the email address ' + esc(r.student.email) + '">' + I.copy + esc(r.student.email) + '</button>' : '')
-      + (r.student.phone ? '<button type="button" class="sf-copy sf-chip" data-sfcopy="' + esc(r.student.phone) + '" data-sfwhat="Mobile number" aria-label="Copy the mobile number ' + esc(r.student.phone) + '">' + I.copy + esc(r.student.phone) + '</button>' : '<span>No mobile given</span>')
+      + (r.student.phone ? '<button type="button" class="sf-copy sf-chip" data-sfcopy="' + esc(r.student.phone) + '" data-sfwhat="Mobile number" aria-label="Copy the mobile number ' + esc(r.student.phone) + '">' + I.copy + esc(r.student.phone) + '</button>' : '<span class="sf-nomob">No mobile</span>')
       + '</div></div>'
       + '<div class="sf-right">'
       + (admin
@@ -1110,6 +1129,147 @@
     d.showModal();
     var i0 = d.querySelector('input'); if (i0) i0.focus();
   }
+  /* ------------------------------------- patch 350: edit student details */
+  /*
+   * The name, the sign-in email and the mobile, for an admin or the
+   * student's own counsellor (the server checks again); the counsellor for an
+   * admin only, through the same route as the Students list's dropdown.
+   * Errors stay in the dialog beside their box with what was typed kept, and
+   * an error goes as soon as its box is changed. Nothing changed, nothing
+   * written: Save just closes.
+   */
+  var DET_MSG = { name: 'Enter the student’s full name.', email: 'Enter a valid email address, e.g. name@example.com.', phone: 'Enter the mobile number with its country code, e.g. +91 98765 43210.' };
+  function detCheck(v) {
+    var e = {};
+    var n = v.name.replace(/\s+/g, ' ').trim();
+    if (n.length < 2) e.name = DET_MSG.name; else if (n.length > 80) e.name = 'Keep the name to 80 characters or fewer.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim()) || v.email.trim().length > 120) e.email = DET_MSG.email;
+    var ph = v.phone.trim();
+    if (ph) {
+      var dg = ph.replace(/\D/g, ''), t10 = dg.length === 12 && /^91/.test(dg) ? dg.slice(2) : dg.length === 11 && /^0/.test(dg) ? dg.slice(1) : dg;
+      var indian = /^[6-9]\d{9}$/.test(t10) && /^[\d\s()+-]+$/.test(ph);
+      if (!indian && (!/^\+[\d\s().-]+$/.test(ph) || dg.length < 8 || dg.length > 15)) e.phone = DET_MSG.phone;
+    }
+    return e;
+  }
+  function editDetails() {
+    if (!R || !R.canEditDetails) return;
+    var r = R, admin = H.role ? H.role() === 'admin' : false;
+    var sid = String(r.student.id);
+    var base = { name: r.student.name || '', email: r.student.email || '', phone: r.student.phone || '', cid: r.counsellor ? String(r.counsellor.id) : '' };
+    var pkg = r.package && r.package.package ? r.package.package : (r.orders && r.orders[0] && r.orders[0].package) || 'No package';
+    var first = String(base.name).split(' ')[0] || 'the student';
+    var d = document.getElementById('sfD');
+    if (!d) { d = document.createElement('dialog'); d.id = 'sfD'; d.setAttribute('aria-labelledby', 'sfDh'); document.body.appendChild(d); }
+    var field = function (k, label, type, extra) {
+      return '<label class="' + (k === 'email' ? 'full' : '') + '">' + label
+        + '<input name="' + k + '" type="' + type + '" value="' + esc(base[k]) + '" aria-describedby="sfDe-' + k + '"' + (extra || '') + '>'
+        + '<p class="fe" id="sfDe-' + k + '" hidden></p></label>';
+    };
+    d.innerHTML = '<form novalidate><h3 id="sfDh">Edit student details</h3>'
+      + '<p class="sub">Changes are saved to ' + esc(first) + '’s account and written to the file’s Activity.</p>'
+      + '<div class="g">'
+      + field('name', 'Full name', 'text', ' maxlength="80" autocomplete="off" required')
+      + field('email', 'Email <i>— they sign in with this</i>', 'email', ' maxlength="120" autocomplete="off" required')
+      + field('phone', 'Mobile <i>— optional, with country code</i>', 'tel', ' maxlength="24" autocomplete="off" placeholder="+91 98765 43210"')
+      + (admin
+        ? '<label>Counsellor<select name="cid" aria-describedby="sfDe-cid"><option value="">Unassigned</option>'
+          + (r.counsellor ? '<option value="' + esc(r.counsellor.id) + '" selected>' + esc(r.counsellor.name) + '</option>' : '') + '</select><p class="fe" id="sfDe-cid" hidden></p></label>'
+        : '<div class="ro">Counsellor<b>' + esc(r.counsellor ? r.counsellor.name : 'Unassigned') + '</b></div>')
+      + '<div class="ro">Student ID<b>' + esc(r.student.id) + '</b></div>'
+      + '<div class="ro">Package<b>' + esc(pkg) + '</b></div>'
+      + '</div>'
+      + '<p class="warn" id="sfDw" role="status" hidden></p>'
+      + '<p class="err" role="alert" hidden></p>'
+      + '<div class="f"><button type="button" class="sf-btn" data-x>Cancel</button><button type="submit" class="sf-btn pri" id="sfDs">Save changes</button></div></form>';
+    var form = d.querySelector('form'), er = d.querySelector('.err'), warn = d.querySelector('#sfDw');
+    var inp = function (k) { return d.querySelector('[name="' + k + '"]'); };
+    var setErr = function (k, msg) {
+      var el = inp(k), p = d.querySelector('#sfDe-' + k); if (!el || !p) return;
+      if (msg) { p.textContent = msg; p.hidden = false; el.setAttribute('aria-invalid', 'true'); }
+      else { p.textContent = ''; p.hidden = true; el.removeAttribute('aria-invalid'); }
+    };
+    var showWarn = function () {
+      var now = inp('email').value.trim().toLowerCase();
+      if (now && now !== String(base.email).toLowerCase()) {
+        warn.textContent = 'Changing the email changes how ' + first + ' signs in. The password stays the same, and we will email both the old and the new address.';
+        warn.hidden = false;
+      } else warn.hidden = true;
+    };
+    ['name', 'email', 'phone', 'cid'].forEach(function (k) {
+      var el = inp(k); if (!el) return;
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { setErr(k, ''); er.hidden = true; if (k === 'email') showWarn(); });
+    });
+    if (admin) {
+      fetch('/api/staff/counsellors', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(answer).then(function (j) {
+        var sel = inp('cid'); if (!sel) return;
+        var keep = sel.value;
+        var list = (j.counsellors || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+        sel.innerHTML = '<option value="">Unassigned</option>' + list.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + (c.role === 'admin' ? ' (admin)' : '') + '</option>'; }).join('')
+          + (base.cid && !list.some(function (c) { return String(c.id) === base.cid; }) && r.counsellor ? '<option value="' + esc(base.cid) + '">' + esc(r.counsellor.name) + ' (account closed)</option>' : '');
+        sel.value = keep;
+      }, function () { /* the current one stays offered */ });
+    }
+    var back = document.activeElement, busy = false;
+    var close = function () { if (d.open) d.close(); var eb = document.getElementById('sfEditDet'); var to = back && document.body.contains(back) ? back : eb; if (to) to.focus(); };
+    d.querySelector('[data-x]').onclick = function () { if (!busy) close(); };
+    d.oncancel = function (e) { e.preventDefault(); if (!busy) close(); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      if (busy) return;
+      er.hidden = true;
+      var v = { name: inp('name').value, email: inp('email').value, phone: inp('phone').value, cid: inp('cid') ? inp('cid').value : base.cid };
+      var bad = detCheck(v), keys = Object.keys(bad);
+      ['name', 'email', 'phone'].forEach(function (k) { setErr(k, bad[k] || ''); });
+      if (keys.length) { inp(keys[0]).focus(); return; }
+      var body = {}, nm = v.name.replace(/\s+/g, ' ').trim();
+      if (nm !== String(base.name).replace(/\s+/g, ' ').trim()) body.name = nm;
+      if (v.email.trim().toLowerCase() !== String(base.email).toLowerCase()) body.email = v.email.trim();
+      if (v.phone.trim() !== String(base.phone)) body.phone = v.phone.trim();
+      var cidChanged = admin && String(v.cid) !== String(base.cid);
+      if (!Object.keys(body).length && !cidChanged) { close(); return; }
+      busy = true;
+      var btn = d.querySelector('#sfDs'), cx = d.querySelector('[data-x]'); btn.disabled = true; cx.disabled = true; btn.textContent = 'Saving…';
+      var done = function () { busy = false; btn.disabled = false; cx.disabled = false; btn.textContent = 'Save changes'; };
+      var said = [];
+      var step1 = Object.keys(body).length
+        ? fetch('/api/staff/student/' + encodeURIComponent(sid) + '/details', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (j) {
+              if (res.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname); throw new Error('signed out'); }
+              if (!res.ok) { var x = new Error(j.error || (res.status === 403 ? 'You don’t have permission to do that.' : 'That did not go through.')); x.fields = j.fields || (j.field ? [{ field: j.field, why: j.error }] : []); throw x; }
+              return j;
+            });
+          }).then(function (j) {
+            /* Saved: what is now stored is the new starting point, so a
+               counsellor change that fails below is retried alone. */
+            if (j.student) { base.name = j.student.name; base.email = j.student.email; base.phone = j.student.phone || ''; }
+            (j.changed || []).forEach(function (k) { said.push(k === 'phone' ? 'mobile' : k); });
+            if (H.details) { try { H.details(j); } catch (x) { /* the page repaints next time */ } }
+          })
+        : Promise.resolve();
+      step1.then(function () {
+        if (!cidChanged) return;
+        return fetch('/api/staff/student/' + encodeURIComponent(sid) + '/counsellor', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ counsellorId: v.cid ? Number(v.cid) : null }) })
+          .then(answer).then(function () { base.cid = String(v.cid); said.push('counsellor'); }, function (x) { x.fields = [{ field: 'cid', why: x.message }]; throw x; });
+      }).then(function () {
+        done(); close();
+        toast(said.length ? 'Saved · ' + said.join(', ').replace(/^./, function (c) { return c.toUpperCase(); }) + ' updated' : 'Saved');
+        if (H.saved) H.saved(); else if (H.reload) H.reload();
+      }, function (x) {
+        done();
+        if (x && x.message === 'signed out') return;
+        var f = (x && x.fields) || [];
+        f.forEach(function (o) { setErr(o.field, o.why); });
+        if (!f.length || !f.some(function (o) { return inp(o.field); })) { er.textContent = (x && x.message) || 'That did not go through.'; er.hidden = false; }
+        var firstBad = f.length && inp(f[0].field); if (firstBad) firstBad.focus();
+        if (said.length) { if (H.saved) H.saved(); else if (H.reload) H.reload(); }
+      });
+    };
+    d.showModal();
+    showWarn();
+    inp('name').focus();
+  }
   document.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('[data-sfcopy]');
     if (c) { copy(c.dataset.sfcopy, c.dataset.sfwhat || 'Text'); return; }
@@ -1119,6 +1279,7 @@
     if (menu && !menu.hidden && !(e.target.closest && e.target.closest('#sfAcctM'))) { menu.hidden = true; var a0 = document.getElementById('sfAcct'); if (a0) a0.setAttribute('aria-expanded', 'false'); }
     if (menu && !menu.hidden && e.target.closest && e.target.closest('#sfAcctM button')) { setTimeout(function () { menu.hidden = true; var a1 = document.getElementById('sfAcct'); if (a1) a1.setAttribute('aria-expanded', 'false'); }, 0); }
     if (e.target.closest && e.target.closest('#sfEditProf')) { editProfile(); return; }
+    if (e.target.closest && e.target.closest('#sfEditDet')) { editDetails(); return; }
     var g = e.target.closest && e.target.closest('[data-sfgo]');
     if (g) { goSection(g.dataset.sfgo, true); return; }
     var b = e.target.closest && e.target.closest('#sfRoot [data-sfa]');
@@ -1222,5 +1383,6 @@
     lastAct: function () { return ST.act || 0; },
     openTab: function (sid) { return sid != null && String(sid) !== String(ST.sid) ? 'file' : (ST.tab || 'file'); },
     rail: setRail,
+    editDetails: editDetails,
   };
 })();

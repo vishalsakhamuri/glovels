@@ -4227,6 +4227,20 @@ if (window.GlvFile) GlvFile.init({
   list: () => paintCase(),
   onStage7: row => { if (S7 && S7.s && CASE && Number(S7.s.id) === Number(CASE.student.id)) S7.s.stage7 = row; },
   reload: () => refreshCase(),
+  /* Patch 350: edit student details. Who is signed in decides the counsellor
+     box; a save puts the new name, email and mobile on the list row at once,
+     then the list and the file are fetched again (a reassignment moves the
+     student between lists). */
+  role: () => ME,
+  details: j => {
+    const st = j && j.student; if (!st) return;
+    const row = STUDENTS.find(x => Number(x.id) === Number(st.id));
+    if (row) { row.name = st.name; row.email = st.email; row.phone = st.phone; try { paintCase(); } catch (e) { /* next paint */ } }
+  },
+  saved: async () => {
+    try { await loadCase(); } catch (e) { /* the row was already patched */ }
+    try { await refreshCase(); } catch (e) { /* the file stays as drawn */ }
+  },
 });
 function s7Paint() {
   if (!S7 || !window.GlvS7) return;
@@ -4246,7 +4260,7 @@ function s7Paint() {
   }
   if (act) {
     const a = S7.activity || [];
-    act.innerHTML = a.length ? '<h4 class="s7a-h">' + (a.some(x => x.what === 'Comment edited') ? 'Stage, status and comment changes' : 'Stage and status changes') + ' <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
+    act.innerHTML = a.length ? '<h4 class="s7a-h">' + (a.some(x => /^(Name|Email|Mobile|Counsellor) changed$/.test(x.what)) ? 'Changes to this file' : a.some(x => x.what === 'Comment edited') ? 'Stage, status and comment changes' : 'Stage and status changes') + ' <small>staff only</small></h4><ol class="s7a">' + a.map(x =>
       '<li><div class="s7a-m"><b>' + esc(x.what) + '</b> · ' + esc(x.by || 'Glovels') + ' · ' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })) + (x.undone ? ' · <i>undone</i>' : '') + '</div>'
       + (x.what === 'Comment edited'
         /* Patch 349: a comment's earlier and new wording, in full. */

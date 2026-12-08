@@ -6715,6 +6715,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
          tasks above are brought up to date, so Onboarding reads them; and whether this person may act. */
       stage7: (() => { try { return stgView(s, st, Date.now()); } catch (e) { return null; } })(),
       canEdit: docCanEdit(s, id),
+      /* Patch 350: the Edit button beside the name — an admin or their own counsellor. */
+      canEditDetails: (s.role === 'admin' || (!!st.counsellor_id && Number(st.counsellor_id) === Number(s.id))) && db.openFile(st),
     });
   }));
 
@@ -7960,6 +7962,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
      */
     if (changed) {
       const was = before ? db.studentById(before) : null;
+      /* Patch 350: the file's staff Activity says who moved it, and from whom to whom. */
+      try {
+        db.addStageChange({ studentId: id, byId: s.id, byName: s.name || s.email, what: 'Counsellor changed',
+          from: was ? was.name : 'Unassigned', to: c ? c.name : 'Unassigned' });
+      } catch (e) { /* the assignment stands */ }
       db.log(s.name, 'reassigned a counsellor',
         st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' \u2192 ' + (c ? c.name : 'nobody'));
       if (c) {
@@ -8001,6 +8008,131 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return json(res, 200, { ok: true, changed,
       counsellor: c ? { id: c.id, name: c.name } : null,
       was: before });
+  }));
+
+  /*
+   * Patch 350 (change request, 8 Dec): EDIT STUDENT DETAILS.
+   *
+   * The name, the sign-in email and the mobile on the student's account,
+   * corrected from the file by an admin or by the student's own counsellor —
+   * nobody else, whatever the screen shows. The counsellor is not changed
+   * here: that stays the admin's, on PUT …/counsellor above, and a
+   * counsellorId sent to this route is ignored.
+   *
+   * One email, one account: an address that already signs somebody else in
+   * is refused, and says whose it is. Changing the email changes how the
+   * student signs in (the password does not change), so both the old and the
+   * new address are told. Each field that changed is one line in the file's
+   * staff Activity, with who, when, what it was and what it is now.
+   */
+  const detailsName = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  route('PUT', /^\/api\/staff\/student\/(\d+)\/details$/, caseworkOnly(async (req, res, s, m) => {
+    const id = Number(m[1]);
+    const st = db.studentById(id);
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student.' });
+    if (!(s.role === 'admin' || (st.counsellor_id && Number(st.counsellor_id) === Number(s.id)))) {
+      return json(res, 403, { error: 'Only an admin or the student’s own counsellor can change their details.' });
+    }
+    /* The same rule as the profile: a closed file is reopened first. */
+    if (!db.openFile(st)) return json(res, 409, { error: 'This file is closed. Reopen it to change their details.', closed: true });
+    const b = await readJson(req);
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 422, { error: 'That is not a set of details.' });
+    const errors = [];
+    const has = k => Object.prototype.hasOwnProperty.call(b, k);
+    const name = has('name') ? detailsName(b.name) : detailsName(st.name);
+    if (has('name')) {
+      if (typeof b.name !== 'string' || name.length < 2) errors.push({ field: 'name', why: 'Enter the student’s full name.' });
+      else if (name.length > 80) errors.push({ field: 'name', why: 'Keep the name to 80 characters or fewer.' });
+    }
+    const email = has('email') ? String(b.email == null ? '' : b.email).trim().toLowerCase() : String(st.email || '').toLowerCase();
+    if (has('email')) {
+      if (typeof b.email !== 'string' || !validEmail(email) || email.length > 120) errors.push({ field: 'email', why: 'Enter a valid email address, e.g. name@example.com.' });
+      else if (email !== String(st.email || '').toLowerCase()) {
+        const other = db.studentByEmail(email);
+        if (other && Number(other.id) !== id) {
+          errors.push({ field: 'email', why: other.role === 'student'
+            ? 'This email already belongs to another student (' + other.name + '). One email can have only one student account.'
+            : 'This email already belongs to another Glovels account. One email can have only one account.' });
+        }
+      }
+    }
+    const rawPhone = has('phone') ? String(b.phone == null ? '' : b.phone).trim() : null;
+    let phone = st.phone || '';
+    if (rawPhone !== null) {
+      if (typeof b.phone !== 'string' && b.phone != null) errors.push({ field: 'phone', why: 'Enter the mobile number with its country code, e.g. +91 98765 43210.' });
+      else if (!rawPhone) phone = '';
+      /* With its country code: a leading +, or an Indian mobile (stored as +91). */
+      else if (!(validPhone(rawPhone) || (/^\s*\+/.test(rawPhone) && anyPhone(rawPhone)))) errors.push({ field: 'phone', why: 'Enter the mobile number with its country code, e.g. +91 98765 43210.' });
+      else phone = storePhone(rawPhone);
+    }
+    if (errors.length) return json(res, 422, { error: errors[0].why, field: errors[0].field, fields: errors });
+
+    const was = { name: st.name, email: String(st.email || ''), phone: st.phone || '' };
+    const lines = [];
+    if (name !== detailsName(was.name)) lines.push({ what: 'Name changed', key: 'name', from: was.name, to: name });
+    if (email !== was.email.toLowerCase()) lines.push({ what: 'Email changed', key: 'email', from: was.email, to: email });
+    if (String(phone) !== String(was.phone)) lines.push({ what: 'Mobile changed', key: 'phone', from: was.phone || 'No mobile', to: phone || 'No mobile' });
+    const out = () => { const f = db.studentById(id); return { id: f.id, name: f.name, email: f.email, phone: f.phone || '' }; };
+    if (!lines.length) return json(res, 200, { ok: true, unchanged: true, changed: [], student: out() });
+
+    const emailMoved = lines.some(l => l.key === 'email');
+    if (emailMoved) {
+      try { db.setStudentEmail(id, email); }
+      catch (e) { if (!/UNIQUE/i.test(String(e && e.message))) throw e; return json(res, 409, { error: 'This email already belongs to another Glovels account. One email can have only one account.', field: 'email', fields: [{ field: 'email', why: 'This email already belongs to another Glovels account. One email can have only one account.' }] }); }
+    }
+    db.updateStudent(id, name, phone);
+    /* The student's own profile says the same, so their next save of the
+       profile form does not put the old name or number back. */
+    try {
+      const prof = Object.assign({}, db.getProfile(id) || {});
+      if (lines.some(l => l.key === 'name')) {
+        /* Which half is the surname is not ours to guess (see withFullName):
+           keep whichever half the student wrote that still fits, and only
+           otherwise take the last word as the last name. */
+        const f0 = detailsName(prof.firstName), l0 = detailsName(prof.lastName), w = name.split(' ');
+        if (f0 && name.startsWith(f0 + ' ')) { prof.firstName = f0; prof.lastName = name.slice(f0.length + 1); }
+        else if (f0 && name === f0) { prof.firstName = f0; prof.lastName = ''; }
+        else if (l0 && name.endsWith(' ' + l0)) { prof.firstName = name.slice(0, -(l0.length + 1)); prof.lastName = l0; }
+        else { prof.firstName = w.length > 1 ? w.slice(0, -1).join(' ') : w[0]; prof.lastName = w.length > 1 ? w[w.length - 1] : ''; }
+        prof.fullName = name;
+      }
+      if (lines.some(l => l.key === 'phone')) prof.phone = phone;
+      if (lines.some(l => l.key === 'email') && Object.prototype.hasOwnProperty.call(prof, 'email')) prof.email = email;
+      db.putProfile(id, prof);
+    } catch (e) { /* the account is the record; the profile follows next save */ }
+    const at = new Date().toISOString();
+    lines.forEach(l => db.addStageChange({ studentId: id, byId: s.id, byName: s.name || s.email, at, what: l.what, from: l.from, to: l.to }));
+    db.log(s.name, 'edited student details', was.name + ' (#' + id + '): ' + lines.map(l => l.what.replace(' changed', '').toLowerCase() + ' ' + l.from + ' → ' + l.to).join('; '));
+    try {
+      const said = lines.map(l => l.key === 'name' ? 'your name to ' + name : l.key === 'email' ? 'your sign-in email to ' + email : phone ? 'your mobile number to ' + phone : 'your mobile number (removed)');
+      notice(id, 'I have updated ' + said.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'
+        + (lines.some(l => l.key === 'email') ? ' Sign in with the new email from now on — your password has not changed.' : '')
+        + ' Tell me if anything is wrong.', s.name);
+      pingThread(id);
+    } catch (e) { /* the change stands */ }
+    if (emailMoved) {
+      /*
+       * The usual reason to change it is that it was mistyped — and the
+       * typo's owner may hold this account's sign-in link, its temporary
+       * password, or a session. So: every link is spent, every session ends,
+       * the old address is told only THAT it changed (never to what), and a
+       * student who never chose a password gets a fresh link at the new one.
+       */
+      try { db.dropResets(id); } catch (e) { /* best effort */ }
+      try { db.dropSessions(id); } catch (e) { /* best effort */ }
+      let link = '';
+      if (st.must_change) {
+        try { const t = newToken(); db.createReset(t, id, 60 * 24 * 7); link = (siteUrl || '') + '/login?token=' + t; } catch (e) { link = ''; }
+      }
+      [{ to: was.email, toOld: true }, { to: email, toOld: false }].forEach(x => {
+        if (!x.to) return;
+        try {
+          Promise.resolve(mail.send(Object.assign({ to: x.to },
+            EMAILS.signInEmailChanged({ name, oldEmail: was.email, newEmail: email, by: s.name, toOld: x.toOld, siteUrl, link: x.toOld ? '' : link })))).catch(() => {});
+        } catch (e) { /* the change stands */ }
+      });
+    }
+    return json(res, 200, { ok: true, changed: lines.map(l => l.key), student: out() });
   }));
 
   /*
@@ -11308,7 +11440,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const C = STG.current(db, st, Date.now());
     return { key: C.stageKey, status: C.status.source === 'auto' ? null : { key: C.status.key, source: C.status.source, by: C.status.by, byId: null, at: C.status.at, note: C.status.note, details: C.status.details || {} }, hold: null, v: 0 };
   }
-  const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone && x.what !== 'Comment edited'); return c ? c.by_name : 'somebody'; };
+  /* Patch 350: comment edits and contact-detail changes sit in the same
+     Activity but are not stage changes, so they never name the "last
+     updater" of a stage. */
+  const STG_NOT_STAGE = new Set(['Comment edited', 'Name changed', 'Email changed', 'Mobile changed', 'Counsellor changed']);
+  const stgLastBy = st => { const c = (db.stageChanges(st.id) || []).find(x => !x.undone && !STG_NOT_STAGE.has(x.what)); return c ? c.by_name : 'somebody'; };
   function stgGuard(req, res, s, m, b) {
     const st = db.studentById(Number(m[1]));
     if (!st || st.role !== 'student') { json(res, 404, { error: 'No such student.' }); return null; }
