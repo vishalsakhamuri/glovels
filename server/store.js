@@ -1918,6 +1918,25 @@ function open(dir) {
       const rows = db.all("SELECT * FROM chats WHERE token > ? ORDER BY last_at desc", '');
       return rows.slice(0, limit || 60);
     },
+    /* Patch 352: the counts on the Website chat page, over EVERY chat (the
+       list shows the newest 60): how many, when each started, and which are
+       waiting — the last message is the visitor's, or one is unread. */
+    chatStats() {
+      const last = {};
+      db.all('SELECT chat_id, sender FROM chat_messages WHERE id IN (SELECT MAX(id) FROM chat_messages GROUP BY chat_id)')
+        .forEach(m => { last[m.chat_id] = m.sender; });
+      const unseen = {};
+      db.all('SELECT chat_id, COUNT(*) n FROM chat_messages WHERE seen_staff = 0 GROUP BY chat_id').forEach(r => { unseen[r.chat_id] = r.n; });
+      return db.all("SELECT id, token, created_at FROM chats WHERE token > ?", '').map(c => ({
+        id: c.id, token: c.token, at: c.created_at, waiting: last[c.id] === 'me' || (unseen[c.id] || 0) > 0,
+      }));
+    },
+    /* Patch 352: lead id -> the chat it came from. */
+    chatLeadMap() {
+      const out = new Map();
+      db.all('SELECT id, lead_id FROM chats WHERE lead_id IS NOT NULL ORDER BY id asc').forEach(c => { if (!out.has(Number(c.lead_id))) out.set(Number(c.lead_id), Number(c.id)); });
+      return out;
+    },
     setChatLead(id, leadId) {
       db.run('UPDATE chats SET lead_id = ? WHERE id = ?', leadId == null ? null : Number(leadId), Number(id));
     },
@@ -3804,7 +3823,9 @@ function open(dir) {
       const chatIds = [], chatFiles = [];
       try {
         db.all('SELECT id FROM enquiries WHERE student_id = ?', sid).forEach(l => {
-          db.all('SELECT id FROM chats WHERE lead_id = ?', Number(l.id)).forEach(c => {
+          /* Patch 352: website chats now keep their lead too — only the
+             WhatsApp and Instagram conversations go with the account, as before. */
+          db.all("SELECT id FROM chats WHERE lead_id = ? AND (token LIKE 'wa:%' OR token LIKE 'ig:%')", Number(l.id)).forEach(c => {
             chatIds.push(Number(c.id));
             db.all('SELECT body FROM chat_messages WHERE chat_id = ?', Number(c.id)).forEach(m => {
               String(m.body || '').replace(/\[\[file:([a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6})\|/g, (x, n) => { chatFiles.push(n); return x; });

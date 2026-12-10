@@ -56,7 +56,7 @@ const OUTCOME = { spoke: 'Spoke', noanswer: 'No answer', wasent: 'WhatsApp sent'
 const CONTACT = new Set(['call', 'whatsapp', 'email', 'meeting']);
 const COMMENTISH = new Set(['comment', 'note']);
 const SOURCE_LABEL = {
-  website: 'Website', blog: 'Blog', chat: 'Chat box', facebook: 'Facebook', instagram: 'Instagram',
+  website: 'Website', blog: 'Blog', chat: 'Website chat', facebook: 'Facebook', instagram: 'Instagram',
   whatsapp: 'WhatsApp', google: 'Google', bing: 'Bing', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X',
   quora: 'Quora', reddit: 'Reddit', phone: 'Phone call', 'walk-in': 'Walk-in', referral: 'Referral', other: 'Other',
   'no-match': 'No match',
@@ -159,6 +159,15 @@ module.exports = function leadbook(x) {
     return '';
   };
 
+  /* Patch 352: lead -> its chat, read once a second at most (a page of 15
+     leads asks 15 times). */
+  let CHATMAP = null, CHATMAP_AT = 0;
+  const chatIdFor = id => {
+    try {
+      if (!CHATMAP || Date.now() - CHATMAP_AT > 1000) { CHATMAP = db.chatLeadMap ? db.chatLeadMap() : new Map(); CHATMAP_AT = Date.now(); }
+      return CHATMAP.get(Number(id)) || null;
+    } catch (err) { return null; }
+  };
   function shape(e, info, people, s, internal) {
     const st = stageOf(e);
     const i = info.get(Number(e.id)) || { last: null, latest: null, contacts: 0 };
@@ -179,6 +188,12 @@ module.exports = function leadbook(x) {
       /* Patch 266, kept: how they reached us, and for an account made on the
          site what its profile says they are after; and how often they came back. */
       how: e.consent === 'chat' ? 'chat' : e.consent === 'signup' ? 'signup' : 'form',
+      /* Patch 352 (owner, 10 Dec): "Form" only for an enquiry somebody filled
+         in on the website (consent 'yes' — the form's tick box). Not a lead
+         staff logged ('staff'), a chat, WhatsApp, Instagram or a sign-up. */
+      form: ['yes', 'apply'].includes(String(e.consent || '')),
+      /* …and the website chat a lead came from, to open it. */
+      chatId: chatIdFor(e.id),
       wants: e.student_id && e.consent === 'signup' ? profileLine(e.student_id) : '',
       returns: Number(e.returns || 0),
       source: e.source || 'website', sourceLabel: SOURCE_LABEL[e.source || 'website'] || String(e.source || 'Website'),

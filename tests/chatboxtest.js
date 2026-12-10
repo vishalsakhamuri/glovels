@@ -128,15 +128,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     (await s.textContent('#chatThread')).length + ' vs ' + staffBefore);
 
   /* ------------------------------------------------- it is a lead as well */
-  await s.click('.tab[data-t="enq"]');
-  await s.waitForTimeout(1200);
-  const enqText = await s.textContent('#enqRows');
-  check('the chat is in the enquiry book too, readable, not just counted',
-    enqText.includes('Priya Reddy') && enqText.includes('9876543210'),
-    enqText.replace(/\s+/g, ' ').slice(0, 120));
-  check('and it says it came from the chat', /Chat/.test(enqText));
-  await s.click('.tab[data-t="live"]');
-  await s.waitForTimeout(400);
+  /* Patch 352: the lead is in the Leads book, and the chat links to it. */
+  const lk = await s.$('#chatPane .wc-lead');
+  const lkText = lk ? await lk.textContent() : '';
+  check('the chat is a lead as well — "Linked to lead GLV-E-…"', /^Linked to lead GLV-E-\d+/.test(lkText), lkText);
+  const lid = lk ? Number(new URL(await lk.getAttribute('href'), BASE).searchParams.get('lead')) : 0;
+  const hist = lid ? await (await staff.request.get(BASE + '/api/staff/lead/' + lid + '/history')).json() : {};
+  check('and the lead has their name and number, source "Website chat", and the way back',
+    !!hist.lead && hist.lead.name === 'Priya Reddy' && /9876543210/.test(hist.lead.phone) && hist.lead.sourceLabel === 'Website chat' && !!hist.lead.chatId,
+    JSON.stringify(hist.lead && { n: hist.lead.name, p: hist.lead.phone, s: hist.lead.sourceLabel, c: hist.lead.chatId }));
   await s.click('#chatList [data-chat]');
   await s.waitForSelector('#chatBox', { timeout: 8000 });
 

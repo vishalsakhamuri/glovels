@@ -948,7 +948,10 @@ select.assign.none:hover{border-color:#a5342b}
          is a card now: who and how to reach them on the left, what they said
          in the middle (clamped, so nothing can widen anything), and how and
          when on the right. The palette is the page's own. */
-      .wc-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+      .wc-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+      /* Patch 352: the chat's lead, and the one way to the Leads book. */
+      .wc-lead{display:inline-flex;align-items:center;gap:5px;margin:6px 0 0;padding:5px 10px;border-radius:999px;background:#eaf1fb;color:#13385c;font:700 12px/1.3 var(--sans);text-decoration:none}
+      .wc-lead:hover{background:#dbe7f7}.wc-book-link{white-space:nowrap}
       .wc-kpi{position:relative;display:flex;gap:13px;align-items:center;background:var(--paper);
         border:1px solid var(--line);border-radius:var(--r-lg);padding:15px 16px;box-shadow:var(--sh-1);
         overflow:hidden;min-width:0}
@@ -1161,7 +1164,7 @@ select.assign.none:hover{border-color:#a5342b}
         body.wc-open .wc-note{display:none}
       }
       @media (max-width:1100px){
-        .wc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .wc-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
         .wc-book tr.enq{grid-template-columns:minmax(0,1fr) auto}
         .wc-book td.c-msg{grid-column:1 / -1;grid-row:2}
       }
@@ -1187,31 +1190,19 @@ select.assign.none:hover{border-color:#a5342b}
       <div class="wc-kpi k-today"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg></div>
         <div><b id="kToday">&mdash;</b><span>Started today</span></div></div>
       <div class="wc-kpi k-all"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></div>
-        <div><b id="kAll">&mdash;</b><span>Conversations in all</span></div></div>
-      <div class="wc-kpi k-enq"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg></div>
-        <div><b id="kEnq">&mdash;</b><span>Enquiries in the book</span></div></div>
+        <div><b id="kAll">&mdash;</b><span>All chats</span></div></div>
     </div>
 
+    <!-- Patch 352 (owner, 10 Dec): website chats only. The Leads book has its
+         own page; this one links to it and lists nothing from it. -->
     <div class="wc-bar">
-      <div class="tabs">
-        <button class="tab" data-t="live" aria-selected="true">Chats
-          <span class="n" id="nChat">0</span></button>
-        <button class="tab" data-t="enq" aria-selected="false">Enquiry forms
-          <span class="n" id="nEnq">0</span></button>
-      </div>
       <label class="wc-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
           aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" id="wcSearch" placeholder="Search name, phone, email, enquiry no., message&hellip;"
-          aria-label="Search conversations and enquiries" autocomplete="off">
+        <input type="search" id="wcSearch" placeholder="Search name, phone, email, lead no., message&hellip;"
+          aria-label="Search chats" autocomplete="off">
       </label>
-    </div>
-    <div class="wc-chips" role="group" aria-label="Quick filters">
-      <button type="button" class="wc-chip" data-f="all" aria-pressed="true">All <i data-n="all">0</i></button>
-      <button type="button" class="wc-chip c-wait" data-f="wait" aria-pressed="false">Waiting <i data-n="wait">0</i></button>
-      <button type="button" class="wc-chip" data-f="today" aria-pressed="false">Today <i data-n="today">0</i></button>
-      <button type="button" class="wc-chip" data-f="form" aria-pressed="false">Forms <i data-n="form">0</i></button>
-      <button type="button" class="wc-chip" data-f="chat" aria-pressed="false">Chats <i data-n="chat">0</i></button>
+      <a class="btn btn-ghost btn-sm wc-book-link" href="leads.html">Open the Leads book</a>
     </div>
 
     <section class="pane active" id="t-live">
@@ -1233,36 +1224,11 @@ select.assign.none:hover{border-color:#a5342b}
           <div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg></div>
           <b>Pick a conversation</b>
           <p>These come from the chat box on the website, from people who have not made an account.
-          Every one of them left a name and a number, and every one is in the enquiries book too
-          &mdash; so a chat nobody gets to in time is still a lead somebody can call.</p>
+          A chat where the visitor left a name and a number is a lead in the Leads book as well
+          (source &ldquo;Website chat&rdquo;) &mdash; so a chat nobody gets to in time is still a lead somebody can call.</p>
         </div>
       </div>
     </div>
-    </section>
-
-    <!-- ------------------------------------------------------- the forms -->
-    <section class="pane" id="t-enq">
-      <div class="p-card" style="margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;
-        align-items:center">
-        <div style="flex:1;min-width:220px">
-          <b style="display:block;font:700 13.4px/1.45 var(--sans);color:var(--navy-900)">
-            These are also in the Leads book, with everything else</b>
-          <span style="font-size:12.3px;color:var(--muted);line-height:1.6">
-            Facebook, WhatsApp, Google, the blog and the chats, in one list — with who
-            owns each one, how many times we have followed up, and why the ones that did
-            not convert did not convert.</span>
-        </div>
-        <a class="btn btn-primary btn-sm" href="leads.html">Open the Leads book</a>
-      </div>
-      <table class="wc-book">
-        <thead><tr><th>Who and how to reach them</th><th>What they said</th>
-          <th>How, where from and when</th></tr></thead>
-        <tbody id="enqRows"></tbody>
-      </table>
-      <p style="margin:12px 0 0;font-size:12.2px;color:var(--muted);line-height:1.6">
-        Every enquiry form on the website lands here, and so does everyone who starts a chat.
-        This list is the reason the forms exist &mdash; before it, the operations site showed
-        how many there were and no way to read one.</p>
     </section>
 
   </main>
@@ -1839,7 +1805,9 @@ async function bell(me) {
 })();
 
 
-let CHATS = [], ENQS = [], openId = null, FILTER = 'all', QUERY = '';
+/* Patch 352: chats only — the Leads book is not loaded here. COUNTS are the
+   server's, over every chat (the list holds the newest 60). */
+let CHATS = [], COUNTS = null, STARTED = [], openId = null, QUERY = '';
 
 const fmtWhen = iso => {
   if (!iso) return '';
@@ -1920,9 +1888,6 @@ const pageLabel = raw => {
 const SOURCE_NAMES = { google: 'Google', facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp',
   blog: 'Blog', 'no-match': 'No match found', linkedin: 'LinkedIn', youtube: 'YouTube', other: 'Elsewhere' };
 
-const howOf = e => /^Call booked for/.test(e.note || '') ? 'book' : (e.how === 'chat' ? 'chat' : 'form');
-const HOW_LABEL = { form: 'Form', chat: 'Chat', book: 'Booking' };
-
 /* "Needs a reply" is the last message being theirs, not the status flag: a
    conversation somebody marked done and the visitor then wrote into again is
    exactly the one that must not disappear off this list. */
@@ -1930,40 +1895,17 @@ const needsReply = c => c.lastFrom === 'me' || c.unseen > 0;
 const hay = parts => parts.map(x => String(x || '')).join(' \u0001 ').toLowerCase();
 const matches = text => !QUERY || QUERY.split(/\s+/).every(w => text.includes(w));
 const chatMatch = c => matches(hay([c.name, c.phone, c.email, c.preview, c.ref, String(c.ref || '').replace(/\D/g, '').replace(/^0+/, '')]));
-const enqMatch = e => matches(hay([e.ref, String(e.ref || '').replace(/\D/g, '').replace(/^0+/, ''), e.name, e.phone, e.email, e.note, e.destination, e.destinationName,
-  e.page, pageLabel(e.page), e.owner, e.campaign, HOW_LABEL[howOf(e)]]));
-/* The quick filters, one rule per chip. Waiting is a chat whose last word is
-   the visitor's, or an enquiry nobody has touched yet. */
-const chatPass = (c, f) => f === 'all' || f === 'chat' || (f === 'wait' && needsReply(c))
-  || (f === 'today' && isToday(c.at));
-const enqPass = (e, f) => f === 'all' || (f === 'wait' && (e.status || 'new') === 'new')
-  || (f === 'today' && isToday(e.at)) || (f === 'form' && howOf(e) !== 'chat')
-  || (f === 'chat' && howOf(e) === 'chat');
-const currentTab = () => (($('.tab[aria-selected="true"]') || {}).dataset || {}).t || 'live';
-
-function paintChips() {
-  const enq = currentTab() === 'enq';
-  ['all', 'wait', 'today', 'form', 'chat'].forEach(f => {
-    const n = enq ? ENQS.filter(e => enqMatch(e) && enqPass(e, f)).length
-      : (f === 'form' ? ENQS.filter(e => enqMatch(e) && enqPass(e, 'form')).length
-        : CHATS.filter(c => chatMatch(c) && chatPass(c, f)).length);
-    const i = $('.wc-chip i[data-n="' + f + '"]');
-    if (i) { i.textContent = n; i.classList.toggle('on', f === 'wait' && n > 0); }
-  });
-  $$('.wc-chip[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === FILTER)));
-}
-
 function paintList() {
   const onlyOpen = $('#onlyOpen').checked;
   const waiting = CHATS.filter(needsReply).length;
-  $('#kOpen').textContent = waiting;
-  $('#kOpenTile').classList.toggle('hot', waiting > 0);
-  $('#kAll').textContent = CHATS.length;
-  $('#nChat').textContent = CHATS.length;
-  $('#kToday').textContent = CHATS.filter(c => isToday(c.at)).length;
+  /* Patch 352: every count is chats, all of them — not the Leads book. */
+  const waitingAll = COUNTS ? COUNTS.waiting : waiting;
+  $('#kOpen').textContent = waitingAll;
+  $('#kOpenTile').classList.toggle('hot', waitingAll > 0);
+  $('#kAll').textContent = COUNTS ? COUNTS.all : CHATS.length;
+  $('#kToday').textContent = (STARTED.length ? STARTED : CHATS.map(c => c.at)).filter(isToday).length;
 
-  const f = FILTER === 'form' ? 'all' : FILTER;
-  const list = CHATS.filter(c => (!onlyOpen || needsReply(c)) && chatPass(c, f) && chatMatch(c));
+  const list = CHATS.filter(c => (!onlyOpen || needsReply(c)) && chatMatch(c));
 
   $('#chatList').innerHTML = list.map(c => {
     const wait = needsReply(c);
@@ -1977,10 +1919,9 @@ function paintList() {
       '</span></li>';
   }).join('')
     || '<li style="padding:22px 15px;color:var(--muted);font-size:12.8px;cursor:default;display:block">' +
-       (QUERY || f !== 'all' ? 'Nothing matches that search or filter.'
+       (QUERY ? 'Nothing matches that search.'
          : onlyOpen ? 'Nothing waiting. Untick the box to see the rest.'
                     : 'No conversations yet.') + '</li>';
-  paintChips();
 }
 
 const ICONS = {
@@ -2036,13 +1977,15 @@ function paintChat(c) {
   const hadFocus = oldBox && document.activeElement === oldBox;
   const touch = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
 
-  const sub = [c.phone || c.email || '', c.ref || ''].filter(Boolean).join(' · ');
+  const sub = [c.phone || c.email || '', c.leadId ? '' : (c.ref || '')].filter(Boolean).join(' · ');
   $('#chatPane').innerHTML =
       '<div class="wc-head2">' +
         '<button type="button" class="wc-ib wc-back" data-chatback aria-label="Back to the list">' + ICONS.back + '</button>' +
         avatar(c.name) +
         '<div class="who"><b>' + esc(c.name) + '</b>' +
-          '<small>' + chanTag(c) + ' ' + esc(sub) + (waiting ? ' · <span style="color:#b9771a;font-weight:700">needs a reply</span>' : '') + '</small></div>' +
+          '<small>' + chanTag(c) + ' ' + esc(sub) + (waiting ? ' · <span style="color:#b9771a;font-weight:700">needs a reply</span>' : '') + '</small>' +
+          /* Patch 352: the lead this chat became, one click away. */
+          (c.leadId && c.ref ? '<a class="wc-lead" href="leads.html?lead=' + Number(c.leadId) + '" title="Open this lead in the Leads book">Linked to lead ' + esc(c.ref) + '</a>' : '') + '</div>' +
         (c.phone ? '<a class="wc-ib" href="' + esc(telHref(c.phone)) + '" aria-label="Call ' + esc(c.name) + '" title="Call">' + ICONS.call + '</a>' : '') +
         '<div class="wc-menu"><button type="button" class="wc-ib" data-chatmenu aria-label="More" aria-expanded="false">' + ICONS.more + '</button>' +
           '<div class="wc-pop" hidden>' +
@@ -2144,6 +2087,8 @@ async function openChat(id) {
 async function loadList() {
   const r = await api('GET', '/api/staff/chats');
   CHATS = r.chats;
+  COUNTS = r.counts || null;
+  STARTED = Array.isArray(r.started) ? r.started : [];
   paintList();
 }
 
@@ -2165,23 +2110,6 @@ document.addEventListener('click', async e => {
     return;
   }
 
-  const more = e.target.closest('.wc-more');
-  if (more) {
-    const tr = more.closest('tr');
-    const open = !tr.classList.contains('open');
-    tr.classList.toggle('open', open);
-    more.textContent = open ? 'Show less' : 'Show more';
-    more.setAttribute('aria-expanded', String(open));
-    return;
-  }
-
-  const chip = e.target.closest('.wc-chip[data-f]');
-  if (chip) {
-    FILTER = chip.dataset.f;
-    /* Forms only live on the enquiry tab, so asking for them goes there. */
-    if (FILTER === 'form' && currentTab() !== 'enq') showTab('enq');
-    paintList(); paintEnquiries();
-  }
 });
 
 document.addEventListener('change', e => {
@@ -2194,7 +2122,7 @@ document.addEventListener('input', e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     QUERY = e.target.value.trim().toLowerCase();
-    paintList(); paintEnquiries();
+    paintList();
   }, 120);
 });
 
@@ -2229,102 +2157,12 @@ document.addEventListener('keydown', e => {
 connectLive({
   chat: async () => {
     await loadList();
-    /* A chat is written into the enquiries book too, so the count on the tab
-       goes stale the moment one arrives unless it is read again here. */
-    loadEnquiries();
     if (openId) {
       const r = await api('GET', '/api/staff/chat/' + openId);
       paintChat(r.chat);
     }
   },
 });
-
-function enqRow(e) {
-  const how = howOf(e);
-  const note = String(e.note || '');
-  const src = e.source && !/^(website|chat)$/.test(e.source)
-    ? '<span class="wc-src" title="' + esc(e.campaign ? e.source + ' · ' + e.campaign : e.source) + '">' +
-      esc(SOURCE_NAMES[e.source] || e.source) + '</span>' : '';
-  const page = e.page
-    ? '<span class="wc-src" title="' + esc(e.page) + '">' + esc(pageLabel(e.page)) + '</span>' : '';
-  return '<tr class="enq' + ((e.status || 'new') === 'new' ? ' is-new' : '') + '">' +
-    '<td class="c-who"><div class="wc-who">' + avatar(e.name) + '<div>' +
-      '<b class="wc-name">' + esc(e.name || 'no name') + '</b>' +
-      destChip(e.destination, e.destinationName) +
-      /* WHOSE LEAD THIS IS. This list shows every enquiry in the building,
-         which is the office's decision — the desk answers whoever writes in.
-         But it said nothing about ownership, so two counsellors could ring
-         the same person on the same afternoon and neither would know. */
-      (e.owner && !e.mine ? ' <span class="wc-owner">' + esc(e.owner) + '’s lead</span>' : '') +
-      '<div class="wc-pills">' + (pills(e.phone, e.email)
-        || '<span style="font-size:12px;color:var(--muted)">nothing given</span>') + '</div>' +
-    '</div></div></td>' +
-    '<td class="c-msg"><span class="wc-lab">What they said</span>' +
-      (note ? '<p class="wc-msg">' + esc(note) + '</p>' +
-        (note.length > 120 || (note.match(/\n/g) || []).length > 2
-          ? '<button type="button" class="wc-more" aria-expanded="false">Show more</button>' : '')
-        : '<p class="wc-msg none">' + (how === 'chat'
-            ? 'Started a chat on the website — read it on the Chats tab.'
-            : 'No message — just their details.') + '</p>') +
-    '</td>' +
-    '<td class="c-meta"><div class="wc-meta">' +
-      '<span class="wc-how h-' + how + '">' + HOW_LABEL[how] + '</span>' +
-      whenTag(e.at) + page + src +
-    '</div></td>' +
-  '</tr>';
-}
-
-function paintEnquiries() {
-  const list = ENQS.filter(e => enqPass(e, FILTER) && enqMatch(e));
-  $('#enqRows').innerHTML = list.map(enqRow).join('')
-    || '<tr class="none"><td><span class="wc-empty">' +
-       (ENQS.length ? 'Nothing matches that search or filter.' : 'Nothing yet.') + '</span></td></tr>';
-  paintChips();
-  fitMore();
-}
-
-/* "Show more" only where the three lines actually cut something off. Measured
-   after painting; a hidden tab measures zero, so it is checked again when the
-   tab is opened. */
-function fitMore() {
-  requestAnimationFrame(() => $$('#enqRows tr.enq:not(.open) .wc-msg + .wc-more').forEach(b => {
-    const m = b.previousElementSibling;
-    if (m.clientHeight > 0) b.hidden = m.scrollHeight <= m.clientHeight + 2;
-  }));
-}
-
-async function loadEnquiries() {
-  const r = await api('GET', '/api/staff/enquiries');
-  ENQS = r.enquiries || [];
-  $('#nEnq').textContent = ENQS.length;
-  $('#kEnq').textContent = ENQS.length;
-  paintEnquiries();
-}
-
-function showTab(t) {
-  $$('.tab[data-t]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.t === t)));
-  $$('.pane').forEach(x => x.classList.toggle('active', x.id === 't-' + t));
-  /* Forms has no meaning on the chats tab, so leaving the enquiries goes back to All. */
-  if (t === 'live' && FILTER === 'form') FILTER = 'all';
-  paintList(); paintEnquiries();
-}
-window.addEventListener('resize', () => fitMore());
-
-document.addEventListener('click', e => {
-  const t = e.target.closest('.tab[data-t]');
-  if (!t) return;
-  showTab(t.dataset.t);
-});
-
-/* Arriving from the Enquiries counter on the Organisation screen. The hash is
-   how one screen hands off to a tab on another without inventing a router. */
-if (location.hash === '#enquiries') {
-  const tab = $('.tab[data-t="enq"]');
-  if (tab) {
-    $$('.tab[data-t]').forEach(x => x.setAttribute('aria-selected', String(x === tab)));
-    $$('.pane').forEach(x => x.classList.toggle('active', x.id === 't-enq'));
-  }
-}
 
 /* The relative times ("3 min ago") are kept honest while the screen sits open. */
 setInterval(() => { $$('time.wc-when[datetime]').forEach(t => { t.textContent = ago(t.getAttribute('datetime')); }); }, 60000);
@@ -2334,7 +2172,15 @@ setInterval(() => { $$('time.wc-when[datetime]').forEach(t => { t.textContent = 
    cannot open OFF the menu. This page called its own loaders straight and
    skipped it, so a counsellor on Website chat saw "— / —" and the
    administrator's seven-item menu. */
-staffBoot(async () => { await Promise.all([loadList(), loadEnquiries()]); });
+staffBoot(async () => {
+  await loadList();
+  /* Patch 352: "Open the chat" on a lead in the Leads book lands here. */
+  const want = Number(new URLSearchParams(location.search).get('chat') || 0);
+  if (want) {
+    try { await openChat(want); }
+    catch (e) { openId = null; closeChatView(); toast('That chat could not be opened — it may have been removed.', 'bad'); }
+  }
+});
 
 
 /* Opened by double-clicking rather than through start.command. The portal has

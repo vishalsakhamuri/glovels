@@ -55,6 +55,7 @@
     '.lbic:hover{border-color:#13385c}.lbic svg{width:13px;height:13px}.lbic.wa{color:#14803c}',
     '.lbsrc{display:inline-block;padding:2px 9px;border-radius:999px;font:700 11.4px/1.6 var(--sans,inherit);background:#eef2f6;color:#33465a;white-space:nowrap}',
     '.lbsrc.website{background:#eaf1fb;color:#13385c}.lbsrc.chat{background:#e6f3f6;color:#0f5e6e}.lbsrc.blog{background:#f1ecfb;color:#4b2e83}',
+    '.lbform{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;border:1px solid #c9d6e8;background:#fff;color:#13385c;font:700 10.5px/1.6 var(--sans,inherit);white-space:nowrap;vertical-align:middle}',
     '.lbsrc.facebook{background:#e8eefc;color:#1d3f94}.lbsrc.whatsapp{background:#e6f6ec;color:#14603a}.lbsrc.google{background:#fdf2e3;color:#8a5a0b}',
     '.lbsrc.phone{background:#f0f0f2;color:#3d3d46}.lbsrc.instagram{background:#fdecf3;color:#a1246c}',
     '.lbstage{display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 10px;border-radius:999px;border:1px solid transparent;cursor:pointer;font:700 12px/1.3 var(--sans,inherit);white-space:nowrap;background:#eef2f6;color:#33465a}',
@@ -354,12 +355,18 @@
       + '<span class="l1">Next: ' + esc(l.next.what) + ' · <span class="' + (l.next.late >= 0 ? 'late' : '') + '">' + esc(dueWords(l.next)) + '</span></span>'
       + log + '</div>';
   }
+  /* Patch 352: the source, and "Form" beside it only for an enquiry filled in
+     on a website form — never a lead somebody logged by hand. */
+  function srcTag(l) {
+    return '<span class="lbsrc ' + esc(String(l.source).replace(/[^a-z]/g, '')) + '">' + esc(l.sourceLabel) + '</span>'
+      + (l.form ? ' <span class="lbform" title="Filled in on a form on the website">Form</span>' : '');
+  }
   function rowHtml(l) {
     var on = S.sel.has(l.id);
     return '<tr data-row="' + l.id + '"' + (on ? ' class="sel"' : '') + '>'
       + '<td><input type="checkbox" data-pick="' + l.id + '"' + (on ? ' checked' : '') + ' aria-label="Select ' + esc(titleOf(l)) + '"></td>'
       + '<td>' + leadCell(l) + '</td>'
-      + '<td><span class="lbsrc ' + esc(String(l.source).replace(/[^a-z]/g, '')) + '">' + esc(l.sourceLabel) + '</span></td>'
+      + '<td>' + srcTag(l) + '</td>'
       + '<td>' + stagePill(l) + '</td>'
       + '<td>' + commentCell(l) + '</td>'
       + '<td>' + ownerCell(l) + '</td>'
@@ -916,7 +923,7 @@
       var a = l.archived || {};
       return '<tr data-row="' + l.id + '"><td><div class="lbwho-t"><button type="button" class="lbname" data-open="' + l.id + '">' + esc(titleOf(l)) + '</button><span class="lbref">' + esc(l.ref) + '</span>'
         + (l.enquiry ? '<span class="lbenq" data-own-words>' + esc(l.enquiry) + '</span>' : '') + '</div></td>'
-        + '<td><span class="lbsrc ' + esc(String(l.source).replace(/[^a-z]/g, '')) + '">' + esc(l.sourceLabel) + '</span></td>'
+        + '<td>' + srcTag(l) + '</td>'
         + '<td>' + (a.reason === 'dup' && a.dupOf
           ? 'Duplicate <button type="button" class="lblink" style="margin:0" data-open="' + a.dupOf + '">of ' + esc(a.dupRef) + '</button> — history merged'
           : esc(a.label)) + '</td>'
@@ -978,12 +985,14 @@
     p.innerHTML = '<button type="button" class="x" data-pclose aria-label="Close">×</button>'
       + '<div class="hd"><h3>' + esc(titleOf(l)) + '</h3>'
       + '<div class="lbmeta"><span><b>' + esc(l.ref) + '</b></span>' + (l.phone ? '<span>' + esc(l.phone) + '</span>' : '') + (l.email ? '<span>' + esc(l.email) + '</span>' : '')
-      + '<span><span class="lbsrc ' + esc(String(l.source).replace(/[^a-z]/g, '')) + '">' + esc(l.sourceLabel) + '</span></span>'
+      + '<span>' + srcTag(l) + '</span>'
       + '<span><span class="lbstage ' + m.color + '" style="cursor:default">' + esc(m.label) + '</span>' + (l.close ? ' ' + esc(l.close.label) : '') + '</span>'
       + '<span>Owner <b>' + esc(l.owner || 'Unassigned') + '</b></span><span>Came in <b>' + esc(fmtDay(l.at)) + '</b></span>'
       + (l.archived ? '<span><b>Archived</b> · ' + esc(l.archived.label) + '</span>' : '') + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
       + (l.phone ? '<a class="btn btn-ghost btn-sm" href="' + esc(telLink(l.phone)) + '">Call</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(l.phone)) + '">WhatsApp</a>' : '')
+      /* Patch 352: back to the website chat this lead came from. */
+      + (l.chatId ? '<a class="btn btn-ghost btn-sm" href="chat.html?chat=' + Number(l.chatId) + '">Open the chat</a>' : '')
       + (l.can && l.can.work && !l.archived && l.stage !== 'converted' && l.stage !== 'lost' ? '<button type="button" class="btn btn-primary btn-sm" data-plog>Log contact</button>' : '')
       + (l.can && l.can.archive && !l.archived ? '<button type="button" class="btn btn-ghost btn-sm" data-parch style="margin-left:auto">Archive…</button>' : '')
       + (l.archived && l.can && l.can.restore ? '<button type="button" class="btn btn-ghost btn-sm" data-restore="' + l.id + '" style="margin-left:auto">Restore</button>' : '')
@@ -1059,7 +1068,7 @@
       + '<div class="lbph-tabs" role="tablist"><button type="button" role="tab" data-ph="contact" aria-selected="' + (PH.tab === 'contact') + '">To contact now (' + d.contact.length + ')</button>'
       + '<button type="button" role="tab" data-ph="due" aria-selected="' + (PH.tab === 'due') + '">Follow-ups due (' + d.due.length + ')</button></div>'
       + '<div class="lbph-list">' + (list.map(function (l) {
-        return '<div class="lbcardp" data-card="' + l.id + '"><div class="t"><button type="button" class="lbname" data-open="' + l.id + '" style="font-size:15px">' + esc(titleOf(l)) + '</button><span class="lbsrc ' + esc(String(l.source).replace(/[^a-z]/g, '')) + '">' + esc(l.sourceLabel) + '</span></div>'
+        return '<div class="lbcardp" data-card="' + l.id + '"><div class="t"><button type="button" class="lbname" data-open="' + l.id + '" style="font-size:15px">' + esc(titleOf(l)) + '</button>' + srcTag(l) + '</div>'
           + (l.enquiry ? '<p class="e" data-own-words>' + esc(l.enquiry) + '</p>' : '')
           + '<p class="s">' + esc(phoneStatus(l)) + '</p>'
           + '<div class="acts">' + (l.phone ? '<a href="' + esc(telLink(l.phone)) + '">Call</a><a class="wa" target="_blank" rel="noopener" href="' + esc(waLink(l.phone)) + '">WhatsApp</a>' : '<span></span><span></span>')

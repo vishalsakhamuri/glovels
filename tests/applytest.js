@@ -87,14 +87,10 @@ const check = (n, pass, note) => (pass ? ok : bad).push(n + (note ? ' — ' + no
   const ops = await staff.newPage();
   await ops.goto(BASE + '/chat', { waitUntil: 'domcontentloaded' });
   await ops.waitForTimeout(2200);
-  check('the enquiry book paints without opening a chat first',
-    (await ops.$$('#enqRows tr')).length > 0,
-    (await ops.$$('#enqRows tr')).length + ' rows');
-  await ops.click('.tab[data-t="enq"]');
-  await ops.waitForTimeout(500);
-  check('the Enquiry forms tab opens', await ops.isVisible('#t-enq'));
-  check('and the row shows the university they asked about',
-    (await ops.textContent('#enqRows') || '').includes('Wants to apply:'));
+  /* Patch 352: Website chat lists chats only — the form enquiry is in the
+     Leads book (checked above through the API), not on this page. */
+  check('the Website chat page lists no form enquiries',
+    !(await ops.$('#enqRows')) && !(await ops.textContent('body') || '').includes('Wants to apply:'));
 
   /* ------------------------------------------------- a signed-in student */
   const stu = await browser.newContext();

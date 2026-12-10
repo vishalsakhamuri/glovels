@@ -4084,6 +4084,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     [/(?:^|\.)quora\.com$/i, 'quora'],
     [/(?:^|\.)reddit\.com$/i, 'reddit'],
   ];
+  /* Patch 352: where a chat visitor came from, in words, kept on the lead's campaign. */
+  const SOURCE_WORD = { google: 'Google', facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp', blog: 'Blog',
+    bing: 'Bing', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', quora: 'Quora', reddit: 'Reddit', website: 'Website', other: 'Elsewhere' };
   const SOURCES = new Set(['website', 'blog', 'chat', 'facebook', 'instagram', 'whatsapp',
     'google', 'bing', 'youtube', 'linkedin', 'x', 'quora', 'reddit', 'phone', 'walk-in',
     'referral', 'other',
@@ -4343,9 +4346,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return t ? db.chatByToken(t) : null;
   };
 
+  /* Patch 352: the office's copy of a chat also says which lead it is
+     (the visitor's copy carries only the reference). */
+  const staffChat = c => { const o = chatShape(c); try { const l = linkedLead(c); o.leadId = l ? Number(l.id) : null; } catch (e) { o.leadId = null; } return o; };
   const chatShape = c => ({
     id: c.id, name: c.name, phone: c.phone, email: c.email,
-    ref: (() => { try { const l = leadForChat(c); return l ? enqRef(l.id) : ''; } catch (e) { return ''; } })(),
+    ref: (() => { try { const l = linkedLead(c); return l ? enqRef(l.id) : ''; } catch (e) { return ''; } })(),
     status: c.status, at: c.created_at, lastAt: c.last_at, channel: String(c.token || '').indexOf('wa:') === 0 ? 'whatsapp' : String(c.token || '').indexOf('ig:') === 0 ? 'instagram' : 'site',
     messages: db.chatMessages(c.id).map(m => ({
       who: m.sender, t: m.body, name: m.who, at: m.created_at,
@@ -4581,13 +4587,19 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
        nobody has to remember to look in two places for the same person. */
     let chatLead = null;
     try {
+      /* Patch 352 (owner, 10 Dec): the lead's source is "Website chat"; where
+         the visitor came from before the chat (Google, an ad) stays on it as
+         the campaign, so it is not lost. */
       const from = sourceOf(req, { consent: 'chat', referrer: b.referrer });
       chatLead = db.fileEnquiry({
         name, phone, email,
         destination: '', consent: 'chat', sourcePage: String(b.page || '').slice(0, 200),
-        source: from.source, campaign: from.campaign,
+        source: 'chat', campaign: from.source !== 'chat' ? [SOURCE_WORD[from.source] || from.source, from.campaign].filter(Boolean).join(' · ').slice(0, 90) : from.campaign,
         referrer: String(req.headers.referer || '').slice(0, 200),
       });
+      /* …and the chat keeps which lead it is, for good (patch 352): "Linked to
+         lead GLV-E-…" on the chat, and the way back from the lead. */
+      if (chatLead && chatLead.id) db.setChatLead(c.id, chatLead.id);
     } catch (e) { /* a lead that could not be filed must not lose the chat */ }
 
     live.toAllStaff('chat', { id: c.id, name: c.name, at: c.created_at, kind: 'started' });
@@ -13073,13 +13085,20 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
   route('GET', '/api/staff/chats', caseworkOnly(async (req, res) => {
     const unseen = db.unseenChats();
+    /* Patch 352: the page's counts are over every chat, not the 60 listed —
+       and only chats: nothing from the Leads book is counted here. */
+    const st = db.chatStats();
     return json(res, 200, {
+      counts: { all: st.length, waiting: st.filter(x => x.waiting).length },
+      /* Only the last two days: enough for "today" in any time zone. */
+      started: st.map(x => x.at).filter(a => Date.now() - (Date.parse(a) || 0) < 2 * 864e5),
       chats: db.chats(60).map(c => {
         const msgs = db.chatMessages(c.id);
         const last = msgs[msgs.length - 1];
+        const lead = (() => { try { return linkedLead(c); } catch (e) { return null; } })();
         return {
           id: c.id, name: c.name, phone: c.phone, email: c.email,
-          ref: (() => { try { const l = leadForChat(c); return l ? enqRef(l.id) : ''; } catch (e) { return ''; } })(),
+          ref: lead ? enqRef(lead.id) : '', leadId: lead ? Number(lead.id) : null,
           status: c.status, at: c.created_at, lastAt: c.last_at,
           page: c.page, messages: msgs.length, channel: isWaChat(c) ? 'whatsapp' : isIgChat(c) ? 'instagram' : 'site',
           unseen: unseen[c.id] || 0,
@@ -13415,6 +13434,46 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     try { LW.responded(row, who, how); } catch (e) { /* the note is saved either way */ }
   }
   /* The open lead a website chat filed: same phone (last ten) or email. */
+  /* Patch 352: THE lead a chat is linked to — the one it filed (any stage:
+     a converted lead is still where it came from), else, for an older chat,
+     the open lead with its number or email. */
+  function linkedLead(c) {
+    if (!c) return null;
+    if (c.lead_id) {
+      let own = db.enquiryById(Number(c.lead_id));
+      /* A lead archived as a duplicate points to the one that was kept. */
+      for (let hop = 0; own && own.dup_of && String(own.archived_at || '') && hop < 5; hop++) {
+        const kept = db.enquiryById(Number(own.dup_of)); if (!kept) break; own = kept;
+      }
+      if (own) return own;
+    }
+    return leadForChat(c);
+  }
+  /* Patch 352, once: an older website chat filed its lead without keeping
+     which one. Link it to the chat lead with its number or email filed
+     closest in time to the chat (within a day), so the link works both ways. */
+  try {
+    if (!db.content('chatLeadsLinked352')) {
+      /* Indexed once by number and by email, then looked up per chat. */
+      const byKey = new Map();
+      const put = (k, e) => { if (!k) return; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); };
+      db.allEnquiries().filter(e => String(e.consent || '') === 'chat').forEach(e => {
+        const d = String(e.phone || '').replace(/\D/g, '').slice(-10);
+        put(d.length === 10 ? 'p' + d : '', e); put(String(e.email || '').trim() ? 'm' + String(e.email).trim().toLowerCase() : '', e);
+      });
+      let n = 0;
+      db.chats(100000).filter(c => !c.lead_id && !/^(wa|ig):/.test(String(c.token || ''))).forEach(c => {
+        const d = String(c.phone || '').replace(/\D/g, '').slice(-10), m = String(c.email || '').trim().toLowerCase();
+        const t = Date.parse(c.created_at) || 0;
+        const cands = [].concat(d.length === 10 ? (byKey.get('p' + d) || []) : [], m ? (byKey.get('m' + m) || []) : []);
+        const hit = cands.map(e => ({ e, gap: Math.abs((Date.parse(e.created_at) || 0) - t) })).filter(x => x.gap <= 864e5)
+          .sort((a, b) => a.gap - b.gap)[0];
+        if (hit) { db.setChatLead(c.id, hit.e.id); n++; }
+      });
+      db.setContent('chatLeadsLinked352', { at: new Date().toISOString(), linked: n }, 'system');
+    }
+  } catch (e) { /* the links are a convenience; the chats and leads stand */ }
+
   function leadForChat(c) {
     if (!c) return null;
     /* Patch 325: the lead this conversation filed, while it is still open —
@@ -14166,7 +14225,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const c = db.chatById(Number(m[1]));
     if (!c) return json(res, 404, { error: 'No such chat' });
     db.markChatSeen(c.id);
-    return json(res, 200, { chat: chatShape(c) });
+    return json(res, 200, { chat: staffChat(c) });
   }));
 
   /* Patch 333: a file from the office on the direct WhatsApp number. */
@@ -14187,7 +14246,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     db.addChatMessage(c.id, 'them', ((caption ? caption + '\n' : '') + waFileMark(n, mime, f.filename)).slice(0, 2000), s.name);
     live.toAllStaff('chat', { id: c.id, kind: 'replied', at: new Date().toISOString() });
     db.log(s.name, 'sent a file on WhatsApp', c.name + ' \u00b7 ' + f.filename);
-    return json(res, 200, { chat: chatShape(db.chatById(c.id)) });
+    return json(res, 200, { chat: staffChat(db.chatById(c.id)) });
   }));
   /* Patch 333: after 24 hours of silence only an approved message may go. */
   route('POST', /^\/api\/staff\/chat\/(\d+)\/followup$/, caseworkOnly(async (req, res, s, m) => {
@@ -14202,7 +14261,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     db.addChatMessage(c.id, 'them', '[Follow-up sent \u2014 approved message \u201c' + fu.name + '\u201d]', s.name);
     live.toAllStaff('chat', { id: c.id, kind: 'replied', at: new Date().toISOString() });
     db.log(s.name, 'sent a WhatsApp follow-up', c.name);
-    return json(res, 200, { chat: chatShape(db.chatById(c.id)) });
+    return json(res, 200, { chat: staffChat(db.chatById(c.id)) });
   }));
   /* Patch 333: the files on WhatsApp chats, for the office only. */
   route('GET', /^\/api\/staff\/wa-file\/([a-z0-9]+-[a-f0-9]{12}\.[a-z0-9]{1,6})$/, caseworkOnly(async (req, res, s, m) => {
@@ -14267,7 +14326,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         leadResponded(row, s.name, isWaChat(c) ? 'whatsapp' : 'chat');
       }
     } catch (e) { /* the reply went; the book catches up on the next one */ }
-    return json(res, 200, { chat: chatShape(db.chatById(c.id)) });
+    return json(res, 200, { chat: staffChat(db.chatById(c.id)) });
   }));
 
   route('POST', /^\/api\/staff\/chat\/(\d+)\/close$/, caseworkOnly(async (req, res, s, m) => {

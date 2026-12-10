@@ -99,9 +99,10 @@ const watch = (page, errs) => {
   await s.goto(BASE + '/chat', { waitUntil: 'domcontentloaded' });
   await s.waitForTimeout(2500);
 
-  await s.goto(BASE + '/chat#enquiries', { waitUntil: 'domcontentloaded' });
-  await s.waitForTimeout(2200);
-  const book = await s.textContent('#enqRows');
+  /* Patch 352: the enquiry is in the Leads book (read here through its API);
+     the Website chat page lists chats only. */
+  const bookJ = await (await staff.request.get(BASE + '/api/staff/enquiries')).json();
+  const book = JSON.stringify((bookJ.enquiries || []).map(e => [e.name, e.phone, e.note, e.destination, e.destinationName]));
   check('the enquiry is a lead in the office within seconds',
     book.includes(VISITOR.name) && book.includes(VISITOR.phone),
     book.slice(0, 120));
