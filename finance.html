@@ -356,7 +356,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
         '<tr style="font-weight:800"><td>Year ' + esc(B.yearLabel) + '</td><td class="r">' + money(t.sales) + '</td><td class="r">' + money(t.otherIncome) + '</td><td class="r">' + money(t.people) + '</td><td class="r">' + money(t.office) + '</td><td class="r">' + money(t.students) + '</td><td class="r">' + money(t.profit) + '</td><td class="r">' + money(t.salesTax) + '</td><td class="r">' + money(t.costsTax) + '</td><td class="r">' + money(t.taxPaid) + '</td></tr>' +
         '</tbody></table></div></div>' +
       '<div class="card"><h2>Where the money went</h2><p class="sub">Every kind you have named in this year.</p>' +
-        (B.kinds.length ? '<table><thead><tr><th>Kind</th><th>Counts as</th><th class="r">Amount</th></tr></thead><tbody>' + B.kinds.map(function (k) { return '<tr><td>' + esc(k.label) + '</td><td class="muted">' + (k.pl === 'cost' ? 'Cost' + (k.group ? ' · ' + esc(k.group) : '') : k.pl === 'income' ? 'Income' : k.pl === 'income-back' ? 'Less sales' : k.pl === 'cost-back' ? 'Less cost' : k.group === 'Tax' ? 'Tax' : 'Not profit or loss') + '</td><td class="r">' + money(k.amount) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing named yet.</p>') +
+        (B.kinds.length ? '<table><thead><tr><th>Kind</th><th>Counts as</th><th class="r">Amount</th></tr></thead><tbody>' + B.kinds.map(function (k) { return '<tr><td>' + esc(k.label) + '</td><td class="muted">' + (k.pl === 'cost' ? 'Cost' + (k.group ? ' · ' + esc(k.group) : '') : k.pl === 'sale' ? 'Sale' : k.pl === 'income' ? 'Income' : k.pl === 'income-back' ? 'Less sales' : k.pl === 'cost-back' ? 'Less cost' : k.group === 'Tax' ? 'Tax' : 'Not profit or loss') + '</td><td class="r">' + money(k.amount) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing named yet.</p>') +
       '</div>' +
       '<p class="muted" style="font-size:12.5px">This is a working record for the office, not a tax return. Give your accountant the Sales and Purchases tabs.</p>';
   }
@@ -412,9 +412,10 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
     var opts = B.kindList.filter(function (k) { return k.dir === dir; }).map(function (k) { return '<option value="' + k.id + '"' + ((l.category || l.guess) === k.id ? ' selected' : '') + '>' + esc(k.label) + '</option>'; }).join('');
     var nameForm = '<div class="bar" style="margin:0"><b>' + (dir === 'in' ? 'Or name it:' : 'It was:') + '</b> <select class="sel" id="pKind"><option value="">Choose…</option>' + opts + '</select>' +
       '<input class="inp" id="pParty" placeholder="' + (dir === 'in' ? 'From whom (optional)' : 'Paid to (optional)') + '" value="' + esc(l.party || l.guessParty || '') + '" style="min-width:170px">' +
-      (true ? '<select class="sel" id="pRate" title="' + (dir === 'out' ? 'Tax the supplier charged' : B.tax + ' inside this sale') + '">' + B.rates.slice().reverse().map(function (r) { return '<option value="' + r + '"' + ((l.category ? l.taxRate : (l.guessFrom === 'before' ? l.guessRate : l.taxRate)) === r ? ' selected' : '') + '>' + (r ? B.tax + ' ' + r + '% inside' : 'No ' + B.tax) + '</option>'; }).join('') + '</select>' : '') +
+      (true ? '<select class="sel" id="pRate" title="' + (dir === 'out' ? 'Tax the supplier charged' : B.tax + ' inside this money') + '">' + B.rates.slice().reverse().map(function (r) { return '<option value="' + r + '"' + ((l.category ? l.taxRate : (l.guessFrom === 'before' ? l.guessRate : l.taxRate)) === r ? ' selected' : '') + '>' + (r ? B.tax + ' ' + r + '% inside' : 'No ' + B.tax) + '</option>'; }).join('') + '</select><span class="muted" id="pNoTax" style="display:none;font-size:12.5px">No ' + B.tax + ' \u2014 this money only moved</span>' : '') +
       '<input class="inp" id="pNote" placeholder="Note (optional)" value="' + esc(l.note) + '" style="min-width:150px"><button type="button" class="btn pri" id="pSave">Save</button>' +
-      (l.category ? '<button type="button" class="btn" id="pClear">Clear the name</button>' : '') + '<button type="button" class="btn" id="pClose">Close</button></div>';
+      (l.category ? '<button type="button" class="btn" id="pClear">Clear the name</button>' : '') + '<button type="button" class="btn" id="pClose">Close</button></div>' +
+      (dir === 'in' ? '<p class="muted" id="pComHint" style="display:none;margin:6px 0 0;font-size:12.5px">Commission: choose the ' + B.tax + ' on it \u2014 usually ' + B.rates[0] + '% from a bank or partner here, often none from a university abroad (an export of services). If tax was deducted before it was paid (TDS), raise an invoice to them instead and match this money to it, so the full amount and its ' + B.tax + ' are counted.</p>' : '');
     if (dir === 'out' || l.category) { p.innerHTML = nameForm; wirePanel(l); return; }
     p.innerHTML = '<p class="muted" style="margin:0 0 8px">Looking for who paid this…</p>' + nameForm;
     wirePanel(l);
@@ -474,8 +475,13 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
     if ($('#pSave')) $('#pSave').onclick = function () { var k = $('#pKind').value; if (!k) return toast('Choose what it was.', true); save(k); };
     if ($('#pClear')) $('#pClear').onclick = function () { save(''); };
     /* the tax rate matters for a cost or a sale, and for nothing else */
-    var rateFor = function () { var k = kindOf($('#pKind').value), r = $('#pRate'); if (!r) return; var on = k.pl === 'sale' || String(k.pl || '').indexOf('cost') === 0; r.style.display = on ? '' : 'none'; if (!on) r.value = '0'; };
-    if ($('#pKind')) { $('#pKind').onchange = function () { var k = kindOf(this.value), r = $('#pRate'); if (r && k.pl === 'sale' && !l.category) r.value = String(B.rates[0]); rateFor(); }; rateFor(); }
+    /* Patch 354: GST on every kind that counts in profit and loss; none on money that only moved. */
+    var rateFor = function () { var v = $('#pKind').value, k = kindOf(v), r = $('#pRate'), n = $('#pNoTax'); if (!r) return; var on = !v || !!k.pl; r.style.display = on ? '' : 'none'; if (n) n.style.display = on ? 'none' : ''; if (!on) r.value = '0'; };
+    /* Patch 354: a sale starts at the usual rate; anything else starts where it was learnt (or none) — so an 18% picked
+       for a sale is not carried onto interest. Commission starts with no rate chosen for you: Indian banks and partners
+       charge GST, a university abroad usually does not (an export). */
+    var hintFor = function () { var h = $('#pComHint'); if (h) h.style.display = $('#pKind').value === 'commission' ? '' : 'none'; };
+    if ($('#pKind')) { $('#pKind').onchange = function () { var k = kindOf(this.value), r = $('#pRate'); if (r && !l.category) r.value = k.pl === 'sale' && this.value !== 'commission' ? String(B.rates[0]) : String(l.guessFrom === 'before' && l.guess === this.value ? (l.guessRate || 0) : 0); rateFor(); hintFor(); }; rateFor(); hintFor(); }
     if ($('#pClose')) $('#pClose').onclick = function () { OPEN = 0; paintLines(); };
   }
 
@@ -600,13 +606,15 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
     var blob = new Blob(['﻿' + [head].concat(rows).map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' });
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
+  function soldAs(x) { return x.refund ? 'Refund' : x.income ? 'Other income' : ({ student: 'Student', partner: 'Partner', manual: 'Other', refund: 'Refund', named: 'No invoice', cash: 'Cash' }[x.kind] || ''); }
   function vSales() {
     var s = B.sales, t = B.totals;
-    $('#view').innerHTML = '<div class="card"><div class="bar"><div><h2 style="margin:0">Sales, year ' + esc(B.yearLabel) + '</h2><p class="sub" style="margin:4px 0 0">Money that reached the bank and was matched to a student’s order or an invoice.</p></div><span class="spacer"></span><button type="button" class="btn" id="dl">Download for the accountant</button></div>' +
+    $('#view').innerHTML = '<div class="card"><div class="bar"><div><h2 style="margin:0">Sales, year ' + esc(B.yearLabel) + '</h2><p class="sub" style="margin:4px 0 0">Money that reached the bank and was matched to a student’s order or an invoice, or named as a sale, commission, or other income with ' + B.tax + ' inside.</p></div><span class="spacer"></span><button type="button" class="btn" id="dl">Download for the accountant</button></div>' +
       (s.length ? '<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>From</th><th>For</th><th>Kind</th><th class="r">Received</th><th class="r">' + B.tax + '</th><th class="r">Before ' + B.tax + '</th></tr></thead><tbody>' +
-      s.map(function (x) { return '<tr><td style="white-space:nowrap">' + esc(x.date) + '</td><td>' + esc(x.who) + '</td><td>' + esc(x.what) + '</td><td>' + ({ student: 'Student', partner: 'Partner', manual: 'Other', refund: 'Refund' }[x.kind] || '') + '</td><td class="r">' + money(x.gross) + '</td><td class="r">' + money(x.tax) + (x.rate ? ' <span class="muted">' + x.rate + '%</span>' : '') + '</td><td class="r">' + money(x.net) + '</td></tr>'; }).join('') +
-      '<tr style="font-weight:800"><td colspan="4">Total</td><td class="r">' + money(t.sales + t.salesTax) + '</td><td class="r">' + money(t.salesTax) + '</td><td class="r">' + money(t.sales) + '</td></tr></tbody></table></div>' : '<p class="muted">Nothing matched yet in this year.</p>') + '</div>';
-    $('#dl').onclick = function () { csv('glovels-sales-' + CO + '-' + B.year + '.csv', ['Date', 'From', 'For', 'Kind', 'Received', B.tax, 'Rate %', 'Before ' + B.tax], s.map(function (x) { return [x.date, x.who, x.what, x.kind, major(x.gross), major(x.tax), x.rate, major(x.net)]; })); };
+      s.map(function (x) { return '<tr><td style="white-space:nowrap">' + esc(x.date) + '</td><td>' + esc(x.who) + '</td><td>' + esc(x.what) + '</td><td>' + soldAs(x) + '</td><td class="r">' + money(x.gross) + '</td><td class="r">' + money(x.tax) + (x.rate ? ' <span class="muted">' + x.rate + '%</span>' : '') + '</td><td class="r">' + money(x.net) + '</td></tr>'; }).join('') +
+      /* the rows' own sums: other income with GST inside is listed here too (patch 354) */
+      (function () { var g = 0, x0 = 0, n0 = 0; s.forEach(function (x) { g += x.gross; x0 += x.tax; n0 += x.net; }); return '<tr style="font-weight:800"><td colspan="4">Total</td><td class="r">' + money(g) + '</td><td class="r">' + money(x0) + '</td><td class="r">' + money(n0) + '</td></tr>'; })() + '</tbody></table></div>' : '<p class="muted">Nothing matched yet in this year.</p>') + '</div>';
+    $('#dl').onclick = function () { csv('glovels-sales-' + CO + '-' + B.year + '.csv', ['Date', 'From', 'For', 'Kind', 'Received', B.tax, 'Rate %', 'Before ' + B.tax], s.map(function (x) { return [x.date, x.who, x.what, soldAs(x), major(x.gross), major(x.tax), x.rate, major(x.net)]; })); };
   }
   function vPurchases() {
     var p = B.purchases, t = B.totals, groups = ['People', 'Office', 'Students'];
@@ -764,7 +772,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       return Promise.all([api('/api/staff/finance/lines?company=' + CO + '&from=' + B.from + '&to=' + B.to), api('/api/staff/finance/bills?' + q())]).then(function (r) {
         var L = r[0].lines.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }), BL = r[1].byLine || {};
         var type = function (l) {
-          if (l.category) { var k = kindOf(l.category); return k.pl === 'sale' ? 'Sale (no invoice)' : k.pl === 'income' ? 'Other income' : String(k.pl || '').indexOf('cost') === 0 ? 'Expense' : l.amount > 0 ? 'Not income' : 'Not an expense'; }
+          if (l.category) { var k = kindOf(l.category); return k.pl === 'sale' ? 'Sale (no invoice)' : k.pl === 'income' ? 'Other income' : k.pl === 'income-back' ? 'Refund (less sales)' : k.pl === 'cost-back' ? 'Refund (less cost)' : String(k.pl || '').indexOf('cost') === 0 ? 'Expense' : l.amount > 0 ? 'Not income' : 'Not an expense'; }
           if (!(l.links || []).length) return 'Not sorted yet';
           var kinds = l.links.map(function (x) { return x.kind === 'invoice' ? (x.invoice && x.invoice.kind === 'partner' ? 'B2B / partner invoice' : x.invoice && x.invoice.kind === 'student' ? 'Student invoice' : 'Other invoice') : 'Student payment (order)'; });
           return kinds.filter(function (x, i) { return kinds.indexOf(x) === i; }).join(' + ') + (l.state === 'part' ? ' (part matched)' : '');
@@ -786,7 +794,8 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       if (t.dataset.dl === 'pl') return csv('glovels-profit-and-loss-' + CO + '-' + B.year + '.csv', ['Month', 'Sales (before ' + B.tax + ')', 'Other income', 'People', 'Office', 'For students', 'All costs (before ' + B.tax + ')', 'Profit'],
         B.months.map(function (m) { return [monthName(m.month), n2(m.sales), n2(m.otherIncome), n2(m.people), n2(m.office), n2(m.students), n2(m.costs), n2(m.profit)]; }).concat([['Year ' + B.yearLabel, n2(T.sales), n2(T.otherIncome), n2(T.people), n2(T.office), n2(T.students), n2(T.costs), n2(T.profit)]]));
       return csv('glovels-' + B.tax.toLowerCase() + '-summary-' + CO + '-' + B.year + '.csv', ['Month', 'Sales including ' + B.tax, 'Taxable sales', B.tax + ' collected on sales', 'Purchases before ' + B.tax, B.tax + ' on purchases', 'Net ' + B.tax + ' for the month', B.tax + ' paid to the government'],
-        B.months.map(function (m) { return [monthName(m.month), n2(m.sales + m.salesTax), n2(m.sales), n2(m.salesTax), n2(m.costs), n2(m.costsTax), n2(m.salesTax - m.costsTax), n2(m.taxPaid)]; }).concat([['Year ' + B.yearLabel, n2(T.sales + T.salesTax), n2(T.sales), n2(T.salesTax), n2(T.costs), n2(T.costsTax), n2(T.salesTax - T.costsTax), n2(T.taxPaid)], ['Still to pay', '', '', '', '', '', n2(T.taxOwed), '']]));
+        /* Patch 354: other income with GST inside is taxable too */
+        B.months.map(function (m) { var tx = m.sales + (m.taxedIncome || 0); return [monthName(m.month), n2(tx + m.salesTax), n2(tx), n2(m.salesTax), n2(m.costs), n2(m.costsTax), n2(m.salesTax - m.costsTax), n2(m.taxPaid)]; }).concat([['Year ' + B.yearLabel, n2(T.sales + (T.taxedIncome || 0) + T.salesTax), n2(T.sales + (T.taxedIncome || 0)), n2(T.salesTax), n2(T.costs), n2(T.costsTax), n2(T.salesTax - T.costsTax), n2(T.taxPaid)], ['Still to pay', '', '', '', '', '', n2(T.taxOwed), '']]));
     }
     if (t.dataset.iclose) { var er0 = document.getElementById('iedit'); if (er0) er0.remove(); return; }
     if (t.dataset.iedit) {

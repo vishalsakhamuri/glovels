@@ -70,7 +70,7 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
   function classify(l) {
     if (l.category) {
       const k = kind(l.category);
-      const type = k.pl === 'sale' ? 'Sale (no invoice)' : k.pl === 'income' ? 'Other income' : String(k.pl || '').indexOf('cost') === 0 ? 'Expense' : l.amount > 0 ? 'Not income' : 'Not an expense';
+      const type = k.pl === 'sale' ? 'Sale (no invoice)' : k.pl === 'income' ? 'Other income' : k.pl === 'income-back' ? 'Refund (less sales)' : k.pl === 'cost-back' ? 'Refund (less cost)' : String(k.pl || '').indexOf('cost') === 0 ? 'Expense' : l.amount > 0 ? 'Not income' : 'Not an expense';
       return { type, what: k.label };
     }
     const links = l.links || [];
@@ -151,18 +151,24 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
     /* Taxable sales that came in without an invoice (named as a sale on the
        Bank tab): tax is due on them like any other, so they stand beside the
        invoices in the figure to pay. */
-    const loose = sales.filter(x => x.kind === 'named');
-    const uninvoiced = { count: loose.length, taxable: loose.reduce((a, x) => a + x.net, 0), tax: loose.reduce((a, x) => a + x.tax, 0), gross: loose.reduce((a, x) => a + x.gross, 0) };
+    /* Patch 354: other income with GST inside, and refunds that give GST
+       back, are counted beside them — each on its own line, because what
+       the paper should be differs (an invoice; a credit note). */
+    const group = list => ({ count: list.length, taxable: list.reduce((a, x) => a + x.net, 0), tax: list.reduce((a, x) => a + x.tax, 0), gross: list.reduce((a, x) => a + x.gross, 0) });
+    const named = sales.filter(x => x.kind === 'named');
+    const uninvoiced = group(named.filter(x => !x.income && !x.refund));
+    const taxedIncome = group(named.filter(x => x.income));
+    const taxedRefunds = group(named.filter(x => x.refund));
     const byRate = {};
     live.forEach(i => { const k = String(i.taxRate); const r = byRate[k] || (byRate[k] = { rate: i.taxRate, count: 0, taxable: 0, tax: 0, gross: 0, withId: 0, withIdTaxable: 0, withIdTax: 0 }); r.count++; r.taxable += i.net; r.tax += i.tax; r.gross += i.gross; if (registered(i.taxId)) { r.withId++; r.withIdTaxable += i.net; r.withIdTax += i.tax; } });
     const tax = {
       name: c.tax,
       /* by the day the money reached the bank or was taken as cash — how this book counts */
-      received: { taxable: sum('sales'), output: sum('salesTax'), purchases: sum('costs'), input: sum('costsTax'), net: sum('salesTax') - sum('costsTax'), paid: sum('taxPaid') },
+      received: { taxable: sum('sales') + sum('taxedIncome'), output: sum('salesTax'), purchases: sum('costs'), input: sum('costsTax'), net: sum('salesTax') - sum('costsTax'), paid: sum('taxPaid') },
       /* by the date on the invoices raised — what a return of invoices is made from */
       invoiced: { count: live.length, taxable: live.reduce((a, i) => a + i.net, 0), output: live.reduce((a, i) => a + i.tax, 0), gross: live.reduce((a, i) => a + i.gross, 0),
-        byRate: Object.keys(byRate).map(k => byRate[k]).sort((a, b) => b.rate - a.rate), cancelled: invoices.length - live.length, uninvoiced,
-        outputAll: live.reduce((a, i) => a + i.tax, 0) + uninvoiced.tax },
+        byRate: Object.keys(byRate).map(k => byRate[k]).sort((a, b) => b.rate - a.rate), cancelled: invoices.length - live.length, uninvoiced, taxedIncome, taxedRefunds,
+        outputAll: live.reduce((a, i) => a + i.tax, 0) + uninvoiced.tax + taxedIncome.tax + taxedRefunds.tax },
     };
     return { P, c, B, months, lines, accounts, statements, bills, purchases, sales, invoices, live, checks, ready, tax, billsByLine: BL.byLine || {},
       totals: { sales: sum('sales'), otherIncome: sum('otherIncome'), people: sum('people'), office: sum('office'), students: sum('students'), costs: sum('costs'), profit: sum('sales') + sum('otherIncome') - sum('costs') } };
@@ -205,10 +211,12 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
       + (t.invoiced.byRate.length ? t.invoiced.byRate.map(r => '<tr><td>' + r.rate + '%</td><td class="r">' + r.count + '</td><td class="r">' + money(r.taxable) + '</td><td class="r">' + money(r.tax) + '</td><td class="r">' + money(r.gross) + '</td><td class="r">' + r.withId + ' · ' + money(r.withIdTaxable) + ' · ' + T + ' ' + money(r.withIdTax) + '</td></tr>').join('') : '<tr><td colspan="6" class="mute">No invoice is dated in this period.</td></tr>')
       + '<tr class="b"><td>All</td><td class="r">' + t.invoiced.count + '</td><td class="r">' + money(t.invoiced.taxable) + '</td><td class="r">' + money(t.invoiced.output) + '</td><td class="r">' + money(t.invoiced.gross) + '</td><td></td></tr></tbody></table>'
       + (t.invoiced.uninvoiced.count ? '<p style="margin:6px 0"><b>Also taxable: ' + t.invoiced.uninvoiced.count + ' sale' + (t.invoiced.uninvoiced.count === 1 ? '' : 's') + ' received without an invoice</b> (named as a sale on the Bank tab) — taxable ' + money(t.invoiced.uninvoiced.taxable) + ', ' + T + ' ' + money(t.invoiced.uninvoiced.tax) + '. An invoice should be raised for each.</p>' : '')
+      + (t.invoiced.taxedIncome.count ? '<p style="margin:6px 0"><b>Also taxable: ' + t.invoiced.taxedIncome.count + ' other income receipt' + (t.invoiced.taxedIncome.count === 1 ? '' : 's') + ' with ' + T + ' inside</b> (named on the Bank tab) — taxable ' + money(t.invoiced.taxedIncome.taxable) + ', ' + T + ' ' + money(t.invoiced.taxedIncome.tax) + '. Counted as other income in the profit and loss.</p>' : '')
+      + (t.invoiced.taxedRefunds.count ? '<p style="margin:6px 0"><b>Taken off: ' + t.invoiced.taxedRefunds.count + ' refund' + (t.invoiced.taxedRefunds.count === 1 ? '' : 's') + ' with ' + T + ' inside</b> — ' + T + ' ' + money(-t.invoiced.taxedRefunds.tax) + ' given back on ' + money(-t.invoiced.taxedRefunds.gross) + '. ' + T + ' paid back can only be taken off with a credit note: one should be issued for each.</p>' : '')
       + (t.invoiced.cancelled ? '<p class="mute">' + t.invoiced.cancelled + ' cancelled invoice' + (t.invoiced.cancelled === 1 ? ' is' : 's are') + ' left out; ' + (t.invoiced.cancelled === 1 ? 'it is' : 'they are') + ' in the list of invoices.</p>' : '')
-      + '<table style="width:auto;margin-left:auto"><tbody><tr><td>' + T + ' on invoices raised</td><td class="r">' + money(t.invoiced.output) + '</td></tr>' + (t.invoiced.uninvoiced.count ? '<tr><td>' + T + ' on sales without an invoice</td><td class="r">' + money(t.invoiced.uninvoiced.tax) + '</td></tr>' : '') + '<tr><td>Less ' + T + ' on purchases paid in the period</td><td class="r">' + money(t.received.input) + '</td></tr><tr class="b"><td>' + T + ' to pay for the period</td><td class="r">' + money(t.invoiced.outputAll - t.received.input) + '</td></tr><tr><td class="mute">' + T + ' paid to the government in the period (bank)</td><td class="r">' + money(t.received.paid) + '</td></tr></tbody></table>'
+      + '<table style="width:auto;margin-left:auto"><tbody><tr><td>' + T + ' on invoices raised</td><td class="r">' + money(t.invoiced.output) + '</td></tr>' + (t.invoiced.uninvoiced.count ? '<tr><td>' + T + ' on sales without an invoice</td><td class="r">' + money(t.invoiced.uninvoiced.tax) + '</td></tr>' : '') + (t.invoiced.taxedIncome.count ? '<tr><td>' + T + ' on other income</td><td class="r">' + money(t.invoiced.taxedIncome.tax) + '</td></tr>' : '') + (t.invoiced.taxedRefunds.count ? '<tr><td>Less ' + T + ' given back on refunds</td><td class="r">' + money(-t.invoiced.taxedRefunds.tax) + '</td></tr>' : '') + '<tr><td>Less ' + T + ' on purchases paid in the period</td><td class="r">' + money(t.received.input) + '</td></tr><tr class="b"><td>' + T + ' to pay for the period</td><td class="r">' + money(t.invoiced.outputAll - t.received.input) + '</td></tr><tr><td class="mute">' + T + ' paid to the government in the period (bank)</td><td class="r">' + money(t.received.paid) + '</td></tr></tbody></table>'
       + '<h2>' + T + ' — by the money received in the period</h2><p class="mute" style="margin:0">How this book counts sales: on the day the money reached the bank, or was taken as cash. It differs from the table above by invoices not yet paid and by money received for earlier invoices.</p>'
-      + '<table style="width:auto"><tbody><tr><td>Sales received, before ' + T + '</td><td class="r">' + money(t.received.taxable) + '</td></tr><tr><td>' + T + ' inside the money received</td><td class="r">' + money(t.received.output) + '</td></tr><tr><td>Purchases paid, before ' + T + '</td><td class="r">' + money(t.received.purchases) + '</td></tr><tr><td>' + T + ' inside the purchases paid</td><td class="r">' + money(t.received.input) + '</td></tr><tr class="b"><td>Net</td><td class="r">' + money(t.received.net) + '</td></tr></tbody></table>'
+      + '<table style="width:auto"><tbody><tr><td>Sales and taxed other income received, before ' + T + '</td><td class="r">' + money(t.received.taxable) + '</td></tr><tr><td>' + T + ' inside the money received</td><td class="r">' + money(t.received.output) + '</td></tr><tr><td>Purchases paid, before ' + T + '</td><td class="r">' + money(t.received.purchases) + '</td></tr><tr><td>' + T + ' inside the purchases paid</td><td class="r">' + money(t.received.input) + '</td></tr><tr class="b"><td>Net</td><td class="r">' + money(t.received.net) + '</td></tr></tbody></table>'
       + '<h2>Invoices raised in the period</h2><table><thead><tr><th>Number</th><th>Date</th><th>To</th><th>Their ' + (G.c.code === 'IN' ? 'GSTIN' : 'VAT ID') + '</th><th>Kind</th><th class="r">Taxable</th><th class="r">Rate</th><th class="r">' + T + '</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>'
       + (G.invoices.length ? G.invoices.map(i => '<tr><td>' + esc(i.number) + '</td><td>' + esc(i.date) + '</td><td>' + esc(i.party) + '</td><td>' + esc(i.taxId || '') + '</td><td>' + esc(i.kind) + '</td><td class="r">' + money(i.net) + '</td><td class="r">' + i.taxRate + '%</td><td class="r">' + money(i.tax) + '</td><td class="r">' + money(i.gross) + '</td><td>' + esc(i.state) + '</td></tr>').join('') : '<tr><td colspan="10" class="mute">None.</td></tr>') + '</tbody></table>'
       + '<h2>Purchases paid in the period, with the ' + T + ' inside them</h2><table><thead><tr><th>Date</th><th>Kind</th><th>Paid to</th><th class="r">Paid</th><th class="r">Rate</th><th class="r">' + T + '</th><th class="r">Before ' + T + '</th><th>Bill kept</th></tr></thead><tbody>'
@@ -232,7 +240,7 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
   function plHtml(company, q) {
     const G = gather(company, q), me = fin.settings()[G.P.company], T = G.c.tax;
     const kinds = {}; G.purchases.forEach(x => { const k = x.group + ' — ' + x.label; kinds[k] = (kinds[k] || 0) + x.net; });
-    const salesBy = {}; G.sales.forEach(x => { const k = ({ cash: 'Cash sales', named: 'Sales received without an invoice', refund: 'Refunds to students (taken off sales)', partner: 'Partner invoices paid through the bank', manual: 'Other invoices paid through the bank', student: 'Students paid through the bank' })[x.kind] || 'Other sales'; salesBy[k] = (salesBy[k] || 0) + x.net; });
+    const salesBy = {}; G.sales.forEach(x => { if (x.income) return; /* other income: its own column */ const k = x.refund ? 'Refunds to students (taken off sales)' : ({ cash: 'Cash sales', named: 'Sales received without an invoice', refund: 'Refunds to students (taken off sales)', partner: 'Partner invoices paid through the bank', manual: 'Other invoices paid through the bank', student: 'Students paid through the bank' })[x.kind] || 'Other sales'; salesBy[k] = (salesBy[k] || 0) + x.net; });
     return page(G, 'Profit and loss', money => statusBox(G)
       + '<p class="mute">By the day the money reached or left the bank (or was taken as cash). ' + T + ' is taken out of both sides. Capital, loans, transfers between your own accounts and tax payments are neither income nor cost.</p>'
       + '<table><thead><tr><th>Month</th><th class="r">Sales</th><th class="r">Other income</th><th class="r">People</th><th class="r">Office</th><th class="r">For students</th><th class="r">All costs</th><th class="r">Profit</th></tr></thead><tbody>'
@@ -252,12 +260,14 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
   }
 
   /* ---- registers as spreadsheets ---- */
+  /* Patch 354: what a row of the sales register is, in words. */
+  const howSold = x => x.refund ? 'Refund' : x.income ? 'Other income' : ({ student: 'Student', partner: 'Partner', manual: 'Other invoice', named: 'No invoice', cash: 'Cash', refund: 'Refund' }[x.kind] || x.kind);
   function registers(G) {
     const T = G.c.tax;
     return {
       lines: csvOf(['Date', 'Account', 'What the bank says', 'Reference', 'Money in', 'Money out', 'Balance', 'Type', 'What it was', 'Who', T + ' %', 'Note', 'Bills kept'],
         G.lines.map(l => { const k = classify(l); return [l.date, l.account, l.description, l.ref, l.amount > 0 ? major(l.amount) : '', l.amount < 0 ? major(-l.amount) : '', l.balance == null ? '' : major(l.balance), k.type, k.what, l.party, l.category && l.taxRate ? l.taxRate : '', l.note, (G.billsByLine[l.id] || []).map(b => b.filename).join('; ')]; })),
-      sales: csvOf(['Date received', 'From', 'For', 'How', 'Received', T, 'Rate %', 'Before ' + T], G.sales.map(x => [x.date, x.who, x.what, x.kind, major(x.gross), major(x.tax), x.rate, major(x.net)])),
+      sales: csvOf(['Date received', 'From', 'For', 'How', 'Received', T, 'Rate %', 'Before ' + T], G.sales.map(x => [x.date, x.who, x.what, howSold(x), major(x.gross), major(x.tax), x.rate, major(x.net)])),
       purchases: csvOf(['Date paid', 'Group', 'Kind', 'Paid to', 'Bank narration', 'Paid', T, 'Rate %', 'Before ' + T, 'Note', 'Bills kept'], G.purchases.map(x => [x.date, x.group, x.label, x.who, x.what, major(x.gross), major(x.tax), x.rate, major(x.net), x.note, (G.billsByLine[x.lineId] || []).map(b => b.filename).join('; ')])),
       /* Patch 321: an invoice in another currency carries that amount, the rate it was valued at, and the exchange difference once the money came. */
       invoices: csvOf(['Number', 'Date', 'To', 'Their tax number', 'Kind', 'Taxable value', 'Rate %', T, 'Total', 'Received', 'Unpaid', 'Status', 'Due', 'Invoiced in', 'Amount in that currency', 'Rate used', 'Exchange difference'], G.invoices.map(i => [i.number, i.date, i.party, i.taxId || '', i.kind, major(i.net), i.taxRate, major(i.tax), major(i.gross), major(i.paid), major(i.outstanding), i.state, i.due || '', i.fx ? i.fx.currency : '', i.fx ? major(i.fx.gross) : '', i.fx ? i.fx.rate : '', i.adjust ? major(i.adjust) : ''])),

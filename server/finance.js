@@ -39,11 +39,21 @@ const COMPANIES = {
 
 /* What a line can be called. `pl` says where it lands in profit and loss:
    income, cost, or neither (money that only moved). */
+/* Patch 354 (owner, 10 Dec: "for all options we should have gst option
+   otherwise it will be wrong"): every kind that counts in profit and loss
+   can carry GST/VAT inside it — sales, other income, interest, refunds,
+   every cost. Money that only moved (capital, loans, own transfers, cash
+   paid in, drawings, tax paid to the government) cannot: tax inside it
+   would be counted twice or owed on nothing. */
+const taxable = K => !!(K && K.pl);
 const KINDS = {
   /* money in */
   /* Patch 313: a receipt that IS a sale, named as one without raising an
      invoice for it — counted in sales, with the GST inside it taken out. */
   'sales-direct': { dir: 'in', label: 'Sale (no invoice raised)', pl: 'sale' },
+  /* Patch 354 (owner, 10 Dec): "commission received from banks,
+     universities etc" — the business's own earnings, counted in sales. */
+  commission: { dir: 'in', label: 'Commission', pl: 'sale' },
   'other-income': { dir: 'in', label: 'Other income', pl: 'income' },
   interest: { dir: 'in', label: 'Bank interest', pl: 'income' },
   capital: { dir: 'in', label: 'Owner’s money / share capital', pl: '' },
@@ -82,6 +92,7 @@ const COMMON_WORDS = new Set(('private limited pvt ltd llp company corp corporat
   + 'gmbh mbh und the and for from with transfer neft imps rtgs upi').split(/\s+/));
 const GUESS = [
   [/google\s*workspace|g\s*suite|gsuite/i, 'software'],   // before "google" below, which is the ads
+  [/commission|brokerage/i, 'commission'],   // not "payout": a gateway's settlement is students' money
   [/service\s*ch|monthly service|sms charg|charges|gst @|razorpay.*fee|stripe.*fee|kontoführung|entgelt/i, 'bank-charges'],
   [/salary|sal\b|payroll|gehalt|lohn/i, 'salaries'],
   [/\brent\b|miete|electricity|broadband|internet|airtel|jio|act fibernet|strom/i, 'rent'],
@@ -381,7 +392,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     const rate = Number(b.taxRate) || 0;
     if (rate && !c.rates.includes(rate)) throw bad(422, c.tax + ' is ' + c.rates.join('% or ') + '% here.');
     F.run('UPDATE fin_lines SET category = ?, party = ?, tax_rate = ?, note = ?, by_name = ? WHERE id = ?',
-      kind, str(b.party, 120), kind && (KINDS[kind].pl.indexOf('cost') === 0 || KINDS[kind].pl === 'sale') ? rate : 0, str(b.note, 300), str(who, 80), l.id);
+      kind, str(b.party, 120), kind && taxable(KINDS[kind]) ? rate : 0, str(b.note, 300), str(who, 80), l.id);
     return shape(F.one('SELECT * FROM fin_lines WHERE id = ?', l.id), []);
   }
 
@@ -976,7 +987,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     const lk = linksOf(rows.map(r => r.id));
     const orders = {}; db.allOrders().forEach(o => { orders[o.reference] = o; });
     const invs = {}; F.all('SELECT * FROM fin_invoices WHERE company = ?', c.code).forEach(i => { invs[i.id] = i; });
-    const month = () => ({ sales: 0, salesTax: 0, otherIncome: 0, costs: 0, costsTax: 0, people: 0, office: 0, students: 0, taxPaid: 0, moved: 0, open: 0 });
+    const month = () => ({ sales: 0, salesTax: 0, otherIncome: 0, taxedIncome: 0, costs: 0, costsTax: 0, people: 0, office: 0, students: 0, taxPaid: 0, moved: 0, open: 0 });
     const by = {}; y.months.forEach(m => { by[m] = month(); });
     const sales = [], purchases = [], kinds = {};
     let openIn = 0, openOut = 0, nOpen = 0;
@@ -994,10 +1005,17 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
       const matched = links.reduce((a, k) => a + Number(k.amount), 0);
       if (l.category) {
         const K = KINDS[l.category], size = Math.abs(l.amount), tax = taxIn(size, l.tax_rate);
-        kinds[l.category] = (kinds[l.category] || 0) + size - (K.pl.indexOf('cost') === 0 || K.pl === 'sale' ? tax : 0);
-        if (K.pl === 'income') M.otherIncome += size;
+        kinds[l.category] = (kinds[l.category] || 0) + size - (taxable(K) ? tax : 0);
+        /* Other income with GST inside: the GST is owed like a sale's, so it
+           stands in the sales register (kind 'named', counted with the sales
+           made without an invoice) while what is left is other income. */
+        if (K.pl === 'income') {
+          M.otherIncome += size - tax;
+          if (tax) { M.salesTax += tax; M.taxedIncome = (M.taxedIncome || 0) + size - tax; sales.push({ date: l.date, who: l.party, what: K.label + (l.note ? ' \u2014 ' + l.note : ''), kind: 'named', income: true, gross: size, tax, net: size - tax, rate: l.tax_rate, lineId: l.id }); }
+        }
         else if (K.pl === 'sale') { M.sales += size - tax; M.salesTax += tax; sales.push({ date: l.date, who: l.party, what: K.label + (l.note ? ' \u2014 ' + l.note : ''), kind: 'named', gross: size, tax, net: size - tax, rate: l.tax_rate, lineId: l.id }); }
-        else if (K.pl === 'income-back') { M.sales -= size; sales.push({ date: l.date, who: l.party, what: K.label, kind: 'refund', gross: -size, tax: 0, net: -size, rate: 0, lineId: l.id }); }
+        /* A refund with GST inside gives that GST back: it takes it off what is owed. */
+        else if (K.pl === 'income-back') { M.sales -= size - tax; M.salesTax -= tax; sales.push({ date: l.date, who: l.party, what: K.label + (l.note ? ' \u2014 ' + l.note : ''), kind: tax ? 'named' : 'refund', refund: true, gross: -size, tax: -tax, net: -(size - tax), rate: l.tax_rate, lineId: l.id }); }
         else if (K.pl === 'cost' || K.pl === 'cost-back') {
           const sign = K.pl === 'cost' ? 1 : -1;
           M.costs += sign * (size - tax); M.costsTax += sign * tax;
@@ -1041,7 +1059,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     const months = y.months.map(m => Object.assign({ month: m }, by[m], { profit: by[m].sales + by[m].otherIncome - by[m].costs }));
     const sum = k => months.reduce((a, m) => a + m[k], 0);
     const totals = { sales: sum('sales'), otherIncome: sum('otherIncome'), costs: sum('costs'), people: sum('people'), office: sum('office'), students: sum('students'),
-      profit: sum('sales') + sum('otherIncome') - sum('costs'), salesTax: sum('salesTax'), costsTax: sum('costsTax'), taxPaid: sum('taxPaid'),
+      profit: sum('sales') + sum('otherIncome') - sum('costs'), salesTax: sum('salesTax'), taxedIncome: sum('taxedIncome'), costsTax: sum('costsTax'), taxPaid: sum('taxPaid'),
       taxOwed: sum('salesTax') - sum('costsTax') - sum('taxPaid') };
     const all = F.one('SELECT COUNT(*) AS n, MIN(date) AS a, MAX(date) AS b FROM fin_lines WHERE company = ?', c.code);
     /* Patch 309 (owner, 25 Nov): "when the admin goes to finance will he
@@ -1284,4 +1302,4 @@ function invoiceHtml(inv, company, me) {
     + '</div></body></html>';
 }
 
-module.exports = { open, COMPANIES, KINDS, taxIn, invoiceHtml, isGstin, FX_CURRENCIES, fxMoney };
+module.exports = { open, COMPANIES, KINDS, taxable, taxIn, invoiceHtml, isGstin, FX_CURRENCIES, fxMoney };
