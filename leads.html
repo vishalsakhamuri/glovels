@@ -1116,8 +1116,7 @@ select.assign.none:hover{border-color:#a5342b}
         <select id="fReason" aria-label="Close reason" hidden><option value="">Any close reason</option></select>
         <select id="fSource" aria-label="Source"><option value="">Any source</option></select>
         <select id="fOwner" aria-label="Owner"><option value="">Any owner</option></select>
-        <select id="fTime" aria-label="When they came in"><option value="">Any time</option>
-          <option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <span class="lbwhen"><select id="fTime" data-when aria-label="When they came in"><option value="">Any time</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="thismonth">This month</option><option value="lastmonth">Last month</option><option value="30d">Last 30 days</option><option value="custom">Custom range…</option></select><button type="button" class="lbwclr" data-whenclear aria-label="Clear the date filter" title="Back to Any time" hidden>×</button></span>
         <input class="grow" id="fQ" type="search" placeholder="Name, number, email or lead ID" aria-label="Search leads">
         <select id="fSort" aria-label="Sort"><option value="action">Needs action first</option>
           <option value="newest">Newest first</option><option value="next">Next follow-up</option></select>
@@ -1143,6 +1142,7 @@ select.assign.none:hover{border-color:#a5342b}
         <input class="grow" id="arQ" type="search" placeholder="Name, number or lead ID" aria-label="Search archived leads">
         <select id="arReason" aria-label="Reason"><option value="">Any reason</option><option value="spam">Spam or advertising</option>
           <option value="test">Test entry</option><option value="dup">Duplicate of another lead</option><option value="legacy">Not recorded (before this release)</option></select>
+        <span class="lbwhen"><select id="arTime" data-when aria-label="When they came in"><option value="">Any time</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="thismonth">This month</option><option value="lastmonth">Last month</option><option value="30d">Last 30 days</option><option value="custom">Custom range…</option></select><button type="button" class="lbwclr" data-whenclear aria-label="Clear the date filter" title="Back to Any time" hidden>×</button></span>
       </div>
       <div class="p-card lbcard">
         <table class="lbt"><colgroup><col style="width:34%"><col style="width:110px"><col><col style="width:150px"><col style="width:110px"></colgroup>
@@ -1159,6 +1159,10 @@ select.assign.none:hover{border-color:#a5342b}
     <div class="p-card det lbadd" id="leadPane" hidden></div>
 
     <section class="pane lbdesk" id="t-where">
+      <div class="lbfilters">
+        <span class="lbwhen"><select id="wTime" data-when aria-label="When they came in"><option value="">Any time</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="thismonth">This month</option><option value="lastmonth">Last month</option><option value="30d">Last 30 days</option><option value="custom">Custom range…</option></select><button type="button" class="lbwclr" data-whenclear aria-label="Clear the date filter" title="Back to Any time" hidden>×</button></span>
+      </div>
+      <p class="lbshow" id="wShow"></p>
       <div class="p-card">
         <b style="display:block;font:700 13.6px/1.4 var(--sans);color:var(--navy-900);
           margin-bottom:4px">What each source actually brings</b>
@@ -1225,7 +1229,7 @@ const api = async (method, path, body) => {
     opts.body = JSON.stringify(body);
   }
   const r = await fetch(path, opts);
-  if (r.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname); throw new Error('signed out'); }
+  if (r.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('signed out'); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = new Error(data.error || ('HTTP ' + r.status));
@@ -1235,6 +1239,7 @@ const api = async (method, path, body) => {
        use. */
     if (data.mustChange) err.mustChange = true;
     if (Array.isArray(data.fields)) err.fields = data.fields;
+    err.status = r.status;
     throw err;
   }
   return data;
@@ -1975,9 +1980,18 @@ function bars() {
        + 'Nothing closed yet — which is either very good news or nobody is closing them.</p>';
 }
 
-window.GlvWhere = async function () {
-  try { const r = await api('GET', '/api/staff/leads'); SUM = r.summary; PEOPLE = r.counsellors || PEOPLE; bars(); }
-  catch (e) { /* the tab stays empty */ }
+/* Patch 353: q is the "When they came in" part of the query (time=…), so the
+   bars count only the leads that came in then. Returns what it drew, or null
+   when a newer request has taken over. */
+let whereSeq = 0;
+window.GlvWhere = async function (q) {
+  const my = ++whereSeq;
+  try {
+    const r = await api('GET', '/api/staff/leads' + (q ? '?' + q : ''));
+    if (my !== whereSeq) return null;
+    SUM = r.summary; PEOPLE = r.counsellors || PEOPLE; bars();
+    return r;
+  } catch (e) { if (my !== whereSeq) return null; return { error: e.message, status: e.status || 0 }; }
 };
 
 /* A lead arriving while somebody is looking at the book should appear in it. */

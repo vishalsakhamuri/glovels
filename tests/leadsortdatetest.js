@@ -118,7 +118,8 @@ const monday = plus(today, -((wd + 6) % 7));
   page.on('pageerror', e => errs.push(String(e)));
   await page.goto(BASE + '/leads', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#lbRows tr[data-row]');
-  check('the Time filter offers Any time, Last 7 days and Last 30 days', JSON.stringify(await page.$$eval('#fTime option', o => o.map(x => x.textContent))) === '["Any time","Last 7 days","Last 30 days"]');
+  /* Patch 353: the eight choices of "When they came in" (tests/leaddatefiltertest.js). */
+  check('the Time filter offers the eight When they came in choices', JSON.stringify(await page.$$eval('#fTime option', o => o.map(x => x.textContent))) === '["Any time","Today","Yesterday","Last 7 days","This month","Last month","Last 30 days","Custom range…"]');
   check('the Sort offers the three orders, Needs action first by default', JSON.stringify(await page.$$eval('#fSort option', o => o.map(x => x.textContent))) === '["Needs action first","Newest first","Next follow-up"]' && (await page.$eval('#fSort', s => s.value)) === 'action');
 
   check('no script errors', errs.length === 0, errs.join(' | '));

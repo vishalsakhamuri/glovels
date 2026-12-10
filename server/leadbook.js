@@ -296,6 +296,11 @@ module.exports = function leadbook(x) {
     const counts = countsOf(all, archivedCount(s));
     let list = view === 'archived' ? book(s, true) : all;
     const text = String(q.q || '').trim().slice(0, 120);
+    /* Patch 353: When they came in — Indian calendar days, both ends kept,
+       on the day the lead was filed. The same on the book and Archived. */
+    const came = DAYS.cameInRange(q.time, q.from, q.to, Date.now());
+    if (came && came.error) return json(res, 422, { error: came.error });
+    if (came) list = list.filter(l => DAYS.inCameIn(came, l.at));
     if (view === 'archived') {
       const r = String(q.reason || '');
       if (ARCH[r]) list = list.filter(l => l.archived && l.archived.reason === r);
@@ -313,8 +318,6 @@ module.exports = function leadbook(x) {
       const own = String(q.owner || '');
       if (own === 'none') list = list.filter(l => !l.ownerId);
       else if (/^\d+$/.test(own)) list = list.filter(l => l.ownerId === Number(own));
-      const days = { '7': 7, '30': 30 }[String(q.time || '')];
-      if (days) list = list.filter(l => Date.now() - at(l) <= days * DAY);
       list = list.filter(l => matchesQ(l, text));
       sortBy(list, SORTS.includes(String(q.sort)) ? String(q.sort) : 'action');
     }
@@ -324,6 +327,7 @@ module.exports = function leadbook(x) {
     const people = staffList();
     return json(res, 200, {
       view, total, page, pages, pageSize: PAGE,
+      came: came ? { key: came.key, from: came.from, to: came.to } : null,
       leads: list.slice((page - 1) * PAGE, page * PAGE),
       counts,
       /* Every source in the book, for the filter. */

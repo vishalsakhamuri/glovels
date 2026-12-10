@@ -125,4 +125,62 @@ function addDays(from, days) {
     .toISOString().slice(0, 10);
 }
 
-module.exports = { istDay, istHour, moment, daysBetweenDays, daysPast, isPast, addDays, DAY, IST_OFFSET };
+/**
+ * Patch 353: "When they came in" on the Leads page — a range of Indian
+ * calendar days, both ends included, for one of the named choices or a
+ * custom From/To.
+ *
+ *   today      00:00 today (IST) until now
+ *   yesterday  the whole of yesterday
+ *   7d         today and the 6 days before it
+ *   thismonth  the 1st of this month until now
+ *   lastmonth  the whole of last month
+ *   30d        today and the 29 days before it
+ *   custom     from..to, both 'YYYY-MM-DD', both included
+ *
+ * '7' and '30' are the old values of the same filter (links people kept).
+ * Returns null for Any time, { error } for a range that cannot be used, and
+ * otherwise { key, from, to }. A lead is in the range when istDay(created) is
+ * between from and to — compared as text, which is safe for 'YYYY-MM-DD'.
+ */
+const CAME_IN = ['today', 'yesterday', '7d', 'thismonth', 'lastmonth', '30d', 'custom'];
+const realDay = d => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return false;
+  const x = Date.parse(d + 'T00:00:00Z');
+  return Number.isFinite(x) && new Date(x).toISOString().slice(0, 10) === d;
+};
+function cameInRange(when, from, to, now) {
+  let w = String(when == null ? '' : when).trim();
+  if (w === '7') w = '7d';
+  if (w === '30') w = '30d';
+  if (!w || w === 'any' || !CAME_IN.includes(w)) return null;
+  const today = istDay(now == null ? Date.now() : now);
+  const first = back => {
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+    return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
+  };
+  switch (w) {
+    case 'today': return { key: w, from: today, to: today };
+    case 'yesterday': { const y = addDays(today, -1); return { key: w, from: y, to: y }; }
+    case '7d': return { key: w, from: addDays(today, -6), to: today };
+    case '30d': return { key: w, from: addDays(today, -29), to: today };
+    case 'thismonth': return { key: w, from: first(0), to: today };
+    case 'lastmonth': return { key: w, from: first(1), to: addDays(first(0), -1) };
+    default: {
+      const f = String(from || '').trim(), t = String(to || '').trim();
+      if (!f || !t) return { error: 'Choose both a From and a To date.' };
+      if (!realDay(f) || !realDay(t)) return { error: 'Those dates are not real dates.' };
+      if (f > today || t > today) return { error: 'The dates cannot be in the future.' };
+      if (t < f) return { error: 'The To date cannot be before the From date.' };
+      return { key: w, from: f, to: t };
+    }
+  }
+}
+const inCameIn = (range, at) => {
+  if (!range || range.error) return true;
+  const d = istDay(at);
+  return d >= range.from && d <= range.to;
+};
+
+module.exports = { istDay, istHour, moment, daysBetweenDays, daysPast, isPast, addDays, DAY, IST_OFFSET,
+  CAME_IN, cameInRange, inCameIn };

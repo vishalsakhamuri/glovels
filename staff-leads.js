@@ -32,11 +32,16 @@
     '.lbfilters input.grow{flex:1;min-width:180px;max-width:none}.lbfilters .on{border-color:#13385c;background:#f3f7fc}',
     '.lbshow{margin:0 0 10px;font:600 12.6px/1.5 var(--sans,inherit);color:var(--muted,#5d6b7a)}.lbshow b{color:#0b1e31}',
     '.lbshow button{border:0;background:none;color:#1a4fb4;font:inherit;cursor:pointer;text-decoration:underline;padding:0 0 0 6px}',
+    '.lbwhen{display:inline-flex;align-items:center;gap:2px}.lbwclr{border:0;background:none;color:#5d6b7a;font:700 16px/1 var(--sans,inherit);cursor:pointer;padding:4px 6px;border-radius:6px}.lbwclr:hover{color:#0b1e31;background:#eef2f6}',
+    '.lbrange{padding:14px 16px;min-width:250px}.lbrange b{display:block;font:700 13px/1.4 var(--sans,inherit);color:#0b1e31;margin-bottom:10px}',
+    '.lbrange label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;font:600 12.6px/1.3 var(--sans,inherit);color:#33465a}',
+    '.lbrange input{padding:6px 8px;border:1.5px solid #d8dde4;border-radius:8px;font:500 13px/1.3 var(--sans,inherit);color:#0b1e31}',
+    '.lbrange .err{margin:2px 0 8px;color:#a1261b;font:600 12.2px/1.4 var(--sans,inherit)}.lbrange .act{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}',
     '.lbsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 12px;margin:0 0 10px;border-radius:11px;background:#0d2338;color:#fff;font:600 13px/1.4 var(--sans,inherit)}',
     '.lbsel .btn{background:#fff;color:#0b1e31;border-color:#fff}.lbsel .lnk{border:0;background:none;color:#cfe0f5;cursor:pointer;font:inherit;text-decoration:underline}',
     '.lbcard{padding:0!important;overflow:visible}',
     /* the tab is not a card of its own: the filters sit on the page, the table is the card */
-    '#t-book,#t-archived{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}',
+    '#t-book,#t-archived,#t-where{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}',
     '.lbt{width:100%;border-collapse:collapse;table-layout:fixed;font:500 13px/1.45 var(--sans,inherit)}',
     '.lbt th{text-align:left;font:700 11.2px/1.3 var(--sans,inherit);letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5d6b7a);padding:11px 10px;border-bottom:1px solid var(--line,#e3e8ef);background:#fafbfd}',
     '.lbt td{padding:12px 10px;border-bottom:1px solid #eef1f5;vertical-align:top;overflow-wrap:anywhere}',
@@ -172,7 +177,7 @@
     var opts = { method: method, credentials: 'same-origin', headers: {} };
     if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     var r = await fetch(path, opts);
-    if (r.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname); throw new Error('signed out'); }
+    if (r.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('signed out'); }
     var data = await r.json().catch(function () { return {}; });
     if (!r.ok) { var e = new Error(data.error || ('HTTP ' + r.status)); e.status = r.status; e.data = data; throw e; }
     return data;
@@ -180,13 +185,117 @@
 
   /* ------------------------------------------------------------- state */
   var S = {
-    me: null, data: null, view: 'book', count: '', stage: '', reason: '', source: '', owner: '', time: '', q: '',
+    me: null, data: null, view: 'book', count: '', stage: '', reason: '', source: '', owner: '', time: '', tfrom: '', tto: '', q: '',
     sort: 'action', page: 1, aq: '', areason: '', apage: 1, sel: new Map(), rows: new Map(), busy: false,
   };
   var COUNT_NAME = { contact: 'To contact now', due: 'Follow-ups due', unassigned: 'Unassigned', won: 'Converted in the last 30 days' };
   var STAGES = [], REASONS = [];
   function stageMeta(k) { return STAGES.find(function (x) { return x.key === k; }) || { key: k, label: k, color: 'grey', def: '' }; }
   function sortKey() { return 'glv.leads.sort.' + (S.me ? S.me.id : ''); }
+
+  /* ------------------------------------------------- when they came in
+     Patch 353. One choice for the book, Archived and Where they come from,
+     counted in Indian calendar days on the day the lead was filed (the
+     server does the counting; this only says which). It lives in the page
+     address — ?time=7d, or ?time=custom&from=…&to=… — so a reload keeps it
+     and a copied link opens the same list. */
+  var WHEN = [['', 'Any time'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'],
+    ['thismonth', 'This month'], ['lastmonth', 'Last month'], ['30d', 'Last 30 days']];
+  var DAYRE = /^\d{4}-\d{2}-\d{2}$/;
+  function okRange(f, t) {
+    if (!DAYRE.test(f || '') || !DAYRE.test(t || '')) return 'Choose both a From and a To date.';
+    if (plusDays(f, 0) !== f || plusDays(t, 0) !== t) return 'Those dates are not real dates.';
+    if (f > istDay() || t > istDay()) return 'The dates cannot be in the future.';
+    if (t < f) return 'The To date cannot be before the From date.';
+    return '';
+  }
+  function whenLabel() {
+    if (S.time === 'custom') return S.tfrom === S.tto ? fmtDay(S.tfrom) : fmtDay(S.tfrom) + ' – ' + fmtDay(S.tto);
+    var w = WHEN.find(function (x) { return x[0] === S.time; });
+    return w ? w[1] : 'Any time';
+  }
+  function timeQs() {
+    if (!S.time) return '';
+    return S.time === 'custom' ? 'time=custom&from=' + S.tfrom + '&to=' + S.tto : 'time=' + S.time;
+  }
+  function setWhen(key, f, t) {
+    S.time = key || ''; S.tfrom = key === 'custom' ? f : ''; S.tto = key === 'custom' ? t : '';
+    S.page = 1; S.apage = 1;
+    syncUrl(); paintWhen(); refresh();
+    if (S.pane === 'where') loadWhere();
+  }
+  function paintWhen() {
+    var html = WHEN.map(function (x) { return opt(x[0], x[1], S.time === x[0]); }).join('')
+      + (S.time === 'custom' ? opt('custom:set', whenLabel(), true) : '') + opt('custom', 'Custom range…', false);
+    $$('select[data-when]').forEach(function (sel) {
+      /* Only when it changed: a live update repaints the filters, and
+         rebuilding the list would close one somebody has open. */
+      if (sel._whenHtml !== html) { sel.innerHTML = html; sel._whenHtml = html; }
+      sel.value = S.time === 'custom' ? 'custom:set' : S.time;
+      sel.classList.toggle('on', !!S.time);
+      var x = sel.parentNode.querySelector('[data-whenclear]'); if (x) x.hidden = !S.time;
+    });
+  }
+  function syncUrl() {
+    if (!window.history || !history.replaceState) return;
+    var u = new URLSearchParams(location.search);
+    ['time', 'from', 'to', 'tab'].forEach(function (k) { u.delete(k); });
+    if (S.time) { u.set('time', S.time); if (S.time === 'custom') { u.set('from', S.tfrom); u.set('to', S.tto); } }
+    var tab = S.pane === 'where' ? 'where' : S.view === 'archived' ? 'archived' : '';
+    if (tab) u.set('tab', tab);
+    var q = u.toString(), next = location.pathname + (q ? '?' + q : '') + location.hash;
+    if (next === location.pathname + location.search + location.hash) return;
+    try { history.replaceState(history.state, '', next); } catch (e) { /* the address stays */ }
+  }
+  function readUrl() {
+    var u = new URLSearchParams(location.search);
+    var t = u.get('time') || '';
+    if (t === '7') t = '7d';
+    if (t === '30') t = '30d';
+    if (t === 'custom') {
+      var f = u.get('from') || '', to = u.get('to') || '';
+      if (!okRange(f, to)) { S.time = 'custom'; S.tfrom = f; S.tto = to; }
+    } else if (WHEN.some(function (x) { return x[0] && x[0] === t; })) S.time = t;
+    var tab = u.get('tab');
+    return tab === 'archived' || tab === 'where' ? tab : '';
+  }
+  async function loadWhere() {
+    if (!window.GlvWhere) return;
+    var r = await window.GlvWhere(timeQs());
+    if (!r) return;
+    var w = $('#wShow'); if (!w) return;
+    if (r.error) {
+      w.textContent = r.error;
+      /* Not the bars of the time chosen before. */
+      ['#srcBars', '#lostBars'].forEach(function (k) { var b = $(k); if (b) b.innerHTML = ''; });
+      if (r.status === 422 && S.time === 'custom') setWhen('');
+      return;
+    }
+    var n = (r.summary && r.summary.total) || 0;
+    w.innerHTML = '<b>' + n + '</b> lead' + (n === 1 ? '' : 's') + (S.time ? ' came in ' + esc(S.time === 'custom' ? whenLabel() : whenLabel().toLowerCase())
+      + '<button type="button" data-whenclear>Back to Any time</button>' : ' in the book, from the start');
+  }
+  function rangePicker(sel) {
+    var today = istDay();
+    var f0 = S.time === 'custom' ? S.tfrom : '', t0 = S.time === 'custom' ? S.tto : '';
+    var el = openPop(sel, '<div class="lbrange"><b>Came in between</b>'
+      + '<label>From <input type="date" data-rfrom max="' + today + '" value="' + esc(f0) + '"></label>'
+      + '<label>To <input type="date" data-rto max="' + today + '"' + (f0 ? ' min="' + esc(f0) + '"' : '') + ' value="' + esc(t0) + '"></label>'
+      + '<p class="err" role="alert" hidden></p>'
+      + '<div class="act"><button type="button" class="btn btn-ghost btn-sm" data-rcancel>Cancel</button><button type="button" class="btn btn-sm" data-rapply>Apply</button></div></div>', 'lbrangepop');
+    var fi = el.querySelector('[data-rfrom]'), ti = el.querySelector('[data-rto]'), er = el.querySelector('.err');
+    fi.addEventListener('change', function () { ti.min = fi.value || ''; });
+    function apply() {
+      var msg = okRange(fi.value, ti.value);
+      if (msg) { er.textContent = msg; er.hidden = false; return; }
+      closePop(true); setWhen('custom', fi.value, ti.value);
+    }
+    el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); apply(); } });
+    el.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-rcancel]')) return closePop(true);
+      if (ev.target.closest('[data-rapply]')) apply();
+    });
+  }
 
   /* ------------------------------------------------------------- toasts */
   var toastT = null;
@@ -223,9 +332,11 @@
       p.push('view=archived');
       if (S.aq) p.push('q=' + encodeURIComponent(S.aq));
       if (S.areason) p.push('reason=' + S.areason);
+      if (S.time) p.push(timeQs());
       p.push('page=' + S.apage);
     } else {
-      ['count', 'stage', 'source', 'owner', 'time', 'q'].forEach(function (k) { if (S[k]) p.push(k + '=' + encodeURIComponent(S[k])); });
+      ['count', 'stage', 'source', 'owner', 'q'].forEach(function (k) { if (S[k]) p.push(k + '=' + encodeURIComponent(S[k])); });
+      if (S.time) p.push(timeQs());
       if (S.stage === 'lost' && S.reason) p.push('reason=' + S.reason);
       p.push('sort=' + S.sort, 'page=' + S.page);
     }
@@ -238,8 +349,18 @@
        accident: a new page, filter, count or search clears the selection. */
     var q0 = qs();
     if (q0 !== lastQs) { S.sel.clear(); lastQs = q0; }
+    /* The address follows the tab and the time, whatever changed them (a
+       count clicked on Archived goes back to the book). */
+    syncUrl();
     var d;
-    try { d = await api('GET', '/api/staff/leadbook?' + qs()); } catch (e) { if (e.message !== 'signed out') toast(e.message, { bad: true }); return; }
+    try { d = await api('GET', '/api/staff/leadbook?' + qs()); } catch (e) {
+      if (e.message === 'signed out') return;
+      toast(e.message, { bad: true });
+      /* A date range the server would not take (an old link, a clock that
+         was wrong): back to Any time rather than an empty screen. */
+      if (e.status === 422 && S.time === 'custom' && my === loadSeq) { setWhen(''); }
+      return;
+    }
     if (my !== loadSeq) return;
     S.data = d; STAGES = d.stages; REASONS = d.reasons;
     S.rows = new Map(d.leads.map(function (l) { return [l.id, l]; }));
@@ -275,7 +396,7 @@
     (d.owners || []).forEach(function (o) { if (!owners.has(String(o.id))) owners.set(String(o.id), o.name); });
     $('#fOwner').innerHTML = opt('', 'Any owner', !S.owner) + opt('none', 'Unassigned', S.owner === 'none')
       + [].concat(Array.from(owners)).map(function (o) { return opt(o[0], o[1], S.owner === o[0]); }).join('');
-    $('#fTime').value = S.time; $('#fSort').value = S.sort;
+    paintWhen(); $('#fSort').value = S.sort;
     ['#fStage', '#fReason', '#fSource', '#fOwner', '#fTime'].forEach(function (s) { $(s).classList.toggle('on', !!$(s).value); });
     $('#fSort').classList.toggle('on', S.sort !== 'action');
   }
@@ -415,6 +536,7 @@
     var filt = S.count || S.stage || S.source || S.owner || S.time || S.q;
     t.innerHTML = '<b>' + d.total + '</b> of ' + d.counts.book + ' lead' + (d.counts.book === 1 ? '' : 's')
       + (S.count ? ' · ' + esc(COUNT_NAME[S.count]) : '')
+      + (S.time ? ' · came in ' + esc(S.time === 'custom' ? whenLabel() : whenLabel().toLowerCase()) : '')
       + (filt ? '<button type="button" data-clearall>Clear filters</button>' : '');
   }
   function paint() {
@@ -918,7 +1040,7 @@
   /* ------------------------------------------------------------- archived tab */
   function paintArchived() {
     var d = S.data;
-    $('#arReason').value = S.areason;
+    $('#arReason').value = S.areason; paintWhen();
     $('#arRows').innerHTML = d.leads.map(function (l) {
       var a = l.archived || {};
       return '<tr data-row="' + l.id + '"><td><div class="lbwho-t"><button type="button" class="lbname" data-open="' + l.id + '">' + esc(titleOf(l)) + '</button><span class="lbref">' + esc(l.ref) + '</span>'
@@ -929,7 +1051,7 @@
           : esc(a.label)) + '</td>'
         + '<td>' + esc(a.by || '—') + '<br><span style="color:var(--muted);font-size:12px">' + esc(fmtDay(a.at)) + '</span></td>'
         + '<td>' + (l.can && l.can.restore ? '<button type="button" class="btn btn-ghost btn-sm" data-restore="' + l.id + '">Restore</button>' : '<span style="color:var(--muted);font-size:12px">Admin only</span>') + '</td></tr>';
-    }).join('') || '<tr><td colspan="5"><div class="lbempty"><b>Nothing archived' + (S.aq || S.areason ? ' matches' : '') + '</b>Spam, tests and duplicates end up here.</div></td></tr>';
+    }).join('') || '<tr><td colspan="5"><div class="lbempty"><b>Nothing archived' + (S.aq || S.areason || S.time ? ' matches' : '') + '</b>Spam, tests and duplicates end up here.</div></td></tr>';
     $('#arPager').innerHTML = pagerHtml(d.page, d.pages, d.total);
   }
 
@@ -1111,13 +1233,16 @@
     if (tab) {
       var v = tab.dataset.t;
       showPane(v);
-      if (v === 'where') { if (window.GlvWhere) window.GlvWhere(); return; }
+      if (v === 'where') { syncUrl(); loadWhere(); return; }
       if (v !== S.view) { S.view = v; closePop(); refresh(); }
+      syncUrl();
       return;
     }
     if (e.target.closest('[data-clearall]')) {
-      S.count = S.stage = S.reason = S.source = S.owner = S.time = S.q = ''; S.page = 1; $('#fQ').value = ''; refresh(); return;
+      S.count = S.stage = S.reason = S.source = S.owner = S.time = S.tfrom = S.tto = S.q = ''; S.page = 1; $('#fQ').value = '';
+      syncUrl(); paintWhen(); refresh(); return;
     }
+    if (e.target.closest('[data-whenclear]')) { setWhen(''); return; }
     var pg = e.target.closest('[data-page]');
     if (pg && !pg.disabled) {
       if (S.view === 'archived') S.apage = Number(pg.dataset.page); else S.page = Number(pg.dataset.page);
@@ -1176,6 +1301,25 @@
     var t = e.target;
     if (t.matches && t.matches('[data-owner]') && t.dataset.kbd) { delete t.dataset.kbd; ownerCommit(t); }
   });
+  var whenKbd = 0;
+  function whenCommit(t) {
+    delete t.dataset.kbd;
+    var v = t.value;
+    if (v === 'custom:set' || v === (S.time === 'custom' ? 'custom:set' : S.time)) return;
+    if (v === 'custom') { paintWhen(); return rangePicker(t); }
+    return setWhen(v);
+  }
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('select[data-when]')) return;
+    if (/^Arrow|^Page|^Home|^End/.test(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) { whenKbd = Date.now(); t.dataset.kbd = '1'; }
+    if (e.key === 'Enter' && t.dataset.kbd) { e.preventDefault(); whenCommit(t); }
+    if (e.key === 'Escape' && t.dataset.kbd) { delete t.dataset.kbd; paintWhen(); }
+  });
+  document.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (t.matches && t.matches('select[data-when]') && t.dataset.kbd) whenCommit(t);
+  });
   function ownerCommit(t) {
     var l = lead(t.dataset.owner); if (!l) return;
     if (String(l.ownerId || '') === String(t.value || '')) return;
@@ -1192,7 +1336,14 @@
       return paintSel();
     }
     if (t.id === 'lbAll') { S.data.leads.forEach(function (x) { if (t.checked) S.sel.set(x.id, x); else S.sel.delete(x.id); }); return paint(); }
-    var map = { fStage: 'stage', fReason: 'reason', fSource: 'source', fOwner: 'owner', fTime: 'time', fSort: 'sort' };
+    if (t.matches('select[data-when]')) {
+      /* Arrowing through a closed list fires a change per option on some
+         systems: wait for Enter or for leaving the box. */
+      if (t.dataset.kbd && Date.now() - whenKbd < 1500) return;
+      return whenCommit(t);
+    }
+    var map = { fStage: 'stage', fReason: 'reason', fSource: 'source', fOwner: 'owner', fSort: 'sort' };
+
     if (map[t.id]) {
       S[map[t.id]] = t.value; S.page = 1;
       if (t.id === 'fStage' && t.value !== 'lost') S.reason = '';
@@ -1216,9 +1367,14 @@
     start: async function (me) {
       S.me = (me && me.user) || null;
       try { var s0 = localStorage.getItem(sortKey()); if (['action', 'newest', 'next'].indexOf(s0) >= 0) S.sort = s0; } catch (e) { /* default */ }
+      var tab0 = readUrl();
+      if (tab0 === 'archived') { S.view = 'archived'; showPane('archived'); }
+      if (tab0 === 'where') showPane('where');
+      paintWhen();
       mq.addEventListener ? mq.addEventListener('change', applyMode) : mq.addListener(applyMode);
       applyMode();
       await refresh();
+      if (tab0 === 'where') loadWhere();
       var want = Number(new URLSearchParams(location.search).get('lead') || 0);
       if (want) openPanel(want);
     },

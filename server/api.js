@@ -13365,14 +13365,19 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
     /* The summary the office asks for, counted here so every screen showing it
        shows the same numbers. */
-    const by = (key) => leads.reduce((m, l) => {
+    /* Patch 353: Where they come from, for the time chosen on the Leads
+       page (?time=…, or time=custom&from=&to=). Without it, the whole book. */
+    const came = DAYS.cameInRange(qs.time, qs.from, qs.to, Date.now());
+    if (came && came.error) return json(res, 422, { error: came.error });
+    const counted = came ? leads.filter(l => DAYS.inCameIn(came, l.at)) : leads;
+    const by = (key) => counted.reduce((m, l) => {
       const k = l[key] || 'unknown';
       m[k] = (m[k] || 0) + 1;
       return m;
     }, {});
-    const won = leads.filter(l => l.status === 'converted');
+    const won = counted.filter(l => l.status === 'converted');
     const bySource = {};
-    leads.forEach(l => {
+    counted.forEach(l => {
       const k = l.source || 'website';
       if (!bySource[k]) bySource[k] = { leads: 0, converted: 0, lost: 0, followUps: 0 };
       bySource[k].leads++;
@@ -13384,6 +13389,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return json(res, 200, {
       archivedView: wantArchived,
       period, sort,
+      came: came ? { key: came.key, from: came.from, to: came.to } : null,
       archivedCount: s.role === 'admin' ? db.archivedEnquiries().length : 0,
       /* Go-live spam test (3 Nov): the screen shows at most this many, newest
          first — and SAYS how many there are, so a flood that pushes the real
@@ -13398,19 +13404,19 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       counsellors: db.activeCaseworkers().map(c => ({ id: c.id, name: c.name })),
       statuses: LEAD_STATUS, reasons: LOST_REASONS,
       summary: {
-        total: leads.length,
+        total: counted.length,
         byStatus: by('status'),
         bySource,
-        byReason: leads.filter(l => l.status === 'lost')
+        byReason: counted.filter(l => l.status === 'lost')
           .reduce((m, l) => { const k = l.lostReason || 'other'; m[k] = (m[k] || 0) + 1; return m; }, {}),
-        followUps: leads.reduce((n, l) => n + l.followUps, 0),
+        followUps: counted.reduce((n, l) => n + l.followUps, 0),
         converted: won.length,
         /* Untouched, and old enough that it is a problem rather than a queue.
            This is the number that should make somebody uncomfortable. */
-        cold: leads.filter(l => !l.internal && l.status !== 'converted' && l.status !== 'lost'
+        cold: counted.filter(l => !l.internal && l.status !== 'converted' && l.status !== 'lost'
           && !l.followUps && Date.now() - new Date(l.at).getTime() > DAY).length,
         /* Round 175: the office's own test enquiries, in the book with a chip. */
-        internal: leads.filter(l => l.internal).length,
+        internal: counted.filter(l => l.internal).length,
       },
     });
   }));
