@@ -95,7 +95,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('board package is the same value the old Package column used', old && old.package === dina.package, (old && old.package) + ' vs ' + dina.package);
     const keys = Object.keys(dina).sort().join(',');
     /* Patch 351 adds created, noEmail and staffAdded (a student the office added for an agency). */
-    check('board rows: only source, partner, package added', keys === 'apps,closeNote,closedAt,closedBy,comment,commentCount,counsellor,created,destination,email,id,intake,latestComment,name,noEmail,package,partner,pendingLabel,pendingWhat,pendingWith,source,staffAdded,stage,stage7,stageKey,status,steps,updated,updatedDay', keys);
+    check('board rows: only the listed keys (patch 355: whose move, last moved, who may work)', keys === 'apps,canSeeFile,canWork,closeNote,closedAt,closedBy,comment,commentCount,counsellor,created,destination,email,id,intake,latestComment,mine,moved,name,noEmail,package,partner,partnerClosed,pendingLabel,pendingWhat,pendingWith,quietDays,source,staffAdded,stage,stage7,stageKey,status,steps,updated,updatedDay', keys);
     const top = Object.keys(b).sort().join(',');
     check('board response: same top-level keys as before', top === 'admin,at,canDelete,closed,counsellors,counts,me,model7,stages,students,today,total,yesterday', top);
 
@@ -130,8 +130,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.click('#kTiles [data-go="unassigned"]');
     await until(async () => /ops/.test(page.url()) && await page.inputValue('#stuCoun') === '0');
     await sleep(300);
-    const un = await page.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].map(tr => { const s = tr.querySelector('[data-scoun]'); return s ? s.value : 'x'; }));
-    check('Unassigned → Students filtered to Nobody assigned', await page.inputValue('#stuCoun') === '0' && un.length > 0 && un.every(v => v === ''), un.join(','));
+    const un = await page.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].map(tr => tr.querySelector('td.coc').textContent.trim()));
+    check('Unassigned → Students filtered to Nobody assigned', await page.inputValue('#stuCoun') === '0' && un.length > 0 && un.every(v => v === 'No counsellor'), un.join(','));
     check('Unassigned → the address is plain ops.html#students again', /\/ops(\.html)?#students$/.test(page.url()), page.url());
     check('Unassigned → count matches Organisation', (await page.$$('#stuRows tr[data-stu]')).length === Number(await (async () => { await sleep(0); return (await call('/api/staff/overview', A)).body.unassigned; })()));
 
@@ -175,9 +175,10 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.screenshot({ path: '/tmp/orgtiles-students.png' });
     const opts = await page.$$eval('#stuSrc option', o => o.map(x => x.value));
     check('a Source filter: All / Partner / Direct / Lead', JSON.stringify(opts) === '["","partner","direct","lead"]', opts.join(','));
-    check('the Source filter sits next to Open / Closed', await page.evaluate(() => document.getElementById('stuSrc').nextElementSibling.nextElementSibling === document.getElementById('stuSeg') || document.getElementById('stuSrc').nextElementSibling === document.getElementById('stuSeg')));
+    check('the Source filter is in More filters, Open / Closed in the tools row', await page.evaluate(() => !!document.getElementById('stuSrc').closest('#stuMore') && !!document.getElementById('stuSeg').closest('.sttools')));
     const ids = () => page.$$eval('#stuRows tr[data-stu]', t => t.map(x => Number(x.dataset.stu)));
     const id = w => made[w].id;
+    if (await page.$eval('#stuMore', e => e.hidden)) await page.click('#stuMoreBtn');
     await page.selectOption('#stuSrc', 'partner'); await sleep(200);
     let got = await ids();
     check('Partner on Open: only Pari', got.includes(id('Pari Partner')) && !got.includes(id('Dina Direct')) && !got.includes(id('Lalit Lead')), got.join(','));
@@ -192,11 +193,13 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.selectOption('#stuSrc', ''); await sleep(200);
     got = await ids();
     check('All: everybody back', [id('Pari Partner'), id('Dina Direct'), id('Lalit Lead')].every(x => got.includes(x)));
-    /* Package on every row */
-    const pk = await page.$$eval('#stuRows tr[data-stu]', t => t.map(x => !!x.querySelector('.stupk')));
-    check('every open row shows its package (or "No package")', pk.length && pk.every(Boolean));
-    check('Dina’s row shows the package bought', (await page.textContent('#stuRows tr[data-stu="' + id('Dina Direct') + '"] .stupk')).trim() === dina.package, dina.package);
-    check('Pari’s row says No package', /No package/.test(await page.textContent('#stuRows tr[data-stu="' + id('Pari Partner') + '"] .stupk')));
+    /* Patch 355: the package left the row for the side panel. */
+    await page.click('#stuRows tr[data-stu="' + id('Dina Direct') + '"] .stnm'); await sleep(500);
+    check('Dina’s panel shows the package bought', new RegExp(dina.package.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await page.textContent('#stuPanel .sph .sub')), dina.package);
+    await page.keyboard.press('Escape'); await sleep(250);
+    await page.click('#stuRows tr[data-stu="' + id('Pari Partner') + '"] .stnm'); await sleep(500);
+    check('Pari’s panel says No package', /No package/.test(await page.textContent('#stuPanel .sph .sub')));
+    await page.keyboard.press('Escape'); await sleep(250);
     check('searching the agency name finds the partner student', await (async () => { await page.fill('#stuQ', 'sunrise overseas'); await sleep(200); const g = await ids(); await page.fill('#stuQ', ''); await sleep(150); return g.length === 1 && g[0] === id('Pari Partner'); })());
     /* Closed list */
     await page.click('#stuSeg [data-sview="1"]');
@@ -207,7 +210,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.selectOption('#stuSrc', 'direct'); await sleep(200);
     got = await ids();
     check('Direct on Closed: not Pia', !got.includes(id('Pia Partnerclosed')), got.join(','));
-    check('closed rows show the package too', (await page.$$eval('#stuRows tr[data-stu]', t => t.every(x => !!x.querySelector('.stupk')))));
+    check('a closed row opens its panel with the package too', await (async () => { await page.selectOption('#stuSrc', 'partner'); await sleep(250); await page.click('#stuRows tr[data-stu="' + id('Pia Partnerclosed') + '"] .stnm'); await sleep(500); const t = await page.textContent('#stuPanel .sph .sub'); await page.keyboard.press('Escape'); await sleep(250); return /package/i.test(t); })());
 
     /* A phone: the bar still fits */
     const ph = await ctx.newPage();
@@ -215,7 +218,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     ph.on('pageerror', e => errs.push('390: ' + String(e && e.message || e)));
     await ph.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await ph.$('#stuRows tr[data-stu]'));
-    check('phone: the Source filter is on screen', await ph.evaluate(() => { const r = document.getElementById('stuSrc').getBoundingClientRect(); return r.width > 0 && r.right <= window.innerWidth + 1; }));
+    await ph.click('#stuMoreBtn'); await sleep(200);
+    check('phone: the Source filter is on screen (inside More filters)', await ph.evaluate(() => { const r = document.getElementById('stuSrc').getBoundingClientRect(); return r.width > 0 && r.right <= window.innerWidth + 1; }));
 
     /* A counsellor sees no admin-only filters, but Source and package work */
     const kav = await login('kavya@glovels.com');

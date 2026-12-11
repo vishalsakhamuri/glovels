@@ -139,7 +139,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await page.$('#stuRows tr[data-stu="' + id('Mina QA') + '"] td.cmt'));
     const heads = await page.$$eval('#stuHead th', t => t.map(x => x.textContent.trim()));
-    check('a Comments column, after Status (patch 344)', heads.indexOf('Comments') === heads.indexOf('Status') + 1 && !heads.some(h => /Latest from the counsellor/.test(h)), heads.join('|'));
+    check('a Comments column, after Status · next step (patch 355)', heads.indexOf('Comments') === heads.indexOf('Status · next step') + 1 && !heads.some(h => /Latest from the counsellor/.test(h)), heads.join('|'));
     const minaCell = await page.textContent('#stuRows tr[data-stu="' + id('Mina QA') + '"] td.cmt');
     /* Patch 349: no count and no "View all" (owner, 8 Dec). */
     check('CM-01: with comments — latest author and date, text, + Add (no count, no View all)', /Glovels Admin/.test(minaCell) && /today/.test(minaCell) && /side-effect check/.test(minaCell) && /\+ Add comment/.test(minaCell) && !/View all/.test(minaCell), minaCell.replace(/\s+/g, ' '));
@@ -190,13 +190,15 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await until(async () => /Posted with the keyboard/.test(await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt')));
     check('CM-04: Ctrl + Enter posts', /Posted with the keyboard/.test(await page.textContent('#stuRows tr[data-stu="' + id('Nora QA') + '"] td.cmt')));
     await page.screenshot({ path: '/tmp/comments-list.png' });
-    /* The comment itself → the file's Comments (patch 349; was "View all") */
+    /* The comment itself → the side panel's thread (patch 355; was the file page) */
     await page.click('#stuRows tr[data-stu="' + id('Mina QA') + '"] .cmt-txt');
-    await until(async () => /tab=comments/.test(page.url()) && await page.$('#cmList .cm-item'));
-    await until(async () => await page.evaluate(() => { const t = document.querySelector('.tab[data-t="comments"]'); return t && t.getAttribute('aria-selected') === 'true'; }));
-    check('CM-08: the comment opens the file on Comments, newest first', /side-effect check/.test(await page.textContent('#cmList .cm-item:first-child')) && (await page.$$('#cmList .cm-item')).length === 3);
-    check('CM-08: the cursor is in the box', await until(async () => await page.evaluate(() => document.activeElement && document.activeElement.id === 'cmText'), 3000));
-    /* Patch 347: the Comments tab carries no badge (spec, section 5). */
+    await until(async () => (await page.$$('#stuPanel .spcl li')).length === 3);
+    check('CM-08: the comment opens the panel’s thread, newest first', /side-effect check/.test(await page.textContent('#stuPanel .spcl li:first-child')) && (await page.$$('#stuPanel .spcl li')).length === 3);
+    check('CM-08: the cursor is in the box', await until(async () => await page.evaluate(() => document.activeElement && document.activeElement.id === 'spAdd'), 3000));
+    await page.keyboard.press('Escape'); await sleep(300);
+    /* Patch 347: the file page's Comments tab carries no badge (spec, section 5). */
+    await page.goto(BASE + '/counsellor?student=' + id('Mina QA') + '&tab=comments', { waitUntil: 'domcontentloaded' });
+    await until(async () => await page.$('#cmList .cm-item'));
     check('the Comments tab carries no badge', !(await page.$('#sfDeck .tab[data-t="comments"] .sf-badge')));
     const multi = await page.$$eval('#cmList .cm-text', t => t.map(x => x.innerText));
     check('CM-14: line breaks kept in the file', multi.some(t => /onerror=window.__x=1>\nsecond line\nthird line/.test(t)), JSON.stringify(multi).slice(0, 200));

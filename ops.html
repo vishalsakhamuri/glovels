@@ -218,7 +218,10 @@ body.sla-off .q .sla,body.sla-off .slacol{display:none}
 .optabs button{border:0;background:transparent;border-radius:999px;padding:9px 18px;font:700 13.5px var(--sans);color:var(--muted);cursor:pointer}
 .optabs button[aria-selected="true"]{background:var(--navy,#0f1f33);color:#fff}
 .optabs button span{font-weight:600;opacity:.75}
-body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error):not(.stumenu):not(.studlg):not(.stutoast){display:none!important}
+body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error):not(.studlg):not(.stutoast){display:none!important}
+/* Patch 355 (spec §1): the greeting, the ring, "Say:" and "Set SLAs" stay
+   on Overview. The Students tab keeps the switch, the time and Refresh. */
+body.vstu #summary,body.vstu .gauge,body.vstu #nounSel,body.vstu #slaBtn{display:none!important}
 /* Patch 341: Partners — the agencies, one agency, and the update for them. */
 body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg){display:none!important}
 .parhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
@@ -293,14 +296,8 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .navbadge:empty{display:none}
 #parUpdText{width:100%;box-sizing:border-box;height:280px;border:1px solid var(--rule);border-radius:10px;padding:11px 13px;font:12.6px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
 .studlg.wide{width:min(600px,94vw)}
-.stutbl .stuag{cursor:pointer;border:0}
-.stutbl .stuag:hover{background:#dbe7f8}
 .stubulk select{border:0;border-radius:8px;padding:6px 9px;font:600 12.5px var(--sans);color:var(--ink)}
 @media (max-width:900px){.pstats{grid-template-columns:repeat(2,1fr)}.pstat{border-bottom:1px solid var(--rule)}.pcols{grid-template-columns:1fr}}
-.stubar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
-.stubar input,.stubar select{border:1px solid var(--rule);border-radius:11px;padding:10px 12px;font:500 13.5px var(--sans);background:var(--panel);color:inherit}
-.stubar input{flex:1 1 260px;min-width:200px}
-.stun{margin-left:auto;font:600 12.5px var(--sans);color:var(--muted)}
 /* Patch 338: Open / Closed switch, bulk bar, row menu, dialogs, toast. */
 .stuseg{display:inline-flex;background:var(--panel);border:1px solid var(--rule);border-radius:11px;padding:3px;gap:2px}
 .stuseg button{border:0;background:transparent;border-radius:8px;padding:7px 14px;font:700 12.8px var(--sans);color:var(--muted);cursor:pointer}
@@ -313,20 +310,6 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .stutbl td.cbx,.stutbl th.cbx{width:34px;padding-right:0}
 .stutbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink);margin:2px 0 0;cursor:pointer}
 .stutbl tr.sel td{background:#f2f6fd}
-.stutbl td.km{width:48px;padding:8px 10px}
-.kebab{width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
-.kebab:hover,.kebab[aria-expanded="true"]{background:#f3f6fa;border-color:var(--rule);color:var(--ink)}
-.stumenu{position:fixed;z-index:60;width:262px;background:#fff;border:1px solid var(--rule);border-radius:12px;box-shadow:0 18px 44px -16px rgba(16,29,54,.4);padding:6px}
-.stumenu button{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;border-radius:8px;padding:8px 10px;color:var(--ink);cursor:pointer;font:inherit}
-.stumenu button:hover,.stumenu button:focus-visible{background:#f3f6fa;outline:0}
-.stumenu button b{display:block;font:650 13px var(--sans)}
-.stumenu button small{display:block;font:500 11.5px/1.35 var(--sans);color:var(--muted)}
-.stumenu .ic{width:16px;height:16px;flex:none;color:var(--muted);margin-top:1px}
-.stumenu hr{border:0;border-top:1px solid var(--rule);margin:5px 4px}
-.stumenu .danger b,.stumenu .danger .ic{color:#b42318}
-.closedtag{display:inline-block;border-radius:999px;padding:3px 11px;font:700 12px var(--sans)}
-.ct-done{background:#e7f5ec;color:#1e7a46}.ct-left{background:#fcf1dc;color:#8a5a14}
-.closedmeta{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}
 .studlg{margin:auto;border:0;border-radius:16px;padding:0;width:min(480px,94vw);box-shadow:0 26px 70px -20px rgba(16,29,54,.5)}
 .studlg::backdrop{background:rgba(16,29,54,.45)}
 .studlg .dh{padding:18px 22px 10px}.studlg .dh h3{margin:0;font:800 17px var(--disp);color:var(--ink)}
@@ -354,7 +337,6 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .stutbl table{width:100%;border-collapse:collapse}
 .stutbl th,.stutbl td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--rule);font:500 13px/1.45 var(--sans);vertical-align:top}
 .stutbl th{font:700 11px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:#f7f9fc;white-space:nowrap}
-.stutbl th[data-ssort]{cursor:pointer}
 .stutbl tbody tr{cursor:pointer}
 .stutbl tbody tr:hover{background:#f4f8fc}
 .stutbl td b{font:700 14px var(--sans);display:block}
@@ -365,17 +347,120 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 /* Patch 344: Stage and Status columns. */
 .stutbl td.s7s{width:164px;min-width:150px}
 .stutbl td.s7t{width:200px;min-width:180px}
-/* At 1366 px the columns fit without sideways scrolling. */
-#stuView .stutbl th,#stuView .stutbl td{padding:10px 8px}
-#stuView .stutbl td.cm{min-width:130px;max-width:170px}
-#stuView .stutbl td.cm small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#stuView .stutbl td select[data-scoun]{max-width:126px}
-#stuView .stutbl td.cmt{min-width:150px;max-width:180px}
-#stuView .stutbl td.s7s .s7btn{max-width:160px;overflow:hidden;text-overflow:ellipsis}
-#stuView .stutbl td.s7t .s7btn{max-width:196px}
-#stuView .stutbl td.s7t .s7pill{max-width:160px;overflow:hidden;text-overflow:ellipsis}
-#stuView .stutbl td.s7t .s7src{max-width:196px}
-#stuView .stutbl td.km{width:40px;padding:8px 6px}
+/* ---- Patch 355: the compact Students list ---- */
+.stviews{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.stv{border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:7px 11px;font:600 12.8px var(--sans);color:var(--ink);display:inline-flex;gap:7px;align-items:center;cursor:pointer;white-space:nowrap}
+.stv:hover{border-color:#b9c6d8}
+.stv i{width:7px;height:7px;border-radius:50%;flex:none}
+.stv span{font:700 11.5px/18px var(--sans);color:var(--muted);background:#eef1f6;border-radius:9px;padding:0 6px;min-width:18px;text-align:center}
+.stv.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.stv.on span{background:#e7bf55;color:#14213d}
+.d-us{background:#b4690e}.d-stu{background:#2457b8}.d-ext{background:#5b4bc4}.d-done{background:#16794f}.d-hold{background:#5d6780}.d-red{background:#b93a2a}
+.sttools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.stsearch{position:relative;flex:1 1 260px;max-width:430px}
+.stsearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#9aa5b4;pointer-events:none}
+.stsearch input{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:11px;padding:9px 12px 9px 33px;font:500 13.5px var(--sans);background:var(--panel)}
+.stmoreb{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:8px 13px;font:700 12.8px var(--sans);color:var(--ink);cursor:pointer}
+.stmoreb.on{border-color:var(--ink);background:#f3f6fb}
+.stmoreb b{background:var(--ink);color:#fff;border-radius:9px;font-size:11px;line-height:18px;padding:0 6px}
+.stclr{border:0;background:none;color:#1a4fb4;font:700 13px var(--sans);cursor:pointer}
+.stclr:hover{text-decoration:underline}
+#stuSeg{margin-left:auto}
+.stmore{display:flex;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:10px;margin:0 0 10px}
+.stmore select{border:1px solid var(--rule);border-radius:9px;padding:7px 9px;font:500 12.8px var(--sans);background:#fff;color:var(--ink);max-width:220px}
+.stmore select.set{border-color:var(--ink);background:#f3f6fb;font-weight:600}
+#stuView .stutbl table{table-layout:fixed;width:100%}
+#stuView .stutbl th,#stuView .stutbl td{padding:9px 10px;vertical-align:middle;overflow:hidden}
+#stuView .stutbl th.cbx,#stuView .stutbl td.cbx{width:34px;padding-right:0}
+#stuView .stutbl th.s7s{width:172px}#stuView .stutbl th.s7t{width:238px}#stuView .stutbl th.coc{width:138px}
+#stuView .stutbl td.cmt{min-width:170px;max-width:230px;vertical-align:top;padding-top:10px}
+#stuView .stutbl tbody tr[aria-current]{background:#eef3fc;box-shadow:inset 3px 0 0 var(--ink)}
+.stnm{font:700 14px/1.3 var(--sans);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
+.stsub{font:500 12px/1.4 var(--sans);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
+.stsub .stvia{font-style:normal;color:#1a4fb4;font-weight:600}
+.stq{font-style:normal;color:#b93a2a;font-weight:700}
+.stdd{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);background:#fff;border-radius:9px;padding:4px 9px 4px 6px;font:600 12.6px var(--sans);color:var(--ink);cursor:pointer;max-width:100%;position:relative;overflow:hidden;white-space:nowrap}
+.stdd:hover{border-color:#9fb0c8}
+.stdd .n{flex:none;display:inline-grid;place-items:center;width:19px;height:19px;border-radius:5px;background:var(--ink);color:#f0c862;font:800 11px var(--sans)}
+.stdd .tx{overflow:hidden;text-overflow:ellipsis}
+.stdd .pg{position:absolute;left:0;bottom:0;height:2.5px;background:#e7bf55}
+.stdd:after{content:'';flex:none;width:5px;height:5px;border:solid #9aa5b4;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+.stdd.ro{cursor:default;background:#f7f8fa}
+.stdd.ro:after{display:none}
+.stdd.ro .n{background:#dfe3ea;color:#33465f}
+.stst{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:4px 10px 4px 9px;font:600 12.4px var(--sans);cursor:pointer;max-width:100%;overflow:hidden;white-space:nowrap}
+.stst:before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+.stst:after{content:'';flex:none;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);opacity:.5}
+.stst .tx{overflow:hidden;text-overflow:ellipsis}
+.stst .au{flex:none;width:12px;height:12px;opacity:.75}
+.stst.ro{cursor:default}.stst.ro:after{display:none}
+.c-us{background:#fdf1df;color:#b4690e}.c-stu{background:#e8f0fc;color:#2457b8}.c-ext{background:#efedfb;color:#5b4bc4}.c-done{background:#e4f3ea;color:#16794f}.c-hold{background:#eef0f4;color:#5d6780}
+.stnx{font:500 12.3px/1.4 var(--sans);color:var(--ink);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.stnx b,.stutbl td .stnx b{display:inline;font-size:11.3px;font-weight:700}
+.stnx.big{max-width:none;font-size:13px}
+.t-us{color:#b4690e}.t-stu{color:#2457b8}.t-ext{color:#5b4bc4}.t-done{color:#16794f}.t-hold{color:#5d6780}
+.stco{display:flex;align-items:center;gap:8px;overflow:hidden}
+.stco i{flex:none;width:24px;height:24px;border-radius:50%;background:#e6e9f0;color:#33465f;display:grid;place-items:center;font:700 10px var(--sans);font-style:normal}
+.stco span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12.6px var(--sans)}
+.stco.nocou{color:#5d6780;font:600 12.6px var(--sans);padding:0}
+.stfoot{font:500 12.5px var(--sans);color:var(--muted);margin:8px 2px}
+.stubulk{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;margin:0;box-shadow:0 16px 36px rgba(16,29,54,.4)}
+.stubulk .x{border:0;background:none;padding:4px 8px;font-size:14px}
+.stsk td{padding:13px 10px}
+.stsk:hover{background:none!important}
+.skb{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#eceff4 25%,#f6f7fa 45%,#eceff4 65%);background-size:300% 100%;animation:stshim 1.1s linear infinite}
+.skb+.skb{margin-top:8px}
+@keyframes stshim{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.skb{animation:none}}
+.stempty{padding:34px 20px;text-align:center;color:var(--muted);font:500 13px/1.5 var(--sans)}
+.stempty b{display:block;font:700 15px var(--disp);color:var(--ink)}
+.stempty p{margin:4px 0 12px}
+.stempty .acts{display:inline-flex;gap:8px}
+.stscrim{position:fixed;inset:0;z-index:70;background:rgba(16,29,54,.18)}
+.stpanel{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:#fff;z-index:80;box-shadow:-18px 0 40px rgba(16,29,54,.2);transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;border-left:1px solid var(--rule)}
+.stpanel.on{transform:none}
+@media(prefers-reduced-motion:reduce){.stpanel{transition:none}}
+.stpanel .sph{padding:18px 20px 14px;border-bottom:1px solid var(--rule);background:linear-gradient(180deg,#f3f6fb 0%,#fff 100%)}
+.stpanel .sph h3{margin:0;font:800 19px var(--disp);color:var(--ink);padding-right:40px}
+.stpanel .sph .sub{margin:4px 0 0;font:500 12.8px/1.5 var(--sans);color:var(--muted);word-break:break-word}
+.stpanel .sph .spacts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.stpanel .sph .spacts .pbtn{text-decoration:none;font-size:12.6px;padding:8px 12px}
+.stpanel .pbtn.danger{color:#b42318;border-color:#ecc9c4}
+.stpanel .spx{float:right;border:0;background:#eef1f6;border-radius:9px;width:32px;height:32px;font-size:15px;color:var(--muted);cursor:pointer}
+.stpanel .spx:hover{background:#e2e7ef;color:var(--ink)}
+.stpanel .spb{flex:1;overflow:auto;padding:4px 20px 20px}
+.stpanel .spsec{display:block;margin:0;padding:14px 0;border-bottom:1px solid var(--rule)}
+.stpanel .spsec:last-child{border-bottom:0}
+.stpanel .spsec h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stpanel .spsec h4:before{content:'';width:3px;height:12px;border-radius:2px;background:#e7bf55}
+.stpanel .staffonly{margin-left:auto;background:#fdf1df;color:#8a5a14;border-radius:999px;padding:1px 8px;font:700 10.5px/1.6 var(--sans);letter-spacing:0;text-transform:none}
+.stpanel .spkv{display:grid;grid-template-columns:76px 1fr;gap:12px 10px;align-items:start;font:500 13px var(--sans)}
+.stpanel .spkv label{color:var(--muted);font-size:12.3px;padding-top:5px}
+.stpanel .sphow{margin-top:5px;font:500 12.2px/1.45 var(--sans);color:var(--muted)}
+.stpanel .s7bar{display:flex;gap:2px;margin-top:8px;max-width:210px}
+.stpanel .spsel{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:9px;padding:8px 10px;font:500 13px var(--sans);background:#fff}
+.stpanel .spcl{list-style:none;margin:0;padding:0}
+.stpanel .spcl li{padding:9px 0;border-bottom:1px dashed var(--rule);font:500 13px/1.45 var(--sans)}
+.stpanel .spcl li:last-child{border-bottom:0}
+.stpanel .spcl .h{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--muted)}
+.stpanel .spcl .h b{color:var(--ink);font-weight:700}
+.stpanel .spcl .h button{margin-left:auto;border:0;background:none;padding:0;color:#1a4fb4;font:700 12px var(--sans);cursor:pointer}
+.stpanel .spcl .h button:hover{text-decoration:underline}
+.stpanel .spcl .t{margin-top:3px;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.stpanel .spcl .none{color:#9aa5b4}
+.stpanel .spadd{margin-top:10px}
+.stpanel textarea{width:100%;box-sizing:border-box;min-height:64px;border:1px solid var(--rule);border-radius:10px;padding:9px 10px;font:500 13px/1.45 var(--sans);resize:vertical}
+.stpanel .sprow{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:7px}
+.stpanel .sprow small{margin-right:auto;color:#9aa5b4;font:500 11.3px var(--sans)}
+.stpanel .spedit{margin-top:4px}
+.stpop{position:fixed;z-index:90;min-width:220px;background:#fff;border:1px solid var(--rule);border-radius:12px;box-shadow:0 18px 44px -16px rgba(16,29,54,.4);padding:6px}
+.stpop h6{margin:4px 8px 6px;font:700 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stpop button{display:flex;gap:9px;align-items:center;width:100%;border:0;background:none;text-align:left;border-radius:8px;padding:8px 10px;font:600 13px var(--sans);color:var(--ink);cursor:pointer}
+.stpop button:hover,.stpop button:focus-visible{background:#f3f6fa;outline:0}
+.stpop button .n{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:5px;background:#eef0f4;font:800 11px var(--sans)}
+@media (max-width:1229px){#stuCard{overflow-x:auto}#stuCard table{min-width:960px}}
+@media (max-width:1430px){.stv{padding:5px 7px;font-size:11.9px;gap:5px}.stv span{padding:0 5px;min-width:15px;font-size:10.8px}.stviews{gap:4px}}
+@media (max-width:1330px){.stv i{display:none}.stv{padding:5px 6px}}
 .cmt-head{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;font:700 12px var(--sans);color:var(--ink);text-align:left}
 .cmt-head svg{flex:none;color:#5b6b80}
 .cmt-head{max-width:100%}
@@ -406,10 +491,6 @@ body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg)
 .mentlist li{padding:6px 9px;border-radius:7px;font:600 12.8px var(--sans);cursor:pointer}
 .mentlist li[aria-selected="true"],.mentlist li:hover{background:#eef3fb}
 .stutbl .nw{white-space:nowrap}
-/* Patch 340: the agency that sent the student, and the package bought. */
-.stutbl .stuag{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:#eaf1fb;color:#1a4fb4;font:700 10.8px/1.6 var(--sans)}
-.stutbl .stupk{display:block;margin-top:3px;font:600 11.5px/1.4 var(--sans);color:var(--ink)}
-.stutbl .stupk.nopk{color:var(--muted);font-weight:500}
 .stg{display:inline-block;border-radius:999px;padding:3px 11px;font:700 12px var(--sans);background:#eef2f8;color:#33465f;white-space:nowrap}
 .stg.k-shortlist,.stg.k-writing,.stg.k-applying{background:#e9ecfb;color:#3340a8}
 .stg.k-offers{background:#e3f3ea;color:#1d6b45}
@@ -634,36 +715,43 @@ body.open{overflow:hidden}
       <button type="button" role="tab" data-optab="partners" aria-selected="false" id="tabPartners" hidden>Partners <span id="parCount"></span></button>
     </div>
     <section id="stuView" hidden>
-      <div class="stubar">
-        <input type="search" id="stuQ" placeholder="Search a student, email or university country" aria-label="Search students">
-        <select id="stuStage" aria-label="Stage"><option value="">Every stage</option></select>
-        <select id="stuStat" aria-label="Status"><option value="">Every status</option></select>
-        <select id="stuFill" aria-label="Status filled in"><option value="">Filled in any way</option><option value="auto">Filled in automatically</option><option value="manual">Set by hand</option><option value="override">Overridden</option></select>
-        <select id="stuPend" aria-label="Pending from"><option value="">Pending from anybody</option><option value="student">Pending from the student</option><option value="counsellor">Pending from the counsellor</option><option value="university">Pending from the university</option><option value="consulate">Pending from the consulate</option></select>
-        <select id="stuUpd" aria-label="Updated"><option value="">Updated any time</option><option value="today">Changed today</option><option value="yesterday">Changed yesterday</option><option value="both">Changed yesterday or today</option><option value="quiet">No change for 7 days or more</option></select>
-        <select id="stuCoun" aria-label="Counsellor" hidden><option value="">Every counsellor</option></select>
-        <!-- Patch 340: where the student came from (was on Organisation → Every student). -->
-        <select id="stuPartner" aria-label="Partner agency" hidden><option value="">Every partner</option></select>
-        <select id="stuSrc" aria-label="Source"><option value="">Every source</option><option value="partner">Source: partner</option><option value="direct">Source: direct</option><option value="lead">Source: lead</option></select>
-        <!-- Patch 338: Open / Closed as a two-way switch, each with its count. -->
+      <!-- Patch 355: quick views — one question, one click. -->
+      <div class="stviews" id="stuViews" role="group" aria-label="Quick views"></div>
+      <div class="sttools">
+        <div class="stsearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="stuQ" placeholder="Search a student, email or university country" aria-label="Search students"></div>
+        <button type="button" class="stmoreb" id="stuMoreBtn" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>More filters <b id="stuMoreN" hidden></b></button>
+        <button type="button" class="stclr" id="stuClr" hidden>Clear</button>
         <div class="stuseg" id="stuSeg" role="group" aria-label="Open or closed files" hidden>
           <button type="button" data-sview="" aria-pressed="true">Open<span class="n" id="nOpenF"></span></button>
           <button type="button" data-sview="1" aria-pressed="false">Closed<span class="n" id="nClosedF"></span></button>
         </div>
-        <span class="stun" id="stuN"></span>
       </div>
-      <div class="stubulk" id="stuBulk" hidden role="region" aria-label="Selected files">
-        <b id="stuBulkN">0 selected</b><span class="sp"></span>
-        <span id="stuBulkAs">Assign to <select id="stuBulkWho" aria-label="Counsellor to assign"></select> <button type="button" id="stuBulkAssign">Assign</button></span>
-        <button type="button" id="stuBulkClose">Close files…</button>
-        <button type="button" id="stuBulkReopen" hidden>Reopen</button>
-        <button type="button" id="stuBulkClear">Clear</button>
+      <div class="stmore" id="stuMore" hidden>
+        <select id="stuStage" aria-label="Stage"><option value="">Every stage</option></select>
+        <select id="stuStat" aria-label="Status"><option value="">Every status</option></select>
+        <select id="stuFill" aria-label="Status filled in"><option value="">Filled in any way</option><option value="auto">Filled in automatically</option><option value="manual">Set by hand</option><option value="override">Overridden</option></select>
+        <select id="stuUpd" aria-label="Updated"><option value="">Updated any time</option><option value="today">Updated today</option><option value="7">Updated in the last 7 days</option></select>
+        <select id="stuCoun" aria-label="Counsellor"><option value="">Every counsellor</option></select>
+        <select id="stuPartner" aria-label="Partner agency" hidden><option value="">Every partner</option><option value="none">Direct students only</option></select>
+        <select id="stuSrc" aria-label="Source"><option value="">Every source</option><option value="partner">Source: partner</option><option value="direct">Source: direct</option><option value="lead">Source: lead</option></select>
       </div>
-      <div class="stutbl"><table>
-        <thead id="stuHead"><tr><th data-ssort="name">Student</th><th data-ssort="stage">Stage</th><th>Status</th><th>Comments</th><th>Pending from</th><th data-ssort="counsellor">Counsellor</th></tr></thead>
-        <tbody id="stuRows"><tr><td colspan="8"><div class="sk" style="height:40px"></div></td></tr></tbody>
+      <div class="stutbl" id="stuCard"><table>
+        <thead id="stuHead"></thead>
+        <tbody id="stuRows"></tbody>
       </table></div>
-      <p class="wnote" id="stuNote">Comments are for staff only — students and partner agencies never see them. Type @ and a name to tell a colleague. Click a student to open the file.</p>
+      <p class="stfoot" id="stuFoot"></p>
+      <div class="stubulk" id="stuBulk" hidden role="region" aria-label="Selected files">
+        <b id="stuBulkN">0 selected</b>
+        <button type="button" id="stuBulkCoun" hidden>Change counsellor</button>
+        <button type="button" id="stuBulkStage">Move stage</button>
+        <button type="button" id="stuBulkClose" hidden>Close files…</button>
+        <button type="button" class="x" id="stuBulkClear" aria-label="Clear selection">✕</button>
+      </div>
+      <!-- Patch 355: the side panel — everything the ⋮ menu and the row dropdowns held. -->
+      <div class="stscrim" id="stuScrim" hidden></div>
+      <aside class="stpanel" id="stuPanel" hidden aria-label="Student"></aside>
+      <div class="stpop" id="stuPop" role="menu" hidden></div>
     </section>
     <!-- Patch 341: Partners. -->
     <section id="parView" hidden>
@@ -689,8 +777,7 @@ body.open{overflow:hidden}
     </dialog>
     <!-- Patch 351: add a student for the agency (filled by parAddOpen). -->
     <dialog class="studlg wide" id="parDAdd" aria-labelledby="parDAddT"></dialog>
-    <!-- Patch 338: the row menu, the close and delete dialogs, and the Undo toast. -->
-    <div class="stumenu" id="stuMenu" role="menu" hidden></div>
+    <!-- Patch 338: the close and delete dialogs, and the Undo toast. -->
     <dialog class="studlg" id="stuDClose" aria-labelledby="stuDCloseT">
       <form method="dialog" id="stuCloseF">
         <div class="dh"><h3 id="stuDCloseT">Close this file</h3><p>The file leaves the open board and the counsellor’s queues. It stays on record and can be reopened at any time.</p></div>
@@ -863,7 +950,8 @@ body.open{overflow:hidden}
 
   /* ------------------------------------------------------------ top */
   function paintTop(d) {
-    $('#hello').textContent = greet(d.me.name);
+    if (document.body.classList.contains('vstu')) STU_GREET = greet(d.me.name);
+    else $('#hello').textContent = greet(d.me.name);
     /* Patch 336 (owner, 30 Nov: "Late should not be displayed"): the top of
        the Command centre says how much of the work is done, not how much is
        late — in both states of the SLA switch. The ring is the share done. */
@@ -980,7 +1068,7 @@ body.open{overflow:hidden}
     return '<span class="ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" stroke="#eef2f7"/><circle cx="21" cy="21" r="18" stroke="' + col + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C - C * p / 100) + '"/></svg><b>' + p + '%</b></span>';
   }
   /* Patch 298: the Students tab — every open file on one line. */
-  var STU = null, STUSORT = { key: 'updated', dir: -1 };
+  var STU = null;
   function stuDay(at) {
     if (!at) return '\u2014';
     var d = new Date(at), n = new Date();
@@ -989,7 +1077,20 @@ body.open{overflow:hidden}
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
   }
   /* Patch 338: Open / Closed, the row menu, bulk close and reopen, delete. */
-  var STUVIEW = '', STUSEL = {}, STUPEND = null, STUMENU = null;
+  /* ===================================================================
+   * Patch 355: THE STUDENTS LIST, COMPACT (owner's spec "Students list
+   * redesign — Development requirements", 11 Dec, and the prototype
+   * glovels-students-compact.html; where they disagree, the note wins).
+   *
+   * One row per student. Colour answers one question only — whose move
+   * it is: amber Glovels, blue the student, violet a university or the
+   * visa office, green the stage is finished (still Glovels's move).
+   * Quick views put the common questions one click away; everything a
+   * row used to carry in dropdowns and the ⋮ menu lives in the side
+   * panel. Every change is checked again on the server.
+   * =================================================================== */
+  var STUVIEW = '', STUSEL = {}, STUPEND = null;
+  var STUQV = 'all', STULOAD = true, STUPANEL = 0, STUPSEC = '', STUTHREAD = null, STUEDC = 0, STUPBACK = null;
   var stuClosed = function () { return STUVIEW === '1'; };
   var stuById = function (id) { return (STU && STU.students || []).find(function (r) { return Number(r.id) === Number(id); }); };
   function stuWhen(at) {
@@ -997,149 +1098,256 @@ body.open{overflow:hidden}
     var d = new Date(at); if (isNaN(d)) return '';
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   }
-  function paintStudents() {
-    if (window.GlvS7 && !GlvS7.ready() && STU && STU.model7) GlvS7.init({ model: STU.model7, meName: STU.me ? STU.me.name : '', toast: stuToast, onRow: stuRowChanged });
+  var stuIni = function (n) { return String(n || '').trim().split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase() || '?'; };
+
+  /* Whose move a row is: us (Glovels, and a finished stage — green is
+     still Glovels's move), stu, ext. On hold counts as Glovels's. */
+  function stuWho(r) {
+    var s7 = r.stage7;
+    if (!s7) return 'us';
+    if (s7.onHold) return 'us';
+    var w = s7.next ? s7.next.who : 'us';
+    return w === 'done' ? 'us' : w;
+  }
+  var STU_OWNER = { us: 'Glovels', stu: 'Student', ext: 'Universities', done: 'Glovels' };
+
+  /* The quick views. Every open student is in exactly one of us / stu / ext. */
+  var STU_OV = [
+    ['all', 'All open', '', function () { return true; }],
+    ['mine', 'My students', '', function (r) { return !!r.mine; }],
+    ['us', 'Waiting on us', 'us', function (r) { return stuWho(r) === 'us'; }],
+    ['stu', 'Waiting on student', 'stu', function (r) { return stuWho(r) === 'stu'; }],
+    ['ext', 'With universities or visa', 'ext', function (r) { return stuWho(r) === 'ext'; }],
+    ['stale', 'Quiet 14+ days', 'red', function (r) { return Number(r.quietDays || 0) >= 14; }],
+    ['nocou', 'No counsellor', 'hold', function (r) { return !r.counsellor; }],
+  ];
+  var STU_CV = [
+    ['all', 'All closed', '', function () { return true; }],
+    ['cdone', 'Completed', 'done', function (r) { return r.status === 'completed'; }],
+    ['cleft', 'Left', 'hold', function (r) { return r.status === 'left' || r.partnerClosed; }],
+  ];
+  var stuViews = function () { return stuClosed() ? STU_CV : STU_OV; };
+  function stuViewFn() { var v = stuViews().find(function (x) { return x[0] === STUQV; }); return v ? v[3] : function () { return true; }; }
+
+  /* Search and More filters — the quick-view counts respect both. */
+  function stuBase(r) {
+    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, stt = $('#stuStat').value, fil = $('#stuFill').value;
+    var up = $('#stuUpd').value, cn = $('#stuCoun').value, pt = $('#stuPartner').value, src = $('#stuSrc').value;
+    var s7 = r.stage7;
+    return (!sg || (s7 && s7.stageKey === sg))
+      && (!stt || (s7 && !s7.onHold && (s7.stageKey + ':' + s7.status.key) === stt))
+      && (!fil || (s7 && s7.status.source === fil))
+      && (!up || (function () { var qd = r.quietDays == null ? 99 : Number(r.quietDays); return up === 'today' ? qd === 0 : qd <= 7; })())
+      && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
+      && (!pt || (pt === 'none' ? !r.partner : (r.partner && String(r.partner.id) === pt)))
+      && (!src || (r.source || 'direct') === src)
+      && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '') + ' ' + (r.partner ? r.partner.agency : '') + ' ' + (r.package || '') + ' ' + (r.closeNote || '')).toLowerCase().indexOf(q) >= 0);
+  }
+  var stuFilterN = function () {
+    return ['stuStage', 'stuStat', 'stuFill', 'stuUpd', 'stuCoun', 'stuPartner', 'stuSrc'].filter(function (id) { return $('#' + id).value !== ''; }).length;
+  };
+
+  function paintViews() {
     if (!STU) return;
-    var admin = !!STU.admin, closed = stuClosed();
-    var q = $('#stuQ').value.trim().toLowerCase(), sg = $('#stuStage').value, pd = $('#stuPend').value, cn = $('#stuCoun').value, up = $('#stuUpd').value, src = $('#stuSrc').value, pt = $('#stuPartner').value, stt = $('#stuStat').value, fil = $('#stuFill').value;
-    var s7k = function (r) { return r.stage7 ? r.stage7.stageKey : ''; };
-    var quiet = new Date(Date.now() - 7 * 864e5).toISOString();
-    var upOk = function (r) { return !up || (up === 'today' && r.updatedDay === STU.today) || (up === 'yesterday' && r.updatedDay === STU.yesterday)
-      || (up === 'both' && (r.updatedDay === STU.today || r.updatedDay === STU.yesterday)) || (up === 'quiet' && String(r.updated) < quiet); };
-    var list = STU.students.filter(function (r) {
-      return upOk(r) && (!sg || s7k(r) === sg)
-        && (!stt || (r.stage7 && !r.stage7.onHold && (r.stage7.stageKey + ':' + r.stage7.status.key) === stt))
-        && (!fil || (r.stage7 && r.stage7.status.source === fil)) && (closed || !pd || r.pendingWith === pd) && (!cn || (cn === '0' ? !r.counsellor : (r.counsellor && String(r.counsellor.id) === cn)))
-        && (!src || (r.source || 'direct') === src)
-        && (!pt || (r.partner && String(r.partner.id) === pt))
-        && (!q || (r.name + ' ' + r.email + ' ' + r.destination + ' ' + (r.counsellor ? r.counsellor.name : '') + ' ' + (r.closeNote || '') + ' ' + (r.partner ? r.partner.agency : '') + ' ' + (r.package || '')).toLowerCase().indexOf(q) >= 0);
-    });
-    var val = { name: function (r) { return r.name.toLowerCase(); }, stage: function (r) { return r.stage7 ? r.stage7.stageIndex : 99; },
-      steps: function (r) { return r.steps.total ? r.steps.done / r.steps.total : -1; }, counsellor: function (r) { return r.counsellor ? r.counsellor.name.toLowerCase() : '~'; },
-      updated: function (r) { return r.updated; }, closed: function (r) { return r.closedAt || ''; },
-      comments: function (r) { return r.latestComment ? r.latestComment.at : ''; } }[STUSORT.key] || function (r) { return r.updated; };
-    list.sort(function (a, b) { var x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * STUSORT.dir; });
-    /* The counts on the switch, and on the tab. */
-    var C = STU.counts || { open: closed ? 0 : STU.total, closed: closed ? STU.total : 0 };
+    var base = STU.students.filter(stuBase);
+    $('#stuViews').innerHTML = stuViews().map(function (v) {
+      var n = base.filter(v[3]).length;
+      return '<button type="button" class="stv' + (STUQV === v[0] ? ' on' : '') + '" data-sqv="' + v[0] + '" aria-pressed="' + (STUQV === v[0]) + '">'
+        + (v[2] ? '<i class="d-' + v[2] + '"></i>' : '') + esc(v[1]) + '<span>' + n + '</span></button>';
+    }).join('');
+  }
+
+  /* ------------------------------------------------ the rows */
+  function stageCell355(r) {
+    var s7 = r.stage7;
+    if (!s7) return '<span class="stsub">—</span>';
+    var inner = '<span class="n">' + s7.stageIndex + '</span><span class="tx">' + esc(s7.stageLabel) + '</span><span class="pg" style="width:' + Math.round(s7.stageIndex / s7.of * 100) + '%"></span>';
+    if (stuClosed() || !r.canWork) return '<span class="stdd ro" title="' + esc(stuClosed() ? 'Stage when the file was closed' : 'Only an admin or the student’s counsellor can change this') + '">' + inner + '</span>';
+    return '<button type="button" class="stdd" data-s7stage="' + r.id + '" aria-haspopup="menu" aria-label="Change stage — now ' + esc(s7.stageLabel) + '">' + inner + '</button>';
+  }
+  var AUTO_SVG = '<svg class="au" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>';
+  function statusCell355(r) {
+    var s7 = r.stage7;
+    if (stuClosed()) {
+      var why = r.status === 'completed' ? 'Completed' : r.status === 'left' ? 'Left part-way' : r.partnerClosed ? 'Closed by the agency' : 'Closed';
+      return '<span class="stst ro c-hold"><span class="tx">Closed</span></span>'
+        + '<div class="stnx" title="' + esc(why + (r.closeNote ? ' — ' + r.closeNote : '')) + '">' + esc(why) + (r.closedAt ? ' · ' + esc(stuDay(r.closedAt)) : '') + '</div>';
+    }
+    if (!s7) return '<span class="stsub">—</span>';
+    var who = stuWho(r), hold = !!s7.onHold;
+    var label = hold ? 'On hold' : s7.status.label;
+    var auto = !hold && s7.status.source === 'auto';
+    /* The pill keeps 'done' green — the stage is finished; the grouping
+       above still counts that as Glovels's move. */
+    var pillWho = hold ? 'hold' : (s7.next && s7.next.who === 'done' ? 'done' : who);
+    var pill = '<span class="tx">' + esc(label) + '</span>' + (auto ? AUTO_SVG : '');
+    var btn = r.canWork
+      ? '<button type="button" class="stst c-' + pillWho + '" data-s7status="' + r.id + '" aria-haspopup="menu" aria-label="Change status — now ' + esc(label) + '"' + (auto ? ' title="' + esc(label) + ' · automatic, from ' + esc(s7.status.from) + '"' : '') + '>' + pill + '</button>'
+      : '<span class="stst ro c-' + pillWho + '"' + (auto ? ' title="Automatic · from ' + esc(s7.status.from) + '"' : '') + '>' + pill + '</span>';
+    var nx = s7.next || { label: 'Glovels', what: '' };
+    return btn + '<div class="stnx" title="' + esc(nx.label + ' · ' + nx.what) + '"><b class="t-' + (hold ? 'hold' : s7.next && s7.next.who === 'done' ? 'done' : who) + '">' + esc(nx.label) + '</b>' + (nx.what ? ' · ' + esc(nx.what) : '') + '</div>';
+  }
+  function counCell355(r) {
+    return r.counsellor
+      ? '<div class="stco" title="' + esc(r.counsellor.name) + '"><i>' + esc(stuIni(r.counsellor.name)) + '</i><span>' + esc(r.counsellor.name) + '</span></div>'
+      : '<span class="stco nocou">No counsellor</span>';
+  }
+  function rowHtml355(r) {
+    var tick = !stuClosed() && r.canWork;
+    var sub = [r.destination || 'Destination not set', r.partner ? 'via ' + r.partner.agency : ''].filter(Boolean).join(' · ');
+    return '<tr data-stu="' + r.id + '" tabindex="0"' + (STUSEL[r.id] ? ' class="sel"' : '') + (STUPANEL === r.id ? ' aria-current="true"' : '') + '>'
+      + '<td class="cbx">' + (tick ? '<input type="checkbox" data-ssel="' + r.id + '" aria-label="Select ' + esc(r.name) + '"' + (STUSEL[r.id] ? ' checked' : '') + '>' : '') + '</td>'
+      + '<td><div class="stnm">' + esc(r.name || r.email) + '</div><div class="stsub" title="' + esc(sub) + '">'
+        + (STUQV === 'stale' && !stuClosed() ? '<em class="stq">No update for ' + Number(r.quietDays || 0) + ' days</em> · ' : '')
+        + esc(r.destination || 'Destination not set') + (r.partner ? ' · <em class="stvia">via ' + esc(r.partner.agency) + '</em>' : '') + '</div></td>'
+      + '<td class="s7s">' + stageCell355(r) + '</td>'
+      + '<td class="s7t">' + statusCell355(r) + '</td>'
+      + cmtCell(r)
+      + '<td class="coc">' + counCell355(r) + '</td></tr>';
+  }
+  var STU_SKW = [[0], [60, 40], [70], [55, 75], [90, 65], [50]];
+  var stuSkeleton = function () {
+    return Array.apply(null, Array(8)).map(function () {
+      return '<tr class="stsk" aria-hidden="true">' + STU_SKW.map(function (c) { return '<td>' + c.map(function (w) { return w ? '<span class="skb" style="width:' + w + '%"></span>' : ''; }).join(''); }).join('</td>') + '</td></tr>';
+    }).join('');
+  };
+  var STU_EMPTY = {
+    all: ['No open students', 'New students appear here as soon as they sign up or are added.'],
+    mine: ['You have no open students', 'Students assigned to you appear here.'],
+    us: ['Nothing is waiting on Glovels', 'Every open student is with the student, a university or the visa office.'],
+    stu: ['Nothing is waiting on a student', ''],
+    ext: ['Nothing is with universities or the visa office', ''],
+    stale: ['No student has gone 14 days without an update', ''],
+    nocou: ['Every open student has a counsellor', ''],
+    cdone: ['No completed files', ''],
+    cleft: ['No files closed as left', ''],
+  };
+  function stuEmptyRow(filtered) {
+    var closed = stuClosed();
+    var pair = filtered ? ['No students match your search or filters', 'Try a different name, or clear the filters.']
+      : closed && STUQV === 'all' ? ['No closed files', 'Files appear here when they are closed.'] : (STU_EMPTY[STUQV] || STU_EMPTY.all);
+    return '<tr class="stsk"><td colspan="6"><div class="stempty"><b>' + esc(pair[0]) + '</b>' + (pair[1] ? '<p>' + esc(pair[1]) + '</p>' : '')
+      + '<span class="acts">' + (filtered ? '<button type="button" class="pbtn" data-se="clear">Clear search and filters</button>' : '')
+      + (STUQV !== 'all' ? '<button type="button" class="pbtn" data-se="all">Show all ' + (closed ? 'closed' : 'open') + '</button>' : '') + '</span></div></td></tr>';
+  }
+
+  function paintStudents() {
+    if (window.GlvS7 && !GlvS7.ready() && STU && STU.model7) GlvS7.init({ model: STU.model7, meName: STU.me ? STU.me.name : '', toast: stuToast, onRow: stuRowChanged, autoLabel: 'Back to automatic' });
+    var closed = stuClosed();
+    $('#stuHead').innerHTML = '<tr><th class="cbx">' + (!closed ? '<input type="checkbox" id="stuAll" aria-label="Select every student shown">' : '') + '</th>'
+      + '<th>Student</th><th class="s7s">Stage</th><th class="s7t">Status · next step</th><th>Comments</th><th class="coc">Counsellor</th></tr>';
+    if (STULOAD || !STU) {
+      $('#stuRows').innerHTML = stuSkeleton();
+      $('#stuFoot').textContent = 'Loading students…';
+      $('#stuViews').innerHTML = '';
+      $('#stuBulk').hidden = true;
+      return;
+    }
+    paintViews();
+    var nMore = stuFilterN(), q = $('#stuQ').value.trim();
+    $('#stuMoreN').textContent = nMore; $('#stuMoreN').hidden = !nMore;
+    $('#stuMoreBtn').classList.toggle('on', nMore > 0 || !$('#stuMore').hidden);
+    $('#stuClr').hidden = !nMore && !q;
+    [].forEach.call(document.querySelectorAll('#stuMore select'), function (sel) { sel.classList.toggle('set', sel.value !== ''); });
+    var C = STU.counts || { open: STU.total, closed: 0 };
     $('#nOpenF').textContent = C.open; $('#nClosedF').textContent = C.closed;
     $('#stuCount').textContent = C.open;
-    $('#stuN').textContent = list.length + (list.length === STU.total ? '' : ' of ' + STU.total) + (closed ? ' closed' : ' open') + (STU.total === 1 && list.length === 1 ? ' file' : ' files');
-    /* Selection only ever holds rows of the view on screen. */
-    Object.keys(STUSEL).forEach(function (id) { if (!stuById(id)) delete STUSEL[id]; });
-    var all = admin && list.length && list.every(function (r) { return STUSEL[r.id]; });
-    var cb = admin ? '<th class="cbx"><input type="checkbox" id="stuAll" aria-label="Select every file shown"' + (all ? ' checked' : '') + '></th>' : '';
-    $('#stuHead').innerHTML = '<tr>' + cb + '<th data-ssort="name">Student</th>'
-      + (closed
-        ? '<th data-ssort="closed">Closed as</th><th data-ssort="stage">Stage reached</th><th>Applications</th><th>Note</th><th data-ssort="counsellor">Counsellor</th>'
-        : '<th data-ssort="stage">Stage</th><th>Status</th><th data-ssort="comments">Comments</th><th>Pending from</th><th data-ssort="counsellor">Counsellor</th>')
-      + '<th class="km"><span class="sr-only" style="position:absolute;left:-9999px">Actions</span></th></tr>';
-    var cols = (admin ? 1 : 0) + (closed ? 7 : 7);
-    var apps = function (r) { return r.apps.listed ? '<b>' + r.apps.applied + ' / ' + r.apps.listed + '</b><small>applied' + (r.apps.offers ? ' · ' + r.apps.offers + (r.apps.offers === 1 ? ' offer' : ' offers') : '') + '</small>' : '<small>No shortlist yet</small>'; };
-    var kebab = function (r) { return '<td class="km"><button type="button" class="kebab" data-skebab="' + r.id + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(r.name) + '">'
-      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></td>'; };
-    $('#stuRows').innerHTML = list.map(function (r) {
-      var c = r.comment, sub = [r.destination, r.intake].filter(Boolean).join(' · ');
-      var box = admin ? '<td class="cbx"><input type="checkbox" data-ssel="' + r.id + '" aria-label="Select ' + esc(r.name) + '"' + (STUSEL[r.id] ? ' checked' : '') + '></td>' : '';
-      var who = '<td><b>' + esc(r.name) + '</b><small>' + esc(sub || r.email) + '</small>'
-        + (r.package ? '<span class="stupk" title="Package">' + esc(r.package) + '</span>' : '<span class="stupk nopk">No package</span>')
-        + (r.partner ? (STU && STU.admin
-          ? '<button type="button" class="stuag" data-spartner="' + r.partner.id + '" title="Only students from ' + esc(r.partner.agency) + '">via ' + esc(r.partner.agency) + '</button>'
-          : '<span class="stuag" style="cursor:default">via ' + esc(r.partner.agency) + '</span>') : '') + '</td>';
-      var stage = '<td><span class="stg k-' + esc(r.stageKey) + '">' + esc(r.stage7 ? r.stage7.stageLabel : (r.stage || 'Not started')) + '</span></td>';
-      var s7 = { id: r.id, name: r.name, stage7: r.stage7 };
-      if (closed) {
-        return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
-          + '<td class="nw"><span class="closedtag ' + (r.status === 'left' ? 'ct-left' : 'ct-done') + '">' + (r.status === 'left' ? 'Left part-way' : 'Completed') + '</span>'
-          + '<span class="closedmeta">' + esc(stuWhen(r.closedAt) || '—') + (r.closedBy ? ' · by ' + esc(r.closedBy) : '') + '</span></td>'
-          + stage + '<td class="nw">' + apps(r) + '</td>'
-          + '<td class="cm">' + (r.closeNote ? esc(r.closeNote) : '<small>—</small>') + '</td>'
-          + '<td class="nw">' + (r.counsellor ? esc(r.counsellor.name) : '<small>Nobody assigned</small>') + '</td>'
-          + kebab(r) + '</tr>';
-      }
-      return '<tr data-stu="' + r.id + '"' + (STUSEL[r.id] ? ' class="sel"' : '') + '>' + box + who
-        + '<td class="s7s">' + (window.GlvS7 && GlvS7.ready() ? GlvS7.stageCell(s7) : esc(r.stage)) + '</td>'
-        + '<td class="s7t">' + (window.GlvS7 && GlvS7.ready() ? GlvS7.statusCell(s7) : '') + '</td>'
-        + cmtCell(r)
-        + '<td class="cm">' + (r.pendingWith ? '<span class="pw ' + esc(r.pendingWith) + '">' + esc(r.pendingLabel) + '</span><small>' + esc(r.pendingWhat) + '</small>' : '<small>Nothing pending</small>') + '</td>'
-        + '<td class="nw">' + (admin && STU.counsellors
-            /* Patch 327: choosing the counsellor moved here from Organisation → Every student. */
-            ? '<select data-scoun="' + r.id + '" data-was="' + (r.counsellor ? r.counsellor.id : '') + '" data-who="' + esc(r.name) + '" aria-label="Counsellor for ' + esc(r.name) + '"' + (r.counsellor ? '' : ' style="color:var(--late)"') + '><option value="">Nobody assigned</option>'
-              + STU.counsellors.map(function (x) { return '<option value="' + x.id + '"' + (r.counsellor && Number(r.counsellor.id) === Number(x.id) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>'
-            : (r.counsellor ? esc(r.counsellor.name) : '<span style="color:var(--late)">Nobody assigned</span>')) + '</td>'
-        + kebab(r) + '</tr>';
-    }).join('') || '<tr><td colspan="' + cols + '">' + (closed
-        ? (STU.total ? 'No closed file matches.' : 'No closed files yet. Closed files appear here and can be reopened.')
-        : 'No student matches.') + '</td></tr>';
+    var list = STU.students.filter(function (r) { return stuBase(r) && stuViewFn()(r); });
+    /* Open: whose move it is first (Glovels on top), then the longest
+       without an update. Closed: most recently closed first. */
+    list.sort(closed
+      ? function (a, b) { return String(b.closedAt || b.moved || '').localeCompare(String(a.closedAt || a.moved || '')); }
+      : function (a, b) {
+          var ua = stuWho(a) === 'us' ? 0 : 1, ub = stuWho(b) === 'us' ? 0 : 1;
+          return ua - ub || String(a.moved || '').localeCompare(String(b.moved || '')) || a.id - b.id;
+        });
+    /* A ticked student who is no longer on screen is not one to change by accident. */
+    var vis = {}; list.forEach(function (r) { if (r.canWork && !closed) vis[r.id] = 1; });
+    Object.keys(STUSEL).forEach(function (id) { if (!vis[id]) delete STUSEL[id]; });
+    (list || []).forEach(function (r) { if (window.GlvS7) GlvS7.register({ id: r.id, name: r.name, stage7: r.stage7 }); });
+    $('#stuRows').innerHTML = list.map(rowHtml355).join('') || stuEmptyRow(nMore > 0 || !!q);
+    var all = $('#stuAll');
+    if (all) { var can = list.filter(function (r) { return r.canWork; }); all.checked = can.length > 0 && can.every(function (r) { return STUSEL[r.id]; }); all.disabled = !can.length; }
+    $('#stuFoot').textContent = closed
+      ? list.length + ' closed file' + (list.length === 1 ? '' : 's') + ' · most recently closed first · closed files are read-only, but comments can still be added'
+      : list.length + ' open file' + (list.length === 1 ? '' : 's') + ' · sorted by whose move it is, then longest without an update';
     paintBulk();
+    if (STUPANEL) paintStuPanel();
   }
   function selIds() { return Object.keys(STUSEL).filter(function (id) { return STUSEL[id] && stuById(id); }).map(Number); }
   function paintBulk() {
-    var ids = selIds(), on = !!(STU && STU.admin && ids.length);
+    var ids = selIds(), on = !!(STU && ids.length && !stuClosed());
     $('#stuBulk').hidden = !on;
     $('#stuBulkN').textContent = ids.length + ' selected';
-    $('#stuBulkClose').hidden = stuClosed();
-    $('#stuBulkAs').hidden = stuClosed();
-    $('#stuBulkReopen').hidden = !stuClosed();
+    $('#stuBulkCoun').hidden = !STU || !STU.admin;
+    $('#stuBulkClose').hidden = !STU || !STU.admin;
   }
+
+  /* ------------------------------------------------ loading */
   function loadStudents() {
     var cl = stuClosed();
+    STULOAD = true; paintStudents();
     return api('/api/staff/students/board' + (cl ? '?closed=1' : '')).then(function (d) {
       var first = !STU; STU = d;
       if (first) {
-        /* Patch 344: the seven stages; the Status filter grouped by stage. */
         var M7 = d.model7 || { stages: [], statuses: {} };
-        $('#stuStage').insertAdjacentHTML('beforeend', M7.stages.map(function (x, i) { return '<option value="' + esc(x.key) + '">' + (i + 1) + ' \u00b7 ' + esc(x.label) + '</option>'; }).join(''));
+        $('#stuStage').insertAdjacentHTML('beforeend', M7.stages.map(function (x, i) { return '<option value="' + esc(x.key) + '">' + (i + 1) + ' · ' + esc(x.label) + '</option>'; }).join(''));
         stuStatOptions();
-        if (window.GlvS7) GlvS7.init({ model: M7, meName: d.me ? d.me.name : '', toast: stuToast, onRow: stuRowChanged });
-        if (d.admin) { $('#stuSeg').hidden = false; $('#stuCoun').hidden = false; $('#stuCoun').insertAdjacentHTML('beforeend', d.counsellors.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="0">Nobody assigned</option>'); }
+        if (window.GlvS7) GlvS7.init({ model: M7, meName: d.me ? d.me.name : '', toast: stuToast, onRow: stuRowChanged, autoLabel: 'Back to automatic' });
+        if (d.admin) $('#stuSeg').hidden = false;
       }
-      $('#stuPend').hidden = cl;
-      $('#stuNote').hidden = cl;
+      stuCounsellors(d);
       stuPartners(d);
       if (first) stuPreset(d);
       if (STU_PARTNER_WANT) {
         if (!$('#stuPartner').querySelector('option[value="' + STU_PARTNER_WANT + '"]')) $('#stuPartner').insertAdjacentHTML('beforeend', '<option value="' + Number(STU_PARTNER_WANT) + '">That agency</option>');
-        $('#stuPartner').value = STU_PARTNER_WANT; $('#stuPartner').hidden = !d.admin; STU_PARTNER_WANT = '';
+        $('#stuPartner').value = STU_PARTNER_WANT; $('#stuPartner').hidden = false; STU_PARTNER_WANT = '';
+        stuMoreShow(true);
       }
+      STULOAD = false;
       paintStudents();
-    }).catch(function (e) { if (e.message !== 'signed out') $('#stuRows').innerHTML = '<tr><td colspan="10">' + esc(e.message) + '</td></tr>'; });
+    }).catch(function (e) { STULOAD = false; if (e.message !== 'signed out') { $('#stuRows').innerHTML = '<tr><td colspan="6">' + esc(e.message) + '</td></tr>'; $('#stuFoot').textContent = ''; } });
   }
-  /* Patch 340: Organisation's counts open this list already filtered —
-     ops.html?coun=0#students (nobody assigned), ?src=partner|direct|lead. */
+  /* The counsellor filter lists whoever is on the rows (plus, for an
+     admin, every active counsellor — the panel's dropdown needs them). */
+  function stuCounsellors(d) {
+    var sel = $('#stuCoun'), keep = sel.value, seen = {};
+    (d.students || []).forEach(function (r) { if (r.counsellor) seen[r.counsellor.id] = r.counsellor.name; });
+    (d.counsellors || []).forEach(function (c) { seen[c.id] = c.name; });
+    var ids = Object.keys(seen).sort(function (a, b) { return String(seen[a]).localeCompare(String(seen[b])); });
+    sel.innerHTML = '<option value="">Every counsellor</option><option value="0">Nobody assigned</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(seen[id]) + '</option>'; }).join('');
+    sel.value = keep && (keep === '0' || seen[keep]) ? keep : '';
+  }
+  /* Patch 340: Organisation's counts open this list already filtered. */
   function stuPreset(d) {
     try {
       var u = new URLSearchParams(location.search), cn = u.get('coun'), sr = u.get('src');
-      if (cn != null && d.admin && $('#stuCoun').querySelector('option[value="' + cn.replace(/[^\d]/g, '') + '"]')) $('#stuCoun').value = cn.replace(/[^\d]/g, '');
+      if (cn != null && $('#stuCoun').querySelector('option[value="' + cn.replace(/[^\d]/g, '') + '"]')) $('#stuCoun').value = cn.replace(/[^\d]/g, '');
       if (sr && /^(partner|direct|lead)$/.test(sr)) $('#stuSrc').value = sr;
       var pa = u.get('partner'); if (pa && $('#stuPartner').querySelector('option[value="' + pa.replace(/[^\d]/g, '') + '"]')) $('#stuPartner').value = pa.replace(/[^\d]/g, '');
-      if (cn != null || sr || pa) history.replaceState(null, '', location.pathname + location.hash);
-
+      if (cn != null || sr || pa) { stuMoreShow(true); history.replaceState(null, '', location.pathname + location.hash); }
     } catch (e) { /* no preset */ }
   }
-  /* Patch 341: the partner filter lists the agencies on the list on screen,
-     and the bulk bar the counsellors an admin can hand files to. */
   var STU_PARTNER_WANT = '';
   function stuPartners(d) {
     var sel = $('#stuPartner'), keep = sel.value, seen = {};
     (d.students || []).forEach(function (r) { if (r.partner) seen[r.partner.id] = r.partner.agency; });
-    if (keep && !seen[keep]) seen[keep] = (sel.querySelector('option[value="' + keep + '"]') || {}).textContent || 'That agency';
+    if (keep && keep !== 'none' && !seen[keep]) seen[keep] = (sel.querySelector('option[value="' + keep + '"]') || {}).textContent || 'That agency';
     var ids = Object.keys(seen).sort(function (a, b) { return String(seen[a]).localeCompare(String(seen[b])); });
-    sel.innerHTML = '<option value="">Every partner</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(seen[id]) + '</option>'; }).join('');
-    sel.value = keep; sel.hidden = !d.admin || (!ids.length && !keep);
-    if (d.admin) { var bw = $('#stuBulkWho'), had = bw.value; bw.innerHTML = '<option value="">Choose…</option>' + (d.counsellors || []).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join(''); bw.value = had; }
+    sel.innerHTML = '<option value="">Every partner</option><option value="none">Direct students only</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(seen[id]) + '</option>'; }).join('');
+    sel.value = keep;
+    sel.hidden = !ids.length && !keep;
   }
   function stuOpenPartner(id, name) {
     var sel = $('#stuPartner');
     $('#stuSrc').value = '';
     if (STU) {
-      /* Patch 342: an agency with nobody on this list still gets its filter. */
       if (!sel.querySelector('option[value="' + id + '"]')) sel.insertAdjacentHTML('beforeend', '<option value="' + Number(id) + '">' + esc(name || 'That agency') + '</option>');
-      sel.value = String(id); sel.hidden = false;
+      sel.value = String(id); sel.hidden = false; stuMoreShow(true);
     } else STU_PARTNER_WANT = String(id);
     if (stuClosed()) setView('');
     if (location.hash !== '#students') location.hash = 'students'; else paintStudents();
   }
-  /* Patch 344 */
   function stuStatOptions() {
     if (!STU || !STU.model7) return;
     var M7 = STU.model7, sg = $('#stuStage').value, keep = $('#stuStat').value;
@@ -1147,62 +1355,204 @@ body.open{overflow:hidden}
     $('#stuStat').innerHTML = '<option value="">Every status</option>' + M7.stages.filter(function (st) { return !sg || st.key === sg; }).map(group).join('');
     $('#stuStat').value = keep && (!sg || keep.indexOf(sg + ':') === 0) ? keep : '';
   }
+  function stuMoreShow(on) {
+    $('#stuMore').hidden = on === undefined ? !$('#stuMore').hidden : !on;
+    $('#stuMoreBtn').setAttribute('aria-expanded', String(!$('#stuMore').hidden));
+    $('#stuMoreBtn').classList.toggle('on', stuFilterN() > 0 || !$('#stuMore').hidden);
+  }
+  /* A stage or status change from a menu: the row's data, then the list —
+     the row can move to another quick view, and the counts follow. */
   function stuRowChanged(id, row) {
     var r = stuById(id); if (!r) return;
     r.stage7 = row;
-    var tr = document.querySelector('#stuRows tr[data-stu="' + id + '"]');
-    if (!tr) return;
-    var a = tr.querySelector('td.s7s'), b = tr.querySelector('td.s7t');
-    var s7 = { id: r.id, name: r.name, stage7: row };
-    if (a) a.innerHTML = GlvS7.stageCell(s7);
-    if (b) b.innerHTML = GlvS7.statusCell(s7);
+    /* The change just happened, so the file is no longer quiet. */
+    r.moved = new Date().toISOString(); r.quietDays = 0;
+    paintStudents();
   }
   function setView(v) {
     if (v === STUVIEW) return;
-    STUVIEW = v; STUSEL = {}; closeStuMenu();
-    STUSORT = v ? { key: 'closed', dir: -1 } : { key: 'updated', dir: -1 };
+    STUVIEW = v; STUSEL = {}; STUQV = 'all';
+    closeStuPanel();
     [].forEach.call(document.querySelectorAll('#stuSeg [data-sview]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.sview === v)); });
     loadStudents();
   }
 
-  /* ------------------------------------------------ the row menu */
-  var IC = {
-    open: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
-    done: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
-    re: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
-    del: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' };
-  function openStuMenu(btn) {
-    var r = stuById(btn.dataset.skebab); if (!r) return;
-    var m = $('#stuMenu'), admin = !!STU.admin, open = r.status === 'active' || !stuClosed();
-    var h = '<button type="button" role="menuitem" data-sact="open">' + IC.open + '<span><b>Open file</b><small>Documents, universities, tasks and messages</small></span></button>';
-    if (admin && open) h += '<hr><button type="button" role="menuitem" data-sact="close">' + IC.done + '<span><b>Close file…</b><small>Completed, or left part-way. Moves to Closed; can be reopened.</small></span></button>';
-    if (admin && !open) {
-      h += '<hr><button type="button" role="menuitem" data-sact="reopen">' + IC.re + '<span><b>Reopen file</b><small>Back on the books, with the same counsellor</small></span></button>';
-      if (STU.canDelete) h += '<hr><button type="button" role="menuitem" class="danger" data-sact="delete">' + IC.del + '<span><b>Delete permanently…</b><small>Admins only · for privacy requests and test accounts</small></span></button>';
+  /* ------------------------------------------------ the side panel */
+  function openStuPanel(id, section, from) {
+    var r = stuById(id); if (!r) return;
+    STUPANEL = Number(id); STUPSEC = section || ''; STUEDC = 0; STUTHREAD = null; STUPBACK = from || document.activeElement;
+    $('#stuScrim').hidden = false;
+    $('#stuPanel').hidden = false;
+    requestAnimationFrame(function () { $('#stuPanel').classList.add('on'); });
+    paintStuPanel();
+    if (r.canSeeFile !== false) stuLoadThread(id);
+    var x = $('#stuPanel .spx'); if (x) x.focus();
+  }
+  function closeStuPanel() {
+    if (!STUPANEL) return;
+    STUPANEL = 0; STUTHREAD = null; STUEDC = 0;
+    $('#stuPanel').classList.remove('on');
+    $('#stuPanel').hidden = true; $('#stuScrim').hidden = true;
+    [].forEach.call(document.querySelectorAll('#stuRows tr[aria-current]'), function (tr) { tr.removeAttribute('aria-current'); });
+    if (STUPBACK && document.body.contains(STUPBACK) && STUPBACK.focus) STUPBACK.focus();
+    STUPBACK = null;
+  }
+  function stuLoadThread(id) {
+    send0('GET', '/api/staff/student/' + id + '/comments').then(function (j) {
+      if (STUPANEL !== Number(id)) return;
+      STUTHREAD = j;
+      paintStuPanel();
+      if (STUPSEC === 'comments') { var c = $('#spCmts'); if (c) c.scrollIntoView({ block: 'start' }); var ta = $('#spAdd'); if (ta) ta.focus(); STUPSEC = ''; }
+    }).catch(function () { STUTHREAD = { comments: [], people: [], denied: true }; paintStuPanel(); });
+  }
+  function stuHow(s7) {
+    if (!s7) return '';
+    var x = s7.status;
+    if (x.source === 'auto') return 'Automatic · from ' + x.from;
+    var by = 'Set by ' + (x.by || 'Migration') + (x.at ? ' · ' + stuDay(x.at) : '');
+    return x.source === 'override' ? by + ' · overrides the automatic status' : by;
+  }
+  function paintStuPanel() {
+    var r = stuById(STUPANEL), p = $('#stuPanel');
+    if (!r || !p || p.hidden) return;
+    /* A repaint (another row changed, a toast's Undo) must not wipe a
+       comment somebody is writing here. */
+    var keepAdd = $('#spAdd') ? { v: $('#spAdd').value, f: document.activeElement === $('#spAdd') } : null;
+    var keepEdit = $('#spEditTa') ? { v: $('#spEditTa').value, f: document.activeElement === $('#spEditTa') } : null;
+    var hadFocus = p.contains(document.activeElement);
+    var closed = stuClosed(), s7 = r.stage7, admin = !!(STU && STU.admin);
+    var sub = [r.email, r.destination || 'Destination not set', r.package || 'No package', r.partner ? 'via ' + r.partner.agency : ''].filter(Boolean).join(' · ');
+    var steps = s7 ? (STU.model7.stages || []).map(function (x, i) {
+      var cls = (s7.skips || []).indexOf(x.key) >= 0 ? 'k' : i + 1 < s7.stageIndex ? 'd' : i + 1 === s7.stageIndex ? 'c' : '';
+      return '<i class="' + cls + '"></i>';
+    }).join('') : '';
+    var nx = s7 && s7.next;
+    var who = s7 ? stuWho(r) : 'us';
+    var thread = STUTHREAD;
+    var cmts = thread && !thread.denied ? (thread.comments || []) : [];
+    var h = '<div class="sph"><button type="button" class="spx" data-sp="close" aria-label="Close">✕</button>'
+      + '<h3>' + esc(r.name || r.email) + '</h3><p class="sub">' + esc(sub) + '</p>'
+      + '<div class="spacts">' + (r.canSeeFile === false ? ''
+        : '<a class="pbtn pri" href="counsellor.html?student=' + r.id + '&tab=file">Open the full file</a>'
+        + '<a class="pbtn" href="counsellor.html?student=' + r.id + '&tab=tasks">Tasks</a>')
+      + (admin && !closed ? '<button type="button" class="pbtn" data-sp="closefile">Close file…</button>' : '')
+      + (admin && closed ? '<button type="button" class="pbtn" data-sp="reopen">Reopen file</button><button type="button" class="pbtn danger" data-sp="delete">Delete permanently…</button>' : '')
+      + '</div></div>'
+      + '<div class="spb">'
+      + '<div class="spsec"><h4>Where they are</h4><div class="spkv">'
+      + '<label>Stage</label><div>' + stageCell355(r) + (steps ? '<span class="s7bar" aria-hidden="true">' + steps + '</span>' : '') + '</div>'
+      + '<label>Status</label><div>' + statusCell355(r) + (s7 && !closed ? '<div class="sphow">' + esc(stuHow(s7)) + (s7.onHold ? ' · On hold: ' + esc(s7.onHold.reason) : '') + '</div>' : (closed && r.closeNote ? '<div class="sphow">' + esc(r.closeNote) + '</div>' : '')) + '</div>'
+      + (!closed && nx ? '<label>Next step</label><div class="stnx big"><b class="t-' + (s7.onHold ? 'hold' : nx.who === 'done' ? 'done' : who) + '">' + esc(nx.label) + '</b> · ' + esc(nx.what) + '</div>' : '')
+      + '</div></div>'
+      + '<div class="spsec"><h4>Counsellor</h4>'
+      + (admin && !closed
+        ? '<select class="spsel" id="spCou" aria-label="Counsellor" data-was="' + (r.counsellor ? r.counsellor.id : '') + '"><option value="">No counsellor</option>'
+          + (STU.counsellors || []).map(function (c) { return '<option value="' + c.id + '"' + (r.counsellor && Number(r.counsellor.id) === Number(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
+        : '<div class="sphow" title="' + (closed ? 'The file is closed' : 'Only an admin can reassign') + '">' + (r.counsellor ? esc(r.counsellor.name) : 'No counsellor') + (!admin && !closed ? ' · only an admin can reassign' : '') + '</div>')
+      + '</div>'
+      + '<div class="spsec" id="spCmts"><h4>Comments <span class="staffonly">Staff only</span></h4>'
+      + (r.canSeeFile === false || (thread && thread.denied)
+        ? '<p class="sphow">The full thread is with the student’s own team' + (r.latestComment ? ' — the latest: “' + esc(r.latestComment.text) + '”' : '') + '.</p>'
+        : !thread ? '<p class="sphow">Loading comments…</p>'
+        : '<ul class="spcl" data-own-words>' + (cmts.map(function (c, i) {
+            var mine = !!c.mine;
+            return '<li><div class="h"><b>' + esc(c.by) + '</b><span>' + esc(cmtDay(c.at)) + (c.editedAt ? ' · <i class="cmt-ed">edited</i>' : '') + '</span>'
+              + (mine && !c.deleted ? '<button type="button" data-spedit="' + c.id + '">Edit</button>' : '') + '</div>'
+              + (STUEDC === Number(c.id)
+                ? '<div class="spedit"><textarea id="spEditTa" maxlength="2400" aria-label="Edit your comment">' + esc(typeof c.full === 'string' ? c.full : c.text) + '</textarea>'
+                  + '<div class="sprow"><button type="button" class="pbtn" data-sp="ecancel">Cancel</button><button type="button" class="pbtn pri" data-sp="esave" data-cid="' + c.id + '">Save changes</button></div></div>'
+                : '<div class="t">' + esc(c.text) + '</div>')
+              + '</li>';
+          }).join('') || '<li class="none">No comments yet.</li>') + '</ul>'
+          + '<div class="spadd"><textarea id="spAdd" maxlength="2400" placeholder="Write a comment for the team. Type @ to mention someone." aria-label="Add a comment"></textarea>'
+          + '<div class="sprow"><small>Ctrl + Enter to post</small><button type="button" class="pbtn pri" data-sp="add">Add comment</button></div></div>')
+      + '</div></div>';
+    p.innerHTML = h;
+    if (window.GlvS7 && s7) GlvS7.register({ id: r.id, name: r.name, stage7: s7 });
+    if (keepAdd && keepAdd.v && $('#spAdd')) { $('#spAdd').value = keepAdd.v; if (keepAdd.f) $('#spAdd').focus(); }
+    if (keepEdit && $('#spEditTa')) { $('#spEditTa').value = keepEdit.v; if (keepEdit.f) $('#spEditTa').focus(); }
+    if (hadFocus && !p.contains(document.activeElement)) { var x0 = p.querySelector('.spx'); if (x0) x0.focus(); }
+    var ta = $('#spAdd');
+    if (ta && thread && !thread.denied) {
+      mentionWire(ta, function () { return thread.people || []; }, function () {});
+      ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); stuPanelAdd(); } });
     }
-    m.innerHTML = h; m.dataset.id = r.id; m.setAttribute('aria-label', 'Actions for ' + r.name);
-    m.hidden = false;
-    STUMENU = btn;
-    placeStuMenu();
-    btn.setAttribute('aria-expanded', 'true');
-    var first = m.querySelector('[data-sact]'); if (first) first.focus();
+    var eta = $('#spEditTa');
+    if (eta) { eta.focus(); eta.setSelectionRange(eta.value.length, eta.value.length); }
   }
-  /* Beside its ⋮, flipping above it near the bottom of the screen. */
-  function placeStuMenu() {
-    var m = $('#stuMenu'); if (!m || m.hidden || !STUMENU) return;
-    var b = STUMENU.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
-    if (b.bottom < 0 || b.top > window.innerHeight) return closeStuMenu();
-    var top = b.bottom + 4; if (top + mh > window.innerHeight - 8) top = Math.max(8, b.top - mh - 4);
-    m.style.top = top + 'px'; m.style.left = Math.max(8, Math.min(b.right - mw, window.innerWidth - mw - 8)) + 'px';
+  function stuPanelAdd() {
+    var ta = $('#spAdd'); if (!ta || !STUPANEL) return;
+    var text = ta.value;
+    if (!text.trim()) { ta.focus(); return stuToast('Write something first.'); }
+    send('POST', '/api/staff/student/' + STUPANEL + '/comments', { text: text }).then(function (j) {
+      cmtApply(STUPANEL, j.summary);
+      stuLoadThread(STUPANEL);
+      stuToast('Comment posted · staff only' + (j.mentioned && j.mentioned.length ? ' · ' + j.mentioned.join(', ') + ' notified' : ''));
+    }).catch(function (er) { stuToast(er.message || 'That did not post.'); });
   }
-  function closeStuMenu(refocus) {
-    var m = $('#stuMenu'); if (!m || m.hidden) return;
-    m.hidden = true;
-    if (STUMENU) { STUMENU.setAttribute('aria-expanded', 'false'); if (refocus) STUMENU.focus(); }
+  function stuPanelSave(cid) {
+    var ta = $('#spEditTa'); if (!ta || !STUPANEL) return;
+    var c = ((STUTHREAD || {}).comments || []).find(function (x) { return Number(x.id) === Number(cid); });
+    var was = c ? (typeof c.full === 'string' ? c.full : c.text) : '';
+    if (!ta.value.trim()) return stuToast('An empty comment is not saved. Write something, or Cancel.');
+    send('PUT', '/api/staff/student/' + STUPANEL + '/comments/' + cid, { text: ta.value, was: was }).then(function (j) {
+      STUEDC = 0;
+      cmtApply(STUPANEL, j.summary);
+      stuLoadThread(STUPANEL);
+      stuToast(j.unchanged ? 'Nothing changed.' : 'Comment updated');
+    }).catch(function (er) { stuToast(er.message || 'That did not save.'); });
   }
-  /* The menu follows its row when the page or the table scrolls. */
-  window.addEventListener('scroll', placeStuMenu, true);
-  window.addEventListener('resize', placeStuMenu);
+
+  /* ------------------------------------------------ small menus (bulk) */
+  function openStuPop(btn, html, onPick) {
+    var m = $('#stuPop');
+    m.innerHTML = html; m.hidden = false;
+    var b = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    var top = b.top - mh - 6; if (top < 8) top = b.bottom + 6;
+    m.style.top = top + 'px'; m.style.left = Math.max(8, Math.min(b.left, window.innerWidth - mw - 8)) + 'px';
+    m.onclick = function (e) { var it = e.target.closest('[data-pv]'); if (!it) return; m.hidden = true; onPick(it.dataset.pv, it.textContent); };
+    var f = m.querySelector('[data-pv]'); if (f) f.focus();
+  }
+  function closeStuPop() { var m = $('#stuPop'); if (m && !m.hidden) m.hidden = true; }
+  /* Bulk: every selected student, one by one; one Undo puts them all back. */
+  function stuBulkCoun(btn) {
+    var ids = selIds(); if (!ids.length) return;
+    openStuPop(btn, '<h6>Counsellor for ' + ids.length + ' student' + (ids.length === 1 ? '' : 's') + '</h6>'
+      + (STU.counsellors || []).map(function (c) { return '<button type="button" data-pv="' + c.id + '">' + esc(c.name) + '</button>'; }).join(''), function (v, name) {
+      var prev = ids.map(function (id) { var r = stuById(id); return { id: id, was: r && r.counsellor ? r.counsellor.id : null }; });
+      send('POST', '/api/staff/students/assign', { ids: ids, counsellorId: Number(v) }).then(function (res) {
+        STUSEL = {}; if (typeof PAR === 'object') PAR.at = 0;
+        stuToast(res.assigned + ' student' + (res.assigned === 1 ? '' : 's') + ' now with ' + name.trim() + (res.skipped && res.skipped.length ? ' · ' + res.skipped.length + ' left as they were' : ''), function () {
+          seq(prev, function (p) { return send('PUT', '/api/staff/student/' + p.id + '/counsellor', { counsellorId: p.was }); })
+            .then(function () { stuToast('Undone — counsellors put back.'); return loadStudents(); })
+            .catch(function (er) { stuToast(er.message || 'Undo did not save.'); return loadStudents(); });
+        });
+        return loadStudents();
+      }).catch(function (er) { stuToast(er.message || 'That did not save.'); });
+    });
+  }
+  function stuBulkStage(btn) {
+    var ids = selIds(); if (!ids.length) return;
+    var M7 = STU.model7 || { stages: [] };
+    openStuPop(btn, '<h6>Move ' + ids.length + ' student' + (ids.length === 1 ? '' : 's') + ' to</h6>'
+      + M7.stages.map(function (x, i) { return '<button type="button" data-pv="' + esc(x.key) + '"><span class="n">' + (i + 1) + '</span>' + esc(x.label) + '</button>'; }).join(''), function (key, label) {
+      var done = [], skipped = 0;
+      seq(ids, function (id) {
+        var r = stuById(id);
+        return send('PUT', '/api/staff/student/' + id + '/stage', { to: key, v: r && r.stage7 ? r.stage7.v : undefined, reason: 'Moved together from the Students list' })
+          .then(function (j) { if (j.row) { var r2 = stuById(id); if (r2) r2.stage7 = j.row; } if (j.changeId) done.push({ id: id, changeId: j.changeId }); else if (j.unchanged) skipped++; })
+          .catch(function () { skipped++; });
+      }).then(function () {
+        STUSEL = {};
+        stuToast(done.length + ' moved to ' + label.trim().replace(/^\d+\s*/, '') + (skipped ? ' · ' + skipped + ' left as they were' : ''), done.length ? function () {
+          seq(done, function (d) { return send('POST', '/api/staff/student/' + d.id + '/undo', { changeId: d.changeId }); })
+            .then(function () { stuToast('Undone — stages put back.'); return loadStudents(); })
+            .catch(function (er) { stuToast(er.message || 'Undo did not save.'); return loadStudents(); });
+        } : null);
+        return loadStudents();
+      });
+    });
+  }
 
   /* ------------------------------------------------ the toast */
   var stuTT = null;
@@ -1226,6 +1576,11 @@ body.open{overflow:hidden}
      thread; "Edit" when the latest comment is the signed-in person's own. */
   function cmtCell(r) {
     var n = r.commentCount || 0, l = r.latestComment;
+    /* Patch 355: everybody sees every row, but the thread belongs to the
+       student's own team — no links on a row this person cannot open. */
+    if (r.canSeeFile === false) {
+      return '<td class="cmt">' + (l ? '<span class="cmt-head">' + BUBBLE + '<span>' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + '</span></span><span class="cmt-txt" style="cursor:default" data-own-words>' + esc(l.text) + '</span>' : '<span class="cmt-none">No comments</span>') + '</td>';
+    }
     var add = '<button type="button" data-cadd="' + r.id + '" aria-label="Add a comment on ' + esc(r.name) + '">+ Add comment</button>';
     if (!n || !l) return '<td class="cmt"><span class="cmt-none">No comments</span><span class="cmt-acts">' + add + '</span></td>';
     return '<td class="cmt"><span class="cmt-head">' + BUBBLE + '<span>' + esc(l.by) + ' · ' + esc(cmtDay(l.at)) + (l.editedAt ? ' · <i class="cmt-ed">edited</i>' : '') + '</span></span>'
@@ -1307,6 +1662,8 @@ body.open{overflow:hidden}
   function cmtApply(id, sum) {
     var r = stuById(id); if (!r || !sum) return;
     r.commentCount = sum.count; r.latestComment = sum.latest ? { id: sum.latest.id, by: sum.latest.by, at: sum.latest.at, text: sum.latest.text, mine: !!sum.latest.mine, full: sum.latest.full, editedAt: sum.latest.editedAt || null } : null;
+    /* A new comment counts as an update (spec §11), so the quiet view lets go. */
+    if (sum.latest) { r.moved = new Date().toISOString(); r.quietDays = 0; }
     var tr = document.querySelector('#stuRows tr[data-stu="' + id + '"] td.cmt');
     if (tr) tr.outerHTML = cmtCell(r); else paintStudents();
   }
@@ -1354,14 +1711,14 @@ body.open{overflow:hidden}
     var ce = e.target.closest('[data-cedit]');
     if (ce) { e.preventDefault(); e.stopPropagation(); return cmtOpen(ce, Number(ce.dataset.cedit), true); }
     var v = e.target.closest('[data-cview]');
-    if (v && e.target.closest('td.cmt')) { e.preventDefault(); location.href = 'counsellor.html?student=' + v.dataset.cview + '&tab=comments'; return; }
+    if (v && e.target.closest('td.cmt')) { e.preventDefault(); openStuPanel(Number(v.dataset.cview), 'comments', v); return; }
     if (CPOP && !e.target.closest('.cmtpop') && !e.target.closest('.mentlist')) cmtClose();
   }, true);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && CPOP) { e.preventDefault(); cmtClose(); return; }
     /* The comment text is a link to the thread: Enter opens it. */
     var t = e.target && e.target.closest && e.target.closest('td.cmt .cmt-txt[data-cview]');
-    if (t && e.key === 'Enter') { e.preventDefault(); location.href = 'counsellor.html?student=' + t.dataset.cview + '&tab=comments'; }
+    if (t && e.key === 'Enter') { e.preventDefault(); openStuPanel(Number(t.dataset.cview), 'comments', t); }
   });
 
   /* ------------------------------------------------ the actions */
@@ -1435,52 +1792,94 @@ body.open{overflow:hidden}
     d.addEventListener('close', function () {
       var back = STUBACK; STUBACK = null;
       if (back && document.body.contains(back)) back.focus();
-      else if (back && back.dataset && back.dataset.skebab) { var again = document.querySelector('[data-skebab="' + back.dataset.skebab + '"]'); if (again) again.focus(); }
     });
     d.addEventListener('click', function (e) { if (e.target.closest('[data-dx]')) d.close(); });
   });
 
   document.addEventListener('click', function (e) {
-    var k = e.target.closest('[data-skebab]');
-    if (k) { e.stopPropagation(); var wasOpen = !$('#stuMenu').hidden && STUMENU === k; closeStuMenu(); if (!wasOpen) openStuMenu(k); return; }
-    var it = e.target.closest('#stuMenu [data-sact]');
-    if (it) {
-      var id = Number($('#stuMenu').dataset.id), from = STUMENU, act = it.dataset.sact;
-      closeStuMenu();
-      if (act === 'open') location.href = 'counsellor.html?student=' + id + '&tab=file';
-      else if (act === 'close') askClose([id], from);
-      else if (act === 'reopen') doReopen([id]);
-      else if (act === 'delete') askDelete(id, from);
+    var qv = e.target.closest('#stuViews [data-sqv]');
+    if (qv) { STUQV = qv.dataset.sqv; paintStudents(); return; }
+    var sv = e.target.closest('#stuSeg [data-sview]'); if (sv) return setView(sv.dataset.sview);
+    if (e.target.closest('#stuMoreBtn')) { stuMoreShow(); return; }
+    if (e.target.closest('#stuClr')) {
+      $('#stuQ').value = '';
+      ['stuStage', 'stuStat', 'stuFill', 'stuUpd', 'stuCoun', 'stuPartner', 'stuSrc'].forEach(function (id) { $('#' + id).value = ''; });
+      stuStatOptions(); paintStudents(); return;
+    }
+    var se = e.target.closest('[data-se]');
+    if (se) { if (se.dataset.se === 'clear') $('#stuClr').click(); else { STUQV = 'all'; paintStudents(); } return; }
+    if (e.target.closest('#stuBulkCoun')) return stuBulkCoun(e.target.closest('#stuBulkCoun'));
+    if (e.target.closest('#stuBulkStage')) return stuBulkStage(e.target.closest('#stuBulkStage'));
+    if (e.target.closest('#stuBulkClose')) return askClose(selIds(), $('#stuBulkClose'));
+    if (e.target.closest('#stuBulkClear')) { STUSEL = {}; return paintStudents(); }
+    if (!e.target.closest('#stuPop') && !e.target.closest('#stuBulk')) closeStuPop();
+    var sp = e.target.closest('#stuPanel [data-sp], #stuScrim');
+    if (sp) {
+      if (sp.id === 'stuScrim') return closeStuPanel();
+      var act = sp.dataset.sp, pid = STUPANEL;
+      if (act === 'close') return closeStuPanel();
+      if (act === 'closefile') { closeStuPanel(); return askClose([pid]); }
+      if (act === 'reopen') { closeStuPanel(); return doReopen([pid]); }
+      if (act === 'delete') { closeStuPanel(); return askDelete(pid); }
+      if (act === 'add') return stuPanelAdd();
+      if (act === 'esave') return stuPanelSave(Number(sp.dataset.cid));
+      if (act === 'ecancel') { STUEDC = 0; return paintStuPanel(); }
       return;
     }
-    if (!e.target.closest('#stuMenu')) closeStuMenu();
-    var sv = e.target.closest('#stuSeg [data-sview]'); if (sv) return setView(sv.dataset.sview);
-    if (e.target.closest('#stuBulkClose')) return askClose(selIds(), $('#stuBulkClose'));
-    if (e.target.closest('#stuBulkAssign')) return bulkAssign();
-    var via = e.target.closest('[data-spartner]'); if (via) { e.stopPropagation(); $('#stuPartner').value = via.dataset.spartner; $('#stuSrc').value = ''; return paintStudents(); }
-    if (e.target.closest('#stuBulkReopen')) return doReopen(selIds());
-    if (e.target.closest('#stuBulkClear')) { STUSEL = {}; return paintStudents(); }
+    var pe = e.target.closest('#stuPanel [data-spedit]');
+    if (pe) { STUEDC = Number(pe.dataset.spedit); return paintStuPanel(); }
   }, true);
   document.addEventListener('change', function (e) {
     var one = e.target.closest('[data-ssel]');
     if (one) { if (one.checked) STUSEL[one.dataset.ssel] = 1; else delete STUSEL[one.dataset.ssel]; return paintStudents(); }
     if (e.target.id === 'stuAll') {
       var on = e.target.checked;
-      [].forEach.call(document.querySelectorAll('[data-ssel]'), function (c) { if (on) STUSEL[c.dataset.ssel] = 1; else delete STUSEL[c.dataset.ssel]; });
-      paintStudents();
+      (STU.students.filter(function (r) { return stuBase(r) && stuViewFn()(r) && r.canWork; }) || []).forEach(function (r) { if (on) STUSEL[r.id] = 1; else delete STUSEL[r.id]; });
+      return paintStudents();
+    }
+    /* The panel's counsellor dropdown — an admin's change, with Undo. */
+    var pc = e.target.closest('#spCou');
+    if (pc) {
+      var pid2 = STUPANEL, was = pc.dataset.was === '' ? null : Number(pc.dataset.was);
+      var to = pc.value === '' ? null : Number(pc.value), name = pc.options[pc.selectedIndex].text;
+      if (was === to) return;
+      pc.disabled = true;
+      send('PUT', '/api/staff/student/' + pid2 + '/counsellor', { counsellorId: to }).then(function () {
+        stuToast(to ? 'Counsellor is now ' + name + ' — both have been told.' : 'Counsellor removed.', function () {
+          send('PUT', '/api/staff/student/' + pid2 + '/counsellor', { counsellorId: was })
+            .then(function () { stuToast('Undone — counsellor put back.'); return loadStudents(); })
+            .catch(function (er) { stuToast(er.message || 'Undo did not save.'); return loadStudents(); });
+        });
+        return loadStudents();
+      }).catch(function (er) { stuToast(er.message || 'That did not save.'); return loadStudents(); });
     }
   });
+  /* A row opens the side panel — except on its own controls. */
+  document.addEventListener('click', function (e) {
+    if (!document.body.classList.contains('vstu')) return;
+    if (e.target.closest('.cbx') || e.target.closest('td.cmt') || e.target.closest('[data-s7stage]') || e.target.closest('[data-s7status]') || e.target.closest('.s7menu') || e.target.closest('#stuPanel') || e.target.closest('#stuPop')) return;
+    var tr = e.target.closest('#stuRows tr[data-stu]');
+    if (tr) openStuPanel(Number(tr.dataset.stu), '', tr);
+  });
   document.addEventListener('keydown', function (e) {
-    var m = $('#stuMenu'); if (!m || m.hidden) return;
-    var items = [].slice.call(m.querySelectorAll('[data-sact]')), i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeStuMenu(true); }
-    if (e.key === 'Tab') return closeStuMenu();
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; if (n) n.focus(); }
-    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); (e.key === 'Home' ? items[0] : items[items.length - 1]).focus(); }
-  }, true);
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('#stuRows tr[data-stu]')) { e.preventDefault(); return openStuPanel(Number(e.target.dataset.stu), '', e.target); }
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var pop = $('#stuPop');
+    if (pop && !pop.hidden) { e.preventDefault(); return closeStuPop(); }
+    if (STUPANEL && STUEDC) { e.preventDefault(); STUEDC = 0; return paintStuPanel(); }
+    if (STUPANEL && !document.querySelector('.s7menu') && !CPOP && !(document.getElementById('s7Dlg') || {}).open
+      && !$('#stuDClose').open && !$('#stuDDel').open) { e.preventDefault(); return closeStuPanel(); }
+  });
+
+  var STU_GREET = '';
   function showTab(t) {
     if (t === 'partners' && !PAR.admin) t = 'overview';
     var stu = t === 'students', par = t === 'partners';
+    /* Patch 355 (spec §1): this tab is titled Students; the greeting, the
+       ring, "Say:" and "Set SLAs" stay on Overview (hidden by CSS). */
+    if (stu) { if (!STU_GREET) STU_GREET = $('#hello').textContent; $('#hello').textContent = 'Students'; }
+    else if (STU_GREET) { $('#hello').textContent = STU_GREET; STU_GREET = ''; }
+    if (!stu) closeStuPanel();
     document.body.classList.toggle('vstu', stu); $('#stuView').hidden = !stu;
     document.body.classList.toggle('vpar', par); $('#parView').hidden = !par;
     [].forEach.call(document.querySelectorAll('#optabs [data-optab]'), function (b) { b.setAttribute('aria-selected', String(b.dataset.optab === t)); });
@@ -1494,26 +1893,9 @@ body.open{overflow:hidden}
   document.addEventListener('click', function (e) {
     var tb = e.target.closest('[data-optab]');
     if (tb) { if (tb.dataset.optab === 'students' || tb.dataset.optab === 'partners') location.hash = tb.dataset.optab; else history.replaceState(null, '', location.pathname + location.search), tabFromHash(); return; }
-    var sh = e.target.closest('.stutbl th[data-ssort]');
-    if (sh) { STUSORT = { key: sh.dataset.ssort, dir: STUSORT.key === sh.dataset.ssort ? -STUSORT.dir : (sh.dataset.ssort === 'updated' ? -1 : 1) }; return paintStudents(); }
-    if (e.target.closest('[data-scoun]') || e.target.closest('.cbx') || e.target.closest('.km') || e.target.closest('[data-spartner]') || e.target.closest('td.cmt') || e.target.closest('td.s7s') || e.target.closest('td.s7t')) return;
-    var sr = e.target.closest('tr[data-stu]');
-    if (sr) location.href = 'counsellor.html?student=' + sr.dataset.stu + '&tab=file';
-  });
-  document.addEventListener('change', function (e) {
-    var sel = e.target.closest('[data-scoun]');
-    if (!sel) return;
-    var to = sel.value ? Number(sel.value) : null, name = sel.options[sel.selectedIndex].text;
-    if (String(sel.dataset.was) === String(to || '')) return;
-    if (!window.confirm('Move ' + sel.dataset.who + ' to ' + name + '? They will both be told.')) { sel.value = sel.dataset.was; return; }
-    sel.disabled = true;
-    send('PUT', '/api/staff/student/' + sel.dataset.scoun + '/counsellor', { counsellorId: to }).then(function () {
-      flash(to ? 'Moved \u2014 ' + sel.dataset.who + ' and ' + name + ' have been told.' : 'Moved \u2014 ' + sel.dataset.who + ' is unassigned.');
-      return loadStudents();
-    }).catch(function (er) { flash(er.message || 'That did not save.'); sel.value = sel.dataset.was; sel.disabled = false; });
   });
   $('#stuStage').addEventListener('input', stuStatOptions);
-  ['stuQ', 'stuStage', 'stuPend', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner', 'stuStat', 'stuFill'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
+  ['stuQ', 'stuStage', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner', 'stuStat', 'stuFill'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
 
   /* Patch 293: the work board. One row a person, one column a kind of work;
      each cell says done of total, and what is left. */
@@ -2204,18 +2586,6 @@ body.open{overflow:hidden}
       if (STU) loadStudents();
       return parOpen(true);
     }).catch(function (er) { flash(er.message); sel.value = a.am ? a.am.id : ''; sel.disabled = false; });
-  }
-  function bulkAssign() {
-    var ids = selIds(), sel = $('#stuBulkWho'), to = Number(sel.value), name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-    if (!ids.length) return;
-    if (!to) { flash('Choose who gets the files first.'); sel.focus(); return; }
-    if (!window.confirm('Give ' + ids.length + ' file' + (ids.length === 1 ? '' : 's') + ' to ' + name + '? Each student is told, and ' + name + ' gets one message.')) return;
-    $('#stuBulkAssign').disabled = true;
-    send('POST', '/api/staff/students/assign', { ids: ids, counsellorId: to }).then(function (r) {
-      var already = r.skipped.filter(function (x) { return /already/.test(x.why); }).length, gone = r.skipped.length - already;
-      STUSEL = {}; flash(r.assigned + ' file' + (r.assigned === 1 ? '' : 's') + ' now with ' + name + (already ? ' · ' + already + ' already with them' : '') + (gone ? ' · ' + gone + ' no longer open' : '') + '.');
-      PAR.at = 0; return loadStudents();
-    }).catch(function (er) { flash(er.message); }).then(function () { $('#stuBulkAssign').disabled = false; });
   }
   $('#parQ').addEventListener('input', function (e) { PAR.q = e.target.value.trim().toLowerCase(); parPaint(); });
   document.addEventListener('change', function (e) { var s2 = e.target.closest('[data-pam]'); if (s2) parSetAm(s2); });

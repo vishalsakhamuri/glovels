@@ -236,4 +236,42 @@ function current(db, st, now, phaseKey) {
   return res;
 }
 
-module.exports = { STAGES, STAGE_KEYS, STATUSES, ENDS, REQUESTS, CENTRES, FROM_PHASE, stageAt, stageOf, statusOf, firstStatus, readStored, skipsFrom, factsFor, autoStatus, startingFor, detailLine, current };
+/*
+ * Patch 355: whose move each status is, and the one next step — the compact
+ * Students list's third column. 'us' is Glovels (amber), 'stu' the student
+ * (blue), 'ext' a university or the visa office (violet), 'done' the stage
+ * is finished — still Glovels's move: move the file on (green). A null text
+ * means "Move to <the next stage the package does not skip>".
+ */
+const NEXT = {
+  onboarding: { pending: ['us', 'Welcome call to make'], called: ['us', 'File to open'], opened: ['done', null] },
+  profile: { student: ['stu', 'Documents to upload'], check: ['us', 'Documents to check'], reupload: ['stu', 'Documents to re-upload'], verified: ['done', null] },
+  shortlist: { building: ['us', 'Shortlist to send'], sent: ['stu', 'Choice of universities'], approved: ['done', null] },
+  writing: { drafting: ['us', 'SOP draft to finish'], review: ['stu', 'Comments on the SOP draft'], final: ['done', null] },
+  applying: { prep: ['us', 'Applications to prepare'], ready: ['us', 'Applications to submit'], submitted: ['ext', 'Decisions on the applications'], action: ['us', 'University\u2019s request to answer'] },
+  offers: { waiting: ['ext', 'Decisions on the applications'], cond: ['stu', 'Decision on the offer'], uncond: ['stu', 'Decision on the offer'], accepted: ['done', null], rejected: ['us', 'Next option to discuss'] },
+  visa: { gathering: ['stu', 'Visa documents to provide'], ready: ['us', 'Visa file to submit'], booked: ['ext', 'Appointment to attend'], submitted: ['ext', 'Decision on the visa'], more: ['us', 'Extra documents to send'], approved: ['done', 'Pre-departure briefing'], refused: ['us', 'Appeal or reapply to discuss'] },
+};
+const shortDay = x => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x || '')); return m ? Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] : ''; };
+function nextFor(view) {
+  if (!view || !view.stageKey) return null;
+  if (view.onHold) return { who: 'us', label: 'Glovels', what: 'On hold \u2014 resume when ready' };
+  const key = view.status && view.status.key;
+  const row = (NEXT[view.stageKey] || {})[key] || ['us', ''];
+  const who = row[0];
+  let what = row[1];
+  if (what === null) {
+    const skips = view.skips || [];
+    let nk = null;
+    for (let i = stageAt(view.stageKey) + 1; i < STAGE_KEYS.length; i++) if (!skips.includes(STAGE_KEYS[i])) { nk = STAGE_KEYS[i]; break; }
+    what = nk ? 'Move to ' + stageOf(nk).label : 'Close the file as Completed';
+  }
+  if (view.stageKey === 'visa' && key === 'booked') {
+    const at = shortDay(((view.status || {}).details || {}).appointmentAt);
+    if (at) what = 'Appointment on ' + at;
+  }
+  const label = who === 'ext' ? (view.stageKey === 'visa' ? 'Visa office' : 'Universities') : who === 'stu' ? 'Student' : 'Glovels';
+  return { who, label, what };
+}
+
+module.exports = { STAGES, STAGE_KEYS, STATUSES, ENDS, REQUESTS, CENTRES, FROM_PHASE, NEXT, stageAt, stageOf, statusOf, firstStatus, readStored, skipsFrom, factsFor, autoStatus, startingFor, detailLine, current, nextFor };

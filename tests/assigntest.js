@@ -95,14 +95,14 @@ const stamp = Date.now();
       mine && Number(mine.counsellorId) === Number(counsellor.id),
       mine ? 'counsellorId=' + mine.counsellorId : 'order not found');
 
-    /* The same student on the Students page agrees (patch 327: the student
-       list lives there now, and an admin can change the counsellor on it). */
+    /* The same student on the Students page agrees (patch 355: the row
+       shows the counsellor; the side panel is where an admin changes it). */
     const sp = await staff.newPage();
     await sp.goto(BASE + '/ops.html#students');
     await sp.waitForSelector('#stuRows tr[data-stu]');
     await sp.waitForTimeout(500);
-    const stuValue = await sp.$eval('#stuRows tr:has-text("Buyer ' + stamp + '") select[data-scoun]', s => s.value).catch(() => '');
-    check('and the Students page agrees', String(stuValue) === String(counsellor.id), 'value=' + stuValue);
+    const stuCell = await sp.$eval('#stuRows tr:has-text("Buyer ' + stamp + '") td.coc', e => e.textContent).catch(() => '');
+    check('and the Students page agrees', stuCell.includes(counsellor.name), 'cell=' + stuCell);
     await sp.close();
   }
 
@@ -141,11 +141,13 @@ const stamp = Date.now();
     const one = (od.orders || []).find(o => o.email === email) || (od.orders || []).find(o => o.studentId);
     const other = (people.counsellors || []).find(c => Number(c.id) !== Number(counsellor.id));
     const sp = await staff.newPage();
-    sp.on('dialog', d => d.accept());
     await sp.goto(BASE + '/ops.html#students');
-    await sp.waitForSelector('#stuRows select[data-scoun]');
-    const sel2 = await sp.$('#stuRows select[data-scoun="' + one.studentId + '"]');
-    check('an admin can change the counsellor on the Students page', !!sel2);
+    await sp.waitForSelector('#stuRows tr[data-stu]');
+    /* Patch 355: the change moved to the side panel. */
+    await sp.click('#stuRows tr[data-stu="' + one.studentId + '"] .stnm');
+    await sp.waitForSelector('#spCou');
+    const sel2 = await sp.$('#spCou');
+    check('an admin can change the counsellor from the side panel', !!sel2);
     if (sel2 && other) {
       await sel2.selectOption(String(other.id));
       await sp.waitForTimeout(900);

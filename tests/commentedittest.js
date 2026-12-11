@@ -199,13 +199,12 @@ async function req(who, method, p, body) {
     check('CE-07: + Add comment opens the add box as before', /^Comment on QA Comments None/.test(await txt(p, '.cmtpop h4')) && /Post/.test(await txt(p, '.cmtpop .cp-go')));
     await p.fill('.cmtpop textarea', 'First comment on S-1.'); await p.click('.cmtpop .cp-go');
     check('CE-07: the new comment shows in the column, with Edit', await until(async () => /First comment on S-1/.test(await txt(p, cell('S1')))) && !!(await p.$(cell('S1') + ' [data-cedit]')));
-    /* CE-06: the comment opens the thread */
+    /* CE-06: the comment opens the side panel's thread (patch 355) */
     await p.click(cell('S2') + ' .cmt-txt');
-    await until(() => /counsellor/.test(p.url()) && p.$('#cmList .cm-item'), 12000);
-    await until(async () => (await p.$$('#cmList .cm-item')).length >= 3, 8000);
-    const items = await p.$$eval('#cmList .cm-item .cm-text', a => a.map(x => x.textContent));
-    check('CE-06: the comment text opens the full thread, newest first, all three', /tab=comments/.test(p.url()) && items.length === 3 && /Ctrl\+Enter/.test(items[0]) && /First note/.test(items[2]), J(items));
-    check('CE-17/20: "edited" beside the date in the thread', /edited/.test(await txt(p, '#cmList .cm-item:first-child .cm-meta')));
+    await until(async () => (await p.$$('#stuPanel .spcl li')).length >= 3, 12000);
+    const items = await p.$$eval('#stuPanel .spcl li .t', a => a.map(x => x.textContent));
+    check('CE-06: the comment text opens the full thread, newest first, all three', items.length === 3 && /Ctrl\+Enter/.test(items[0]) && /First note/.test(items[2]), J(items));
+    check('CE-17/20: "edited" beside the date in the thread', /edited/.test(await txt(p, '#stuPanel .spcl li:first-child .h')));
     await p.close();
 
     /* CE-16..19 edit in the thread */

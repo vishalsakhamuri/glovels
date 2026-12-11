@@ -4125,6 +4125,9 @@ function open(dir) {
     /* ---- patch 344: the seven stages ---- */
     setStage7: (id, v) => db.run('UPDATE students SET stage7 = ? WHERE id = ?', v == null ? null : JSON.stringify(v), Number(id)),
     stageChanges: sid => db.all('SELECT * FROM stage_changes WHERE student_id = ? ORDER BY id desc', Number(sid)),
+    /* Patch 355: when each student's file last changed hands — any stage,
+       status, counsellor or comment-edit entry — in one query for the list. */
+    lastStageChangeAt: () => { const m = {}; db.all('SELECT student_id AS s, MAX(at) AS a FROM stage_changes GROUP BY student_id').forEach(r => { m[String(r.s)] = String(r.a || ''); }); return m; },
     getStageChange: id => db.one('SELECT * FROM stage_changes WHERE id = ?', Number(id)),
     addStageChange(o) {
       db.run(`INSERT INTO stage_changes (student_id, by_id, by_name, at, what, from_label, to_label, note, batch, before_json, after_json)

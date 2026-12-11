@@ -198,22 +198,20 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await sleep(300);
     const sids = await page.$$eval('#stuRows tr[data-stu]', t => t.map(x => Number(x.dataset.stu)));
     check('"See their students" opens Students filtered to the agency', await page.inputValue('#stuPartner') === String(sun) && sids.length === 4 && sids.includes(id('Bina Two')) && !sids.includes(id('Dev Lotus')), sids.join(','));
-    /* via chip */
-    await page.selectOption('#stuPartner', ''); await sleep(200);
-    await page.click('#stuRows tr[data-stu="' + id('Dev Lotus') + '"] [data-spartner]');
-    await sleep(200);
-    check('the "via" chip filters to that agency (and does not open the file)', /#students$/.test(page.url()) && await page.inputValue('#stuPartner') === String(lot)
+    /* Patch 355: the "via" chip became plain text under the name; the
+       partner filter in More filters does the narrowing. */
+    await page.selectOption('#stuPartner', String(lot)); await sleep(200);
+    check('the partner filter narrows to that agency (and does not open the file)', /#students$/.test(page.url())
+      && /via Lotus/.test(await page.textContent('#stuRows tr[data-stu="' + id('Dev Lotus') + '"] .stsub'))
       && (await page.$$eval('#stuRows tr[data-stu]', t => t.map(x => Number(x.dataset.stu)))).every(x => x === id('Dev Lotus') || x === (gauri && gauri.id)));
     await page.selectOption('#stuPartner', ''); await sleep(200);
-    /* bulk assign on the screen */
+    /* bulk assign on the screen (patch 355: Change counsellor → a menu) */
     await page.check('[data-ssel="' + id('Bina Two') + '"]');
     await page.check('[data-ssel="' + id('Chetan Three') + '"]');
-    check('the bulk bar offers Assign to, with nobody chosen yet', await page.isVisible('#stuBulkAssign') && (await page.$$('#stuBulkWho option')).length >= 2 && await page.inputValue('#stuBulkWho') === '');
-    await page.click('#stuBulkAssign'); await sleep(300);
-    b = await board();
-    check('Assign with nobody chosen does nothing', !row('Bina Two').counsellor || row('Bina Two').counsellor.id !== adminId);
-    await page.selectOption('#stuBulkWho', String(adminId));
-    await page.click('#stuBulkAssign');
+    check('the bulk bar offers Change counsellor', await page.isVisible('#stuBulkCoun') && /2 selected/.test(await page.textContent('#stuBulk')));
+    await page.click('#stuBulkCoun'); await sleep(200);
+    check('it lists the counsellors to choose from', (await page.$$('#stuPop [data-pv]')).length >= 2);
+    await page.click('#stuPop [data-pv="' + adminId + '"]');
     await until(async () => { const bb = await board(); return ['Bina Two', 'Chetan Three'].every(w => { const r = bb.students.find(x => x.id === id(w)); return r.counsellor && r.counsellor.id === adminId; }); });
     b = await board();
     check('bulk Assign on the screen moves both', ['Bina Two', 'Chetan Three'].every(w => row(w).counsellor && row(w).counsellor.id === adminId));
@@ -250,7 +248,7 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('a counsellor sees no partner filter or Assign', !(await kp.isVisible('#stuPartner')));
     await kp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await kp.$('#stuRows tr[data-stu]'));
-    check('a counsellor sees the agency as a plain label, not a filter (patch 342)', !(await kp.$('#stuRows [data-spartner]')) && (await kp.$$('#stuRows .stuag')).length > 0);
+    check('a counsellor sees the agency as a plain label on the row (patch 355)', !(await kp.$('#stuRows [data-spartner]')) && (await kp.$$('#stuRows .stvia')).length > 0);
 
     await page.goto(BASE + '/ops#partners/999999', { waitUntil: 'domcontentloaded' });
     await until(async () => /#partners$/.test(page.url()));

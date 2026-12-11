@@ -300,6 +300,8 @@ async function req(who, method, p, body) {
       /Form Student/.test(fsRow) && /Canada/.test(fsRow) && /via QA Agency/.test(fsRow) && /Onboarding/.test(fsRow) && /Welcome call pending/.test(fsRow) && /Kavya/.test(fsRow), fsRow.replace(/\s+/g, ' ').slice(0, 300));
     check('PA-28: the agency note is in the Comments column', /Agency mail: <b>please call<\/b>/.test(fsRow));
     check('PA-24: without reloading the page', await p.evaluate(() => window.__noReload === 1));
+    /* Patch 355: these filters live in the More filters panel. */
+    if (await p.$eval('#stuMore', e => e.hidden)) await p.click('#stuMoreBtn');
     const filt = async (sel, val) => { await p.selectOption(sel, val); await sleep(250); return p.$$eval('#stuRows tr', trs => trs.map(t => t.textContent)); };
     await p.evaluate(() => { const q = document.getElementById('stuQ'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); });
     let rows = await filt('#stuPartner', String(id('AG')));

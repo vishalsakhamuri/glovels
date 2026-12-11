@@ -9,7 +9,8 @@
  * Boots its own server and checks: every open file is one row with its stage,
  * whose move it is, steps done, applications applied, counsellor and when it
  * last moved; the latest thing the counsellor wrote is on the row (a message
- * to the student, then a newer office note); a counsellor sees only her own;
+ * to the student, then a newer office note); since patch 355 every member
+ * of staff sees every open row, and what each may change is said per row;
  * and the tab, its filters, search and the way into the file work on screen.
  */
 const { chromium } = require('playwright');
@@ -71,7 +72,10 @@ const login = async (email) => {
     const r2 = (await get()).students.find(r => r.id === r0.id);
     check('guidance the office writes TO the counsellor does not pass as her comment', n.status === 200 && r2.comment.kind === 'message' && /semester marksheets/.test(r2.comment.text), n.status + ' ' + JSON.stringify(r2.comment));
     const mine = await get(K);
-    check('a counsellor sees only her own students', mine.students.length > 0 && mine.students.every(r => r.counsellor && /Kavya/.test(r.counsellor.name)) && mine.counsellors.length === 0);
+    /* Patch 355 (spec §13): everyone sees every open row; what she may
+       change is said per row and still enforced on every write route. */
+    check('a counsellor sees every open row', mine.students.length === b0.students.length && mine.counsellors.length === 0, mine.students.length + ' vs ' + b0.students.length);
+    check('and may work only her own', mine.students.every(r => r.canWork === !!(r.counsellor && /Kavya/.test(r.counsellor.name))));
 
     const br = await chromium.launch();
     const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });
@@ -88,25 +92,25 @@ const login = async (email) => {
     const txt = await p.textContent('#stuRows tr[data-stu="' + r0.id + '"]');
     /* Patch 343: "Latest from the counsellor" became the Comments column. */
     /* Patch 344: Stage · Status · Comments · Pending from · Counsellor (steps and applications left the list). */
-    check('with stage, status, comments, pending from and the counsellor', txt.includes(r2.stage7.stageLabel) && txt.includes(r2.stage7.status.label) && txt.includes(r2.pendingLabel) && /No comments|Add comment/.test(txt) && /Kavya Menon/.test(txt), txt.slice(0, 300));
+    /* Patch 355: Stage · Status · next step · Comments · Counsellor. */
+    check('with stage, status, the next step, comments and the counsellor', txt.includes(r2.stage7.stageLabel) && txt.includes(r2.stage7.status.label) && txt.includes(r2.stage7.next.what) && /No comments|Add comment/.test(txt) && /Kavya Menon/.test(txt), txt.slice(0, 300));
     await p.screenshot({ path: '/tmp/students-tab.png' });
-    await p.fill('#stuQ', 'zzzz-nobody'); await p.waitForTimeout(200);
-    check('search narrows the list', (await p.$$('#stuRows tr[data-stu]')).length === 0 && /No student matches/.test(await p.textContent('#stuRows')));
-    await p.fill('#stuQ', ''); await p.selectOption('#stuStage', r2.stageKey); await p.waitForTimeout(200);
-    check('and so does the stage', (await p.$$('#stuRows tr[data-stu]')).length === b0.students.filter(r => r.stageKey === r2.stageKey).length);
-    await p.selectOption('#stuStage', ''); await p.selectOption('#stuPend', r2.pendingWith); await p.waitForTimeout(200);
-    check('and whose move it is', (await p.$$('#stuRows tr[data-stu]')).length === b0.students.filter(r => r.pendingWith === r2.pendingWith).length);
-    await p.selectOption('#stuPend', ''); await p.selectOption('#stuUpd', 'today'); await p.waitForTimeout(200);
-    check('patch 300: "Changed today" keeps the files that moved today', (await p.$$('#stuRows tr[data-stu]')).length === b0.students.length && !!(await p.$('#stuRows tr[data-stu="' + r0.id + '"]')));
-    await p.selectOption('#stuUpd', 'quiet'); await p.waitForTimeout(200);
-    check('patch 300: "No change for 7 days" leaves it out', !(await p.$('#stuRows tr[data-stu="' + r0.id + '"]')));
+    await p.fill('#stuQ', 'zzzz-nobody'); await p.waitForTimeout(250);
+    check('search narrows the list', (await p.$$('#stuRows tr[data-stu]')).length === 0 && /No students match/.test(await p.textContent('#stuRows')));
+    await p.fill('#stuQ', ''); await p.click('#stuMoreBtn'); await p.selectOption('#stuStage', r2.stage7.stageKey); await p.waitForTimeout(250);
+    check('and so does the stage (in More filters)', (await p.$$('#stuRows tr[data-stu]')).length === b0.students.filter(r => r.stage7 && r.stage7.stageKey === r2.stage7.stageKey).length);
+    await p.selectOption('#stuStage', ''); await p.selectOption('#stuUpd', 'today'); await p.waitForTimeout(250);
+    check('patch 300: "Updated today" keeps the files that moved today', !!(await p.$('#stuRows tr[data-stu="' + r0.id + '"]')));
     await p.selectOption('#stuUpd', '');
     await p.goto('http://localhost:' + PORT + '/ops.html#students'); await p.waitForTimeout(1500);
     check('the side-menu address opens straight on the tab', await p.isVisible('#stuView') && (await p.$$('#stuRows tr[data-stu]')).length === b0.total);
-    /* Patch 344: the Stage and Status cells are controls; the name opens the file. */
-    await p.click('#stuRows tr[data-stu="' + r0.id + '"] td:not(.cbx) b'); await p.waitForTimeout(1500);
-    check('a row opens the student\'s file', new RegExp('counsellor(\\.html)?\\?student=' + r0.id).test(p.url()), p.url());
+    /* Patch 355: a row opens the side panel; the panel's button opens the file. */
+    await p.click('#stuRows tr[data-stu="' + r0.id + '"] .stnm'); await p.waitForTimeout(900);
+    check('a row opens the side panel', await p.isVisible('#stuPanel') && /Open the full file/.test(await p.textContent('#stuPanel')));
+    await p.click('#stuPanel .spacts .pbtn.pri'); await p.waitForTimeout(1500);
+    check('the panel\'s button opens the student\'s file', new RegExp('counsellor(\\.html)?\\?student=' + r0.id).test(p.url()), p.url());
     await p.goBack(); await p.waitForTimeout(1200);
+    if (await p.isVisible('#stuPanel')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     await p.click('#optabs [data-optab="overview"]'); await p.waitForTimeout(500);
     check('Overview brings the board back', await p.isVisible('#wsum') && !(await p.isVisible('#stuView')));
     check('the page has no script errors', errs.length === 0, errs.join(' | '));

@@ -11073,11 +11073,18 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     /* Patch 327: an admin can list the closed files too, to reopen one — the
        student table on Organisation, which used to be the only place, is gone. */
     const closed = admin && String((url.parse(req.url, true).query || {}).closed || '') === '1';
-    const files = (db.allStudents() || []).filter(st => st.role === 'student' && (closed ? !db.openFile(st) : db.openFile(st))
-      && (admin || db.canSee(s, Number(st.id))));
+    /* Patch 355 (spec §13): every member of staff sees every open row —
+       "anyone else sees the row without the controls". What each person may
+       CHANGE is said per row (canWork) and enforced on every write route. */
+    const files = (db.allStudents() || []).filter(st => st.role === 'student' && (closed ? !db.openFile(st) : db.openFile(st)));
     const clip = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 180 ? x.slice(0, 177) + '\u2026' : x; };
     /* Patch 343: the comment count and the latest comment, for everybody at once. */
     let CS = {}; try { CS = db.commentSummary() || {}; } catch (e) { CS = {}; }
+    /* Patch 355 (spec §11): the last-updated time the quiet view and the
+       sort use — stage, status, counsellor changes and comments, nothing
+       else. The file's other movement (documents, messages) stays in
+       `updated` for the screens that read it. */
+    let MOVED = {}; try { MOVED = db.lastStageChangeAt() || {}; } catch (e) { MOVED = {}; }
     const rows = files.map(st => {
       const sid = Number(st.id);
       let S = null, prof = {}, c = null, comment = null, last = String(st.created_at || '');
@@ -11110,7 +11117,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           late: eff.filter(t => String(t.status) !== 'done' && (TASKS.lateness(t, now) || 0) > 0).length };
       } catch (e) { /* no tasks */ }
       const P = S && S.pending;
-      return {
+      const row = {
         id: sid, name: st.name || '', email: st.email || '', status: st.status || 'active',
         /* Patch 338: how and when a closed file was closed, and by whom. */
         closedAt: st.closed_at || '', closedBy: st.closed_by || '', closeNote: st.close_note || '',
@@ -11136,11 +11143,28 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         commentCount: CS[String(sid)] ? CS[String(sid)].count : 0,
         latestComment: CS[String(sid)] && CS[String(sid)].latest ? commentLatestOut(CS[String(sid)].latest, s) : null,
       };
+      /* Patch 355: whose move it is and the one next step; when the file
+         last changed (stage, status, counsellor or a comment); who may
+         work this row. */
+      let moved = String(st.created_at || '');
+      if (String(MOVED[String(sid)] || '') > moved) moved = String(MOVED[String(sid)]);
+      const cl = CS[String(sid)] && CS[String(sid)].latest;
+      if (cl && String(cl.at) > moved) moved = String(cl.at);
+      row.moved = moved;
+      row.quietDays = (() => { try { const n = DAYS.daysBetweenDays(DAYS.istDay(moved), DAYS.istDay(now)); return n == null ? 0 : Math.max(0, n); } catch (e) { return 0; } })();
+      row.canWork = admin || Number(st.counsellor_id) === Number(s.id);
+      row.canSeeFile = admin || db.canSee(s, sid);
+      /* The row is for everyone (spec §13); the body of a note or of the
+         student's own message is not part of the row. */
+      if (!row.canSeeFile) row.comment = null;
+      row.mine = Number(st.counsellor_id) === Number(s.id);
+      row.partnerClosed = !!Number(st.partner_closed);
+      return row;
     }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const stages = TASKS.PHASES ? TASKS.PHASES.map(ph => ({ key: ph.key, label: ph.short || ph.label })) : [];
     /* Patch 338: both counts, for the Open / Closed switch — the same rule
        (store.openFile) as Organisation's overview. */
-    const seen = (db.allStudents() || []).filter(st => st.role === 'student' && (admin || db.canSee(s, Number(st.id))));
+    const seen = (db.allStudents() || []).filter(st => st.role === 'student');
     const counts = { open: seen.filter(st => db.openFile(st)).length, closed: admin ? seen.filter(st => !db.openFile(st)).length : 0 };
     json(res, 200, { at: new Date(now).toISOString(), admin, closed, total: rows.length, stages, students: rows, counts,
       canDelete: admin,
@@ -11173,6 +11197,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   function handTo(st, c, by) {
     const was = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
     db.assignCounsellor(st.id, c.id);
+    /* Patch 355: this hand-over is movement too (see /students/assign). */
+    try {
+      db.addStageChange({ studentId: st.id, byId: null, byName: by || 'Glovels', what: 'Counsellor changed',
+        from: was ? was.name : 'Unassigned', to: c.name });
+    } catch (e) { /* the assignment stands */ }
     db.log(by, 'reassigned a counsellor', st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' → ' + c.name);
     /* Patch 342: the new owner's welcome call, as the single assign does. */
     try { TASKS.syncTasks(db, db.studentById(st.id)); } catch (e) { /* not fatal */ }
@@ -11463,6 +11492,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (Number(st.counsellor_id) === Number(c.id)) return skipped.push({ id, why: 'already with ' + c.name });
       const was = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
       db.assignCounsellor(st.id, c.id);
+      /* Patch 355: a counsellor change is movement — the file's Activity says
+         so (as the single PUT …/counsellor does), and the quiet view lets go. */
+      try {
+        db.addStageChange({ studentId: st.id, byId: s.id, byName: s.name || s.email, what: 'Counsellor changed',
+          from: was ? was.name : 'Unassigned', to: c.name });
+      } catch (e) { /* the assignment stands */ }
       db.log(s.name, 'reassigned a counsellor', st.name + ' (' + st.email + '): ' + (was ? was.name : 'nobody') + ' → ' + c.name);
       try { TASKS.syncTasks(db, db.studentById(st.id)); } catch (e) { /* not fatal */ }
       try {
@@ -11637,6 +11672,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     C.canEdit = stgCanEdit(s, st);
     C.canMoveBack = s.role === 'admin';
     C.holderName = holder ? holder.name : '';
+    /* Patch 355: whose move it is and the one next step, fresh on every
+       read and on every change's answer. */
+    C.next = STG.nextFor(C);
     return C;
   }
   /* What is stored, made whole from what is shown (so the first change on a

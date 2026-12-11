@@ -69,16 +69,21 @@ const names = page => page.$$eval('#rows tr',
 
   await page.goto(BASE + '/ops.html#students', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#stuRows tr[data-stu]', { timeout: 15000 });
-  const stuNames = () => page.$$eval('#stuRows tr[data-stu] td:not(.cbx) > b', e => e.map(x => x.textContent.trim()));
+  const stuNames = () => page.$$eval('#stuRows tr[data-stu] .stnm', e => e.map(x => x.textContent.trim()));
   const all = await stuNames();
   check('they appear on the Students page', all.some(n => /Walk In Student/.test(n)), all.join(' | '));
+  /* Patch 355: the counsellor filter is in More filters; the pick is in the panel. */
+  await page.click('#stuMoreBtn');
   await page.selectOption('#stuCoun', '0');
   await page.waitForTimeout(500);
   const loose = await stuNames();
   check('Nobody assigned narrows the list to them', loose.length < all.length && loose.some(n => /Walk In Student/.test(n)),
     all.length + ' -> ' + loose.join(' | '));
-  check('and an admin can pick their counsellor right there',
-    (await page.$$('#stuRows tr:has-text("Walk In Student") select[data-scoun]')).length === 1);
+  await page.click('#stuRows tr:has-text("Walk In Student") .stnm');
+  await page.waitForSelector('#spCou');
+  check('and an admin can pick their counsellor right there (side panel)', !!(await page.$('#spCou')));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
   await page.selectOption('#stuCoun', '');
   /* Patch 338: the Open / Closed dropdown is now a two-way switch. */
   await page.click('#stuSeg [data-sview="1"]');

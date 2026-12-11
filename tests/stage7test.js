@@ -262,11 +262,17 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await until(async () => await page.$('#stuRows tr[data-stu="' + id('QA-02') + '"] [data-s7stage]'));
     const heads = await page.$$eval('#stuHead th:not(.km):not(.cbx)', t => t.map(x => x.textContent.trim()).filter(Boolean));
-    check('LY-01: column order Student · Stage · Status · Comments · Pending from · Counsellor', heads.join('|') === 'Student|Stage|Status|Comments|Pending from|Counsellor', heads.join('|'));
+    /* Patch 355: the compact columns — the next step joined Status, and
+       Pending from left for the quick views. */
+    check('LY-01: column order Student · Stage · Status · next step · Comments · Counsellor', heads.join('|') === 'Student|Stage|Status · next step|Comments|Counsellor', heads.join('|'));
     check('LY-02: no sideways scrolling at 1366 px', await page.evaluate(() => { const t = document.querySelector('#stuView .stutbl'); return t.scrollWidth <= t.clientWidth + 1; }), String(await page.evaluate(() => { const t = document.querySelector('#stuView .stutbl'); return t.scrollWidth + ' > ' + t.clientWidth + ' ' + [...t.querySelectorAll('thead th')].map(x => x.textContent.trim().slice(0, 8) + ':' + Math.round(x.getBoundingClientRect().width)).join(','); })));
     const cell = await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] td.s7s');
-    check('ST-01: the Stage cell — name, bar, "Stage x of 7", no days', /Shortlisting/.test(cell) && /Stage 3 of 7/.test(cell) && !/day/.test(cell) && (await page.$$('#stuRows tr[data-stu="' + id('QA-02') + '"] .s7bar i')).length === 7, cell);
-    check('ST-02: QA-10 shows dashed segments for the skipped stages', (await page.$$('#stuRows tr[data-stu="' + id('QA-10') + '"] .s7bar i.k')).length === 5);
+    check('ST-01: the Stage cell — the number and the name, no days', /Shortlisting/.test(cell) && (await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] .stdd .n')) === '3' && !/day/.test(cell), cell);
+    /* The seven-segment bar lives in the side panel now. */
+    await page.click('#stuRows tr[data-stu="' + id('QA-10') + '"] .stnm');
+    await until(async () => (await page.$$('#stuPanel .s7bar i')).length === 7);
+    check('ST-02: QA-10’s panel shows dashed segments for the skipped stages', (await page.$$('#stuPanel .s7bar i.k')).length === 5);
+    await page.keyboard.press('Escape'); await sleep(250);
     /* ST-03 the counsellor's stage menu */
     await page.click('#stuRows tr[data-stu="' + id('QA-02') + '"] [data-s7stage]');
     await until(async () => await page.$('.s7menu'));
@@ -281,10 +287,10 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     await page.click('.s7menu li[data-i="3"]');
     await until(async () => /Writing/.test(await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] td.s7s')));
     check('ST-04: next stage saves at once with a message and Undo', /Writing · saved to Activity/.test(await page.textContent('#stuToastMsg')) && await page.isVisible('#stuToastUndo'));
-    check('the row updates without reloading the list', /Stage 4 of 7/.test(await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] td.s7s')));
+    check('the row updates without reloading the list', (await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] .stdd .n')) === '4');
     await page.click('#stuToastUndo');
     await until(async () => /Shortlisting/.test(await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] td.s7s')));
-    check('AC-06: Undo from the screen puts it back', /Stage 3 of 7/.test(await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] td.s7s')));
+    check('AC-06: Undo from the screen puts it back', await until(async () => (await page.textContent('#stuRows tr[data-stu="' + id('QA-02') + '"] .stdd .n')) === '3'));
     /* AU-07 the automatic note, "ends the stage" */
     await page.click('#stuRows tr[data-stu="' + id('QA-02') + '"] [data-s7status]');
     await until(async () => await page.$('.s7menu'));
@@ -300,7 +306,8 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     check('AU-11: Save without a reason is blocked; the box is highlighted', await page.evaluate(() => document.getElementById('s7Dlg').open) && (await page.$$('#s7Dlg .bad')).length === 1);
     await page.keyboard.press('Escape'); await sleep(200);
     check('DL-12: Esc closes and nothing changes', !(await page.evaluate(() => document.getElementById('s7Dlg').open)) && (await acts('QA-02')).length === a02);
-    /* FL */
+    /* FL (patch 355: the filters live in More filters) */
+    if (await page.$eval('#stuMore', e => e.hidden)) await page.click('#stuMoreBtn');
     await page.selectOption('#stuStage', 'visa'); await sleep(150);
     const vopts = await page.$$eval('#stuStat option', o => o.map(x => x.textContent).filter(t => t !== 'Every status'));
     check('FL-02: with Visa chosen, only the seven Visa statuses', vopts.length === 7 && vopts[0] === 'Gathering documents', vopts.join(','));
@@ -324,11 +331,15 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const rp = await rc.newPage();
     rp.on('pageerror', e => errs.push('ravi: ' + String(e && e.message || e)));
     await rp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
-    await until(async () => await rp.$('#stuRows tr[data-stu="' + id('QA-02') + '"] [data-s7status]'));
-    check('PM-01: Stage and Status show without arrows for somebody else’s student', (await rp.$$('#stuRows tr[data-stu="' + id('QA-02') + '"] .s7btn.ro')).length === 2 && (await rp.$$('#stuRows tr[data-stu="' + id('QA-02') + '"] .s7btn .ar')).length === 0);
-    await rp.click('#stuRows tr[data-stu="' + id('QA-02') + '"] [data-s7status]');
-    await until(async () => /View only/.test(await rp.textContent('#stuToastMsg')));
-    check('PM-01: clicking says "View only — Kavya Menon’s student. Ask an admin or the counsellor."', /View only — Kavya Menon’s student\. Ask an admin or the counsellor\./.test(await rp.textContent('#stuToastMsg')) && !(await rp.$('.s7menu')));
+    await until(async () => await rp.$('#stuRows tr[data-stu="' + id('QA-02') + '"]'));
+    /* Patch 355 (spec SL-56): somebody else's student has no stage or
+       status controls on the row — read-only labels, nothing to click. */
+    const qa2 = '#stuRows tr[data-stu="' + id('QA-02') + '"]';
+    check('PM-01: Stage and Status show as read-only labels for somebody else’s student', !!(await rp.$(qa2 + ' .stdd.ro')) && !!(await rp.$(qa2 + ' .stst.ro'))
+      && !(await rp.$(qa2 + ' [data-s7stage]')) && !(await rp.$(qa2 + ' [data-s7status]')));
+    await rp.click(qa2 + ' .stst.ro'); await sleep(300);
+    check('PM-01: clicking the label opens no menu', !(await rp.$('.s7menu')));
+    await rc.close();
 
     /* The file */
     await page.goto(BASE + '/counsellor.html?student=' + id('QA-08') + '&tab=activity', { waitUntil: 'domcontentloaded' });

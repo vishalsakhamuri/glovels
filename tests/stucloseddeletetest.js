@@ -123,37 +123,37 @@ const login = async (email, password) => {
     await page.waitForTimeout(500);
     const segTxt = await page.textContent('#stuSeg');
     check('a two-way Open / Closed switch with counts replaces the dropdown', /Open\s*\d+/.test(segTxt) && /Closed\s*\d+/.test(segTxt) && !(await page.$('#stuOpen')), segTxt);
-    check('every row has a checkbox and a ⋮ with a label', await page.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].every(tr =>
-      tr.querySelector('[data-ssel]') && tr.querySelector('[data-ssel]').getAttribute('aria-label') && tr.querySelector('[data-skebab]').getAttribute('aria-label'))));
+    /* Patch 355: the ⋮ menu became the side panel; the checkbox stays. */
+    check('every row has a labelled checkbox and opens the side panel', await page.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].every(tr =>
+      tr.querySelector('[data-ssel]') && tr.querySelector('[data-ssel]').getAttribute('aria-label'))));
     const row = id => page.$('#stuRows tr[data-stu="' + id + '"]');
     const status = async id => (await call('/api/staff/student/' + id, A)).body;
     const st = async id => { const r = (await board(false)).students.find(x => x.id === id) || (await board(true)).students.find(x => x.id === id); return r; };
 
-    /* Close Anaya, by keyboard alone. */
+    /* Close Anaya, by keyboard alone (patch 355: through the side panel). */
     const aId = made['Anaya Close'].id;
-    await page.focus('[data-skebab="' + aId + '"]');
+    await page.focus('#stuRows tr[data-stu="' + aId + '"]');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(150);
-    check('Enter on ⋮ opens the menu with focus inside it', await page.evaluate(() => !document.getElementById('stuMenu').hidden && document.getElementById('stuMenu').contains(document.activeElement)));
-    const items = await page.$$eval('#stuMenu [data-sact]', b => b.map(x => x.dataset.sact));
-    check('Open view menu: Open file · Close file…', JSON.stringify(items) === '["open","close"]', items.join(','));
+    await page.waitForTimeout(300);
+    check('Enter on a row opens the panel with focus inside it', await page.evaluate(() => document.getElementById('stuPanel').classList.contains('on') && document.getElementById('stuPanel').contains(document.activeElement)));
+    check('the panel offers Open the full file · Tasks · Close file…', await page.evaluate(() => { const t = document.querySelector('#stuPanel .spacts').textContent; return /Open the full file/.test(t) && /Tasks/.test(t) && /Close file/.test(t) && !/Reopen/.test(t); }));
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(100);
-    check('Esc closes it and focus returns to the ⋮', await page.evaluate(id => document.getElementById('stuMenu').hidden && document.activeElement === document.querySelector('[data-skebab="' + id + '"]'), aId));
-    await page.keyboard.press(' ');
-    await page.waitForTimeout(150);
-    check('Space opens it too', await page.evaluate(() => !document.getElementById('stuMenu').hidden));
-    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(250);
+    check('Esc closes the panel', await page.evaluate(() => document.getElementById('stuPanel').hidden));
+    await page.focus('#stuRows tr[data-stu="' + aId + '"]');
     await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.click('#stuPanel [data-sp="closefile"]');
     await page.waitForTimeout(250);
     check('Close file… opens the dialog, Completed chosen', await page.evaluate(() => document.getElementById('stuDClose').open
       && document.querySelector('#stuCloseF input[value="completed"]').checked));
     check('with the words under Left part-way', /Any balance still owed is counted as lost, not pending\./.test(await page.textContent('#stuDClose')));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
-    check('Esc closes the dialog and focus returns to the ⋮', await page.evaluate(id => !document.getElementById('stuDClose').open && document.activeElement === document.querySelector('[data-skebab="' + id + '"]'), aId));
-    await page.click('[data-skebab="' + aId + '"]');
-    await page.click('#stuMenu [data-sact="close"]');
+    check('Esc closes the dialog', await page.evaluate(() => !document.getElementById('stuDClose').open));
+    await page.click('#stuRows tr[data-stu="' + aId + '"] .stnm');
+    await page.waitForTimeout(300);
+    await page.click('#stuPanel [data-sp="closefile"]');
     await page.check('#stuCloseF input[value="left"]');
     await page.fill('#stuCloseNote', 'Chose another agency');
     await page.click('#stuCloseGo');
@@ -175,8 +175,9 @@ const login = async (email, password) => {
     check('Undo after close restores the previous status exactly', a.status === 'active' && a.closeNote === '' && !a.closedAt && !a.closedBy && !!(await row(aId)), JSON.stringify({ s: a.status, n: a.closeNote, at: a.closedAt }));
 
     /* Close again (Completed), then reopen from the Closed view, then Undo. */
-    await page.click('[data-skebab="' + aId + '"]');
-    await page.click('#stuMenu [data-sact="close"]');
+    await page.click('#stuRows tr[data-stu="' + aId + '"] .stnm');
+    await page.waitForTimeout(300);
+    await page.click('#stuPanel [data-sp="closefile"]');
     await page.fill('#stuCloseNote', 'Joined TU Berlin');
     await page.click('#stuCloseGo');
     await page.waitForTimeout(900);
@@ -184,13 +185,15 @@ const login = async (email, password) => {
     await page.click('#stuSeg [data-sview="1"]');
     await page.waitForTimeout(700);
     const heads = await page.$$eval('#stuHead th', t => t.map(x => x.textContent.trim()).filter(Boolean));
-    check('Closed view columns: Student · Closed as · Stage reached · Applications · Note · Counsellor', JSON.stringify(heads.slice(0, 6)) === JSON.stringify(['Student', 'Closed as', 'Stage reached', 'Applications', 'Note', 'Counsellor']), heads.join(' | '));
+    /* Patch 355: Closed uses the same compact columns; the pill says Closed. */
+    check('Closed view columns: Student · Stage · Status · next step · Comments · Counsellor', JSON.stringify(heads.slice(0, 5)) === JSON.stringify(['Student', 'Stage', 'Status · next step', 'Comments', 'Counsellor']), heads.join(' | '));
     const cell = await page.textContent('#stuRows tr[data-stu="' + aId + '"]');
-    check('the row shows Completed, the date, who and the note', /Completed/.test(cell) && /by Glovels Admin|by Admin/.test(cell) && /Joined TU Berlin/.test(cell), cell.replace(/\s+/g, ' ').slice(0, 140));
-    await page.click('[data-skebab="' + aId + '"]');
-    const items2 = await page.$$eval('#stuMenu [data-sact]', b => b.map(x => x.dataset.sact));
-    check('Closed view menu: Open file · Reopen file · Delete permanently…', JSON.stringify(items2) === '["open","reopen","delete"]', items2.join(','));
-    await page.click('#stuMenu [data-sact="reopen"]');
+    check('the row says Closed · Completed with the date', /Closed/.test(cell) && /Completed ·/.test(cell), cell.replace(/\s+/g, ' ').slice(0, 140));
+    await page.click('#stuRows tr[data-stu="' + aId + '"] .stnm');
+    await page.waitForTimeout(300);
+    check('the panel shows the note and who closed it is on record', /Joined TU Berlin/.test(await page.textContent('#stuPanel')));
+    check('Closed panel offers Reopen file · Delete permanently…', await page.evaluate(() => { const t = document.querySelector('#stuPanel .spacts').textContent; return /Reopen file/.test(t) && /Delete permanently/.test(t) && !/Close file/.test(t); }));
+    await page.click('#stuPanel [data-sp="reopen"]');
     await page.waitForTimeout(900);
     a = await st(aId);
     check('Reopen puts it back on the open board with Kavya still holding it', a.status === 'active' && a.counsellor && a.counsellor.id === kavyaId);
@@ -220,13 +223,11 @@ const login = async (email, password) => {
     const b1 = await board(), ov1 = (await call('/api/staff/overview', A)).body;
     check('counts still match Organisation after closing', b1.counts.open === ov1.students && b1.counts.closed === ov1.studentsClosed && b1.counts.closed === b0.counts.closed + 4, JSON.stringify(b1.counts));
     check('the switch shows them', new RegExp('Closed\\s*' + b1.counts.closed).test(await page.textContent('#stuSeg')));
-    /* Select-all + Reopen in the closed view: the bar's other half. */
+    /* Patch 355: closed files are read-only rows — no tick boxes; each
+       file's Reopen lives in its panel. */
     await page.click('#stuSeg [data-sview="1"]');
     await page.waitForTimeout(700);
-    await page.check('#stuAll');
-    check('select-all in Closed shows Reopen, not Close', !(await page.$eval('#stuBulkReopen', b => b.hidden)) && (await page.$eval('#stuBulkClose', b => b.hidden)));
-    await page.click('#stuBulkClear');
-    check('Clear empties the selection', await page.$eval('#stuBulk', b => b.hidden));
+    check('closed rows carry no tick boxes and no bulk bar', (await page.$$('#stuRows [data-ssel]')).length === 0 && await page.$eval('#stuBulk', b => b.hidden));
 
     /* ---------------------------------------------------- delete */
     const kTry = await call('/api/staff/student/' + D.id, { method: 'DELETE', headers: { Cookie: kavya } });
@@ -237,8 +238,9 @@ const login = async (email, password) => {
     const docUrl = docRow ? '/api/staff/student/' + D.id + '/document/file/' + docRow.id : null;
     const docBefore = docUrl ? (await call(docUrl, A)).status : 0;
     check('the document downloads before', docBefore === 200, String(docBefore));
-    await page.click('[data-skebab="' + D.id + '"]');
-    await page.click('#stuMenu [data-sact="delete"]');
+    await page.click('#stuRows tr[data-stu="' + D.id + '"] .stnm');
+    await page.waitForTimeout(300);
+    await page.click('#stuPanel [data-sp="delete"]');
     await page.waitForTimeout(200);
     const dtxt = await page.textContent('#stuDDel');
     check('the confirmation lists what goes and what is kept', /Removed for good/.test(dtxt) && /orders, payments and invoices/.test(dtxt) && /deleted student/.test(dtxt));
@@ -287,10 +289,16 @@ const login = async (email, password) => {
     await kp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await kp.waitForSelector('#stuRows tr[data-stu]');
     await kp.waitForTimeout(400);
-    check('a counsellor has no checkboxes and no Closed switch', (await kp.$$('[data-ssel]')).length === 0 && await kp.$eval('#stuSeg', s => s.hidden));
-    await kp.click('#stuRows [data-skebab]');
-    const kItems = await kp.$$eval('#stuMenu [data-sact]', b => b.map(x => x.dataset.sact));
-    check('and the ⋮ only opens the file', JSON.stringify(kItems) === '["open"]', kItems.join(','));
+    /* Patch 355: a counsellor ticks only their own rows, and sees every
+       row; the Closed switch stays the admin's. */
+    const kTicks = await kp.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].map(tr => !!tr.querySelector('[data-ssel]')));
+    const kOwn = await kp.evaluate(() => [...document.querySelectorAll('#stuRows tr[data-stu]')].map(tr => /Kavya/.test(tr.querySelector('td.coc').textContent)));
+    check('a counsellor ticks only their own rows, and the Closed switch stays hidden', kTicks.every((t, i) => t === kOwn[i]) && await kp.$eval('#stuSeg', s => s.hidden), kTicks.join(',') + ' vs ' + kOwn.join(','));
+    await kp.click('#stuRows tr[data-stu] .stnm');
+    await kp.waitForTimeout(400);
+    const kActs = await kp.$eval('#stuPanel .spacts', e => e.textContent).catch(() => '');
+    check('and the panel offers the file and tasks, never Close or Delete', /Open the full file/.test(kActs) && !/Close file|Delete/.test(kActs), kActs);
+    await kp.keyboard.press('Escape');
     check('a counsellor cannot close through the API either', (await call('/api/staff/student/' + aId + '/status', { method: 'PUT', headers: { Cookie: kavya }, body: { status: 'active' } })).status === 403);
 
     /* ---------------------------------------------------- a phone */
@@ -300,9 +308,10 @@ const login = async (email, password) => {
     await pp.goto(BASE + '/ops#students', { waitUntil: 'domcontentloaded' });
     await pp.waitForSelector('#stuRows tr[data-stu]');
     await pp.waitForTimeout(400);
-    await pp.click('#stuRows [data-skebab]');
-    const mr = await pp.$eval('#stuMenu', m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; });
-    check('on a phone the menu opens inside the screen', mr);
+    await pp.click('#stuRows tr[data-stu] .stnm');
+    await pp.waitForTimeout(400);
+    const mr = await pp.$eval('#stuPanel', m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; });
+    check('on a phone the panel opens inside the screen', mr);
     await pp.screenshot({ path: '/tmp/stu-phone.png' });
 
     await page.click('#stuSeg [data-sview="1"]');
