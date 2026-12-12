@@ -565,7 +565,8 @@ module.exports = function mountLetters(ctx) {
     const n = m[2];
     const ok = n === 'signed' ? !!got.it.data.signed : (got.it.data.versions || []).some(v => String(v.n) === n);
     if (!ok) return json(res, 404, { error: 'Not found' });
-    res.writeHead(302, { Location: signedOf(got.it.id, n), 'Cache-Control': 'no-store' });
+    const viewIt = new URL(req.url, 'http://x').searchParams.get('view') === '1';
+    res.writeHead(302, { Location: signedOf(got.it.id, n) + (viewIt ? '&view=1' : ''), 'Cache-Control': 'no-store' });
     res.end();
     return true;
   }));
@@ -607,6 +608,131 @@ module.exports = function mountLetters(ctx) {
     try { db.log(s.name, 'letters: default reviewer', id ? staffName(id) : 'none'); } catch (e) {}
     return json(res, 200, { ok: true, defaultReviewer: id ? { id, name: staffName(id) } : null });
   }));
+
+  /* ------------------------------------------- My writing and Reviews */
+  /*
+   * Patch 358/359: the writer's and the reviewer's lists, across students.
+   * Each row is the item's view plus who the student is; a person sees the
+   * items they write (My writing) or review (Reviews) — never anyone else's.
+   */
+  const profileBits = sid => {
+    let p = {};
+    try { p = db.getProfile(sid) || {}; } catch (e) { p = {}; }
+    const yrs = [p.d_start, p.d_pass || p.d_year].filter(Boolean).map(x => String(x).slice(0, 4)).join('\u2013');
+    return {
+      degree: [p.d_course, p.d_uni].filter(Boolean).join(' · ') + (yrs ? ', ' + yrs : ''),
+      cgpa: p.d_cgpa ? String(p.d_cgpa) + (p.d_max ? ' / ' + p.d_max : '') : '',
+      english: p.e_test ? String(p.e_test) + (p.e_score ? ' ' + p.e_score : '') : '',
+      work: String(p.w_has || '') === 'no' ? '' : [p.w_role, p.w_emp].filter(Boolean).join(', ') + (p.w_months ? ', ' + p.w_months + ' months' : ''),
+      papers: p.g_papers ? String(p.g_papers) : '',
+      why: p.g_why ? String(p.g_why).slice(0, 600) : '',
+    };
+  };
+  function rowFor(s, it, today, full) {
+    const st = db.studentById(it.student_id);
+    if (!st || st.role !== 'student') return null;
+    const v = view(s, st, it, today);
+    v.student = { id: st.id, name: st.name, code: 'GLV-S-' + String(st.id).padStart(4, '0'), closed: !db.openFile(st) };
+    v.counsellor = st.counsellor_id ? { id: Number(st.counsellor_id), name: staffName(st.counsellor_id) } : null;
+    v.canSeeFile = db.canSee(s, st.id);
+    /* What it is waiting on, and since when. */
+    const lt = L.latest(it);
+    const since = it.status === 'review' ? (lt && lt.sentAt) : it.status === 'student' ? it.data.sharedAt : it.status === 'recommender' ? it.data.recommenderAt : '';
+    v.waitingDays = since ? Math.max(0, DAYS.daysBetweenDays(DAYS.istDay(since), today)) : null;
+    v.sentAt = (lt && lt.sentAt) || '';
+    /* Round with the reviewer: how many times a version went for review. */
+    v.reviewRound = (it.data.versions || []).filter(x => x.sentAt).length;
+    v.reReview = (it.data.history || []).some(h => /^Sent back to /.test(h.what));
+    v.studentAskedNew = !!(it.data.studentAsked && it.status === 'review' && L.latest(it) && Number(L.latest(it).n) > Number((L.lastApproved(it) || {}).n || 0));
+    if (full) {
+      v.profile = profileBits(st.id);
+      v.brief = (it.data.unis || []).map(pid => { const p = progOf(pid); const a = asksOf(p); return { university: p ? p.university : '', program: p ? p.program : '', words: a.words, asks: a }; });
+    }
+    return v;
+  }
+  const isWritersMove = it => ['tostart', 'drafting', 'revising'].includes(it.status);
+  const sentBackOpen = it => it.status === 'drafting' && !!it.data.sentBack && L.needsNew(it);
+  const askedOpen = it => it.status === 'revising' && !!it.data.studentAsked && L.needsNew(it);
+  function writingList(s) {
+    const today = DAYS.istDay(Date.now());
+    const mine = db.lettersByWriter(s.id);
+    const rows = mine.map(it => ({ it, v: rowFor(s, it, today) })).filter(x => x.v && !x.v.student.closed);
+    const key = x => x.v.due.date || '9999-99-99';
+    const rank = x => x.it.status === 'final' ? 3 : isWritersMove(x.it) ? ((sentBackOpen(x.it) || askedOpen(x.it)) ? 0 : 1) : 2;
+    rows.sort((a, b) => rank(a) - rank(b) || key(a).localeCompare(key(b)) || a.it.id - b.it.id);
+    rows.forEach(x => {
+      x.v.writersMove = isWritersMove(x.it);
+      x.v.sentBackOpen = sentBackOpen(x.it);
+      x.v.askedOpen = askedOpen(x.it);
+    });
+    const open = rows.filter(x => x.it.status !== 'final');
+    const counts = {
+      move: rows.filter(x => x.v.writersMove).length,
+      sentback: rows.filter(x => x.v.sentBackOpen || x.v.askedOpen).length,
+      waiting: rows.filter(x => ['review', 'student', 'recommender'].includes(x.it.status)).length,
+      week: open.filter(x => x.v.due.days != null && x.v.due.days >= 0 && x.v.due.days <= 7).length,
+      late: open.filter(x => x.v.due.late).length,
+      final: rows.filter(x => x.it.status === 'final').length,
+    };
+    return { items: rows.map(x => x.v), counts };
+  }
+  function reviewList(s) {
+    const today = DAYS.istDay(Date.now());
+    const thirty = DAYS.addDays(today, -30);
+    const mine = db.lettersByReviewer(s.id).filter(it => Number(it.writer_id) !== Number(s.id));
+    const rows = mine.map(it => ({ it, v: rowFor(s, it, today) })).filter(x => x.v && !x.v.student.closed);
+    rows.forEach(x => {
+      const it = x.it;
+      const sb = it.data.sentBack;
+      x.v.view = it.status === 'review' ? 'review'
+        : (sb && Number(sb.byId) === Number(s.id) && ['drafting'].includes(it.status) && L.needsNew(it)) ? 'sentback'
+        : null;
+      const ap = (it.data.versions || []).filter(v2 => Number(v2.approvedById) === Number(s.id) && v2.approvedAt && DAYS.istDay(v2.approvedAt) >= thirty);
+      x.v.approvedByMe = ap.length ? { n: ap[ap.length - 1].n, at: ap[ap.length - 1].approvedAt } : null;
+    });
+    const key = x => x.v.due.date || '9999-99-99';
+    rows.sort((a, b) => key(a).localeCompare(key(b)) || a.it.id - b.it.id);
+    const inRev = rows.filter(x => x.v.view === 'review');
+    const counts = {
+      review: inRev.length,
+      soon: inRev.filter(x => x.v.due.days != null && x.v.due.days >= 0 && x.v.due.days <= 3).length,
+      late: inRev.filter(x => x.v.due.late).length,
+      warn: 0,
+      sentback: rows.filter(x => x.v.view === 'sentback').length,
+      approved: rows.filter(x => x.v.approvedByMe).length,
+      oldest: inRev.reduce((m, x) => Math.max(m, x.v.waitingDays || 0), 0),
+    };
+    return { items: rows.map(x => x.v).filter(v => v.view || v.approvedByMe), counts };
+  }
+  const countsFor = s => {
+    const w = db.lettersByWriter(s.id).filter(it => isWritersMove(it) && (() => { const st = db.studentById(it.student_id); return st && db.openFile(st); })()).length;
+    const r = db.lettersByReviewer(s.id).filter(it => it.status === 'review' && Number(it.writer_id) !== Number(s.id) && (() => { const st = db.studentById(it.student_id); return st && db.openFile(st); })()).length;
+    return { writing: w, reviews: r };
+  };
+  route('GET', '/api/staff/my-writing', caseworkOnly(async (req, res, s) => json(res, 200, Object.assign(writingList(s), { me: { id: s.id, name: s.name } }))));
+  route('GET', '/api/staff/reviews', caseworkOnly(async (req, res, s) => json(res, 200, Object.assign(reviewList(s), { me: { id: s.id, name: s.name } }))));
+  route('GET', '/api/staff/letters/counts', caseworkOnly(async (req, res, s) => json(res, 200, countsFor(s))));
+  /* One item with what the working and review panes need. */
+  route('GET', /^\/api\/staff\/items\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const v = rowFor(s, got.it, DAYS.istDay(Date.now()), true);
+    v.writersMove = isWritersMove(got.it); v.sentBackOpen = sentBackOpen(got.it); v.askedOpen = askedOpen(got.it);
+    return json(res, 200, { item: v });
+  }));
+  /* The bell: a letter sent back to its writer, until a new version is up. */
+  function alertsFor(s) {
+    const out = [];
+    db.lettersByWriter(s.id).forEach(it => {
+      if (!sentBackOpen(it)) return;
+      const st = db.studentById(it.student_id); if (!st || !db.openFile(st)) return;
+      const sb = it.data.sentBack;
+      out.push({ kind: 'letters', urgency: 'now', who: s.id,
+        title: (sb.by || 'The reviewer') + ' sent ' + L.itemSaid(it) + ' for ' + st.name + ' back to you',
+        detail: '\u201c' + String(sb.note || '').replace(/\s+/g, ' ').slice(0, 120) + '\u201d — open My writing',
+        subject: { href: '/letters.html?v=writing&item=' + it.id }, at: sb.at });
+    });
+    return out;
+  }
 
   /* ------------------------------------------ the shortlist adds letters */
   /*
@@ -720,5 +846,5 @@ module.exports = function mountLetters(ctx) {
     return json(res, 200, { ok: true, message: all.length + (all.length === 1 ? ' letter' : ' letters') + ' created from the shortlist', created: all.length, letters: fileView(s, st, { lite: true }) });
   }));
 
-  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf, onListAdd, onListRemove };
+  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf, onListAdd, onListRemove, alertsFor, countsFor };
 };

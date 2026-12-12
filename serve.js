@@ -846,6 +846,7 @@ function robotsTxt() {
     'Disallow: /leads-command',
     'Disallow: /languages',
     'Disallow: /finance',
+    'Disallow: /letters',
     'Disallow: /acceptance/',
     'Disallow: /login',
     'Disallow: /app/',
@@ -983,7 +984,7 @@ function appleSiteAssociation() {
 const PORTAL_PAGES = new Set(['dashboard', 'profile', 'documents', 'messages', 'services',
   'applications', 'universities', 'scholarships', 'visa', 'admin', 'counsellor',
   'chat', 'home', 'catalogue', 'blog-admin', 'leads', 'partner', 'login', '404', 'ops', 'marketing',
-  'leads-command', 'languages', 'finance']);
+  'leads-command', 'languages', 'finance', 'letters']);
 
 /*
  * Round 178 (A): the day a page's WORDS last changed, for <lastmod>.
@@ -3453,7 +3454,7 @@ const STUDENT_PAGES = /^\/(dashboard|profile|documents|universities|applications
    drawing the staff menu around an empty or broken page. */
 const STAFF_GUARD = {
   marketing: 'marketing', ops: 'casework', 'leads-command': 'casework',
-  leads: 'casework', chat: 'casework', counsellor: 'casework',
+  leads: 'casework', chat: 'casework', counsellor: 'casework', letters: 'casework',
 };
 function staffGuard(html, pathname) {
   const m = /^\/([a-z-]+?)(\.html)?\/?$/.exec(String(pathname || ''));
@@ -4390,7 +4391,7 @@ async function handleRequest(req, res) {
     if (segs.length === 1) {
       const name = segs[0];
       const PUBLIC_TOP = /\.(html|ico|png|svg|jpg|jpeg|webp|webmanifest|txt|xml)$/i;
-      const PUBLIC_FILES = ['fitpanel.js', 'sw.js', 'glovels-pay.js', 'staff-theme.css', 'staff-wording.js', 'staff-menu.js', 'staff-push.js', 'staff-attend.js', 'staff-stage7.js', 'staff-leads.js', 'staff-file.js', 'staff-letters.js'];
+      const PUBLIC_FILES = ['fitpanel.js', 'sw.js', 'glovels-pay.js', 'staff-theme.css', 'staff-wording.js', 'staff-menu.js', 'staff-push.js', 'staff-attend.js', 'staff-stage7.js', 'staff-leads.js', 'staff-file.js', 'staff-letters.js', 'staff-work.js'];
       const hasExt = /\.[a-z0-9]+$/i.test(name);
       if (hasExt && !PUBLIC_TOP.test(name) && !PUBLIC_FILES.includes(name)) return notFound(res);
       if (!hasExt && /^(Dockerfile|LICENSE|Makefile|Procfile)$/i.test(name)) return notFound(res);

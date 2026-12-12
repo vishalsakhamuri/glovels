@@ -2600,7 +2600,7 @@ async function bell(me) {
     const one = a =>
           '<button type="button" class="al ' + esc(a.urgency) + '" '
           + 'data-student="' + esc((a.subject || {}).studentId || '') + '" '
-          + 'data-lead="' + esc((a.subject || {}).leadId || '') + '" data-order="' + esc((a.subject || {}).orderRef || '') + '">'
+          + 'data-lead="' + esc((a.subject || {}).leadId || '') + '" data-order="' + esc((a.subject || {}).orderRef || '') + '" data-href="' + esc((a.subject || {}).href || '') + '">'
           + '<b><i></i>' + esc(a.title) + '</b><span>' + esc(a.detail) + '</span></button>';
     /* Round 178 (BUG-095): one entry per student — the most urgent alert,
        and the rest behind "+N more"; the most urgent student first. */
@@ -2652,7 +2652,8 @@ async function bell(me) {
     }
     const a = e.target.closest('.al');
     if (!a) return;
-    if (a.dataset.order) location.href = 'admin.html#orders';
+    if (a.dataset.href) location.href = a.dataset.href;   /* patch 358: My writing */
+    else if (a.dataset.order) location.href = 'admin.html#orders';
     else if (a.dataset.lead) location.href = 'leads.html';
     else if (a.dataset.student) location.href = 'counsellor.html#s' + a.dataset.student;
   });
@@ -5986,7 +5987,7 @@ if (location.protocol === 'file:') {
 </script>
 <!-- /GLOVELS-PW-EYE -->
 <script src="/js/shrink.js?v=276" defer></script>
-<script src="/staff-menu.js?v=329" defer></script>
+<script src="/staff-menu.js?v=358" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
 
 <script>

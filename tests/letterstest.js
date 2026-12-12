@@ -76,15 +76,17 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
     }
     for (const [tag, name] of [['CA', 'QA Counsellor A'], ['WB', 'QA Writer B'], ['RC', 'QA Reviewer C'], ['SD', 'QA Staff D'],
       ['S1', 'QA Student One'], ['S2', 'QA Student Two'], ['S3', 'QA Student Three'], ['S4', 'QA Student Four'],
-      ['S5', 'QA Student Five'], ['S6', 'QA Student Six'], ['S7', 'QA Student Seven']]) await mk(tag, name);
+      ['S5', 'QA Student Five'], ['S6', 'QA Student Six'], ['S7', 'QA Student Seven'],
+      /* Patches 358/359: a writer and a reviewer of their own, so My writing and Reviews hold exactly the spec's set-up. */
+      ['WE', 'QA Writer E'], ['RF', 'QA Reviewer F'], ['S8', 'QA Student Eight'], ['S9', 'QA Student Nine']]) await mk(tag, name);
     const id = t => made[t].id;
     {
       const d = D();
-      for (const t of ['CA', 'WB', 'RC', 'SD']) d.prepare("UPDATE students SET role = 'counsellor' WHERE id = ?").run(id(t));
+      for (const t of ['CA', 'WB', 'RC', 'SD', 'WE', 'RF']) d.prepare("UPDATE students SET role = 'counsellor' WHERE id = ?").run(id(t));
       d.close();
     }
-    for (const t of ['CA', 'WB', 'RC', 'SD']) await req(t, 'POST', '/api/auth/login', { email: made[t].email, password: PW });
-    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
+    for (const t of ['CA', 'WB', 'RC', 'SD', 'WE', 'RF']) await req(t, 'POST', '/api/auth/login', { email: made[t].email, password: PW });
+    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
 
     /* The organisation's default reviewer: QA Reviewer C. */
     let r = await req('CA', 'PUT', '/api/staff/letters/settings', { defaultReviewerId: id('RC') });
@@ -122,12 +124,14 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
         .run(id(t), pid, p.program, p.university, 'office', new Date().toISOString(), p.intakes || '[]');
       d.close();
     };
-    list('S1', U.A); list('S1', U.B); list('S3', U.C); list('S4', U.A); list('S5', U.A); list('S5', U.B);
+    list('S1', U.A); list('S1', U.B); list('S3', U.C); list('S4', U.A); list('S5', U.A); list('S5', U.B); list('S8', U.A); list('S8', U.B); list('S9', U.A); list('S9', U.C);
 
     module.exports = { req, upload, check, id, U, D, PDF, DOCX, PNG, BIG, istDay, BASE, made, PW, adminId, cookie: w => jar[w] || '' };
     await require('./letters-cases.js')(module.exports, () => browser, b => { browser = b; });
     /* Patch 357: the shortlist adds letters; Writing from the letters. */
     if (!process.env.LC_API_ONLY) await require('./letters-357.js')(module.exports, () => browser, b => { browser = b; });
+    /* Patches 358 and 359: My writing and Reviews. */
+    if (!process.env.LC_API_ONLY) await require('./letters-358.js')(module.exports, () => browser, b => { browser = b; });
   } catch (e) {
     bad.push('crashed: ' + (e && e.stack || e));
   } finally {

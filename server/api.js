@@ -18181,6 +18181,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
           subject: { studentId: st.id }, at: c.created_at });
       });
     } catch (e) { /* no mentions */ }
+    /* Patch 358: a letter sent back to its writer. */
+    try { LETTERS.alertsFor(s).forEach(a => list.unshift(a)); } catch (e) { /* no letters */ }
     /* Patch 346: and on a lead, until they open its history. */
     try { LEADBOOK.mentionAlerts(s).forEach(a => list.unshift(a)); } catch (e) { /* no mentions */ }
     /* Round 178 (BUG-095): ONE ENTRY PER STUDENT. 77 alerts read as a flat

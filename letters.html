@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letters | Glovels</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<style>/* Patch 271: Anton has one weight — never fake a bold of it. */@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/anton-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/anton-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}html{font-synthesis-weight:none}h1,h2,h3{letter-spacing:.012em!important}/* =============================================================================
+   Glovels — Block 0: tokens + shared components
+   Every block imports this. Nothing here is block-specific, so a button, card,
+   tab or modal exists once. Three subtly different tab components is what you
+   get from building blocks in parallel without this file.
+   ============================================================================= */
+
+:root{
+  /* navy + corporate blue + gold. Green is load-bearing: it means "this costs
+     you nothing". Never decorative. */
+  --navy-900:#0b1e31; --navy-800:#0d2338; --navy-700:#13385c; --navy-600:#1c4d78;
+  --blue:#1a4fb4; --blue-deep:#123a7b;
+  --gold:#c9a24b; --gold-deep:#b98f34; --gold-soft:#e7d3a1;
+  --green:#1f7a4d; --green-deep:#186139;
+  --ai-a:#2a5fc9; --ai-b:#1e4aa0;          /* reserved for AI-owned controls only */
+  --cream:#f7f5ef; --paper:#fff; --ink:#0e1a24; --muted:#5b6b7e; --line:#e6e2d7;
+  --maxw:1180px; --wrap:24px;
+  /* The real mark, declared once. The prototype inlined this same 26KB string
+     four times; one custom property keeps the bytes to a single copy. */
+  --logo-src:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjE1IDEwOSAzMzAgMTM3LjUiIHdpZHRoPSIzMzAiIGhlaWdodD0iMTM3LjUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iR2xvdmVscyDigJQgRWR1Y2F0aW9uIHwgVmlzYSB8IFdvcmsiPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik00Ny40NTYsMTkwLjMxMnYtMy40MDNoMjIuNTY4djMuNDAzSDY2LjI0Yy0xLjQ4MSwwLTIuNDY1LDAuMjM3LTIuOTUxLDAuNzEyIGMtMC40ODYsMC40NzUtMC43MjksMS4zODMtMC43MjksMi43MjZ2MTcuOTE3aC0yLjYzOWwtMi43MDgtNi43MDJjLTEuNDM2LDIuMjIzLTMuMzI4LDMuODk1LTUuNjc3LDUuMDE3IGMtMi4zNSwxLjEyMi01LjEyMiwxLjY4Ni04LjMxNSwxLjY4NmMtNy4yMjMsMC0xMy4wODUtMi40ODMtMTcuNTg2LTcuNDQ4Yy00LjUwMi00Ljk2Ni02Ljc1My0xMS40NjQtNi43NTMtMTkuNDk1IGMwLTguMDEsMi4xOTMtMTQuNTMyLDYuNTgtMTkuNTY2YzQuMzg3LTUuMDM1LDEwLjA0MS03LjU1MSwxNi45NjEtNy41NTFjMi43MDgsMCw1LjIxOSwwLjQyMSw3LjUzNSwxLjI2OCBjMi4zMTQsMC44NDMsNC4zNTEsMi4wODcsNi4xMTEsMy43MzFsMi42MzktNC40NzloMi43NzdsMC43NjQsMjAuMjQzaC0yLjgxMmMtMS4yNzQtNS45MDItMy4yMjMtMTAuMjY3LTUuODUxLTEzLjA5MSBjLTIuNjI3LTIuODIzLTYuMDU5LTQuMjM0LTEwLjI5NC00LjIzNGMtNS4xMzksMC04Ljk1MiwxLjkzOC0xMS40NDEsNS44MTRzLTMuNzMyLDkuODMzLTMuNzMyLDE3Ljg2NSBjMCw4LjA3NywxLjI2MSwxNC4wNDMsMy43ODQsMTcuODk2YzIuNTIyLDMuODU0LDYuNDM1LDUuNzgyLDExLjczNiw1Ljc4MmMzLjY1NywwLDYuNDkzLTAuOTQzLDguNTA2LTIuODMgYzIuMDE0LTEuODg4LDMuMDIxLTQuNTU0LDMuMDIxLTguMDAzdi0zLjU0MmMwLTEuNDgxLTAuMjU1LTIuNDctMC43NjQtMi45NjhjLTAuNTA5LTAuNDk4LTEuNTE2LTAuNzQ3LTMuMDIxLTAuNzQ3SDQ3LjQ1NnoiLz48cGF0aCBmaWxsPSIjMTY0MjgyIiBkPSJNNzMuNDI3LDIxMC4zOHYtMy4zMzNoMy42OGMxLjUwNSwwLDIuNTEyLTAuMjM3LDMuMDIxLTAuNzEyYzAuNTA4LTAuNDc1LDAuNzY0LTEuMzgzLDAuNzY0LTIuNzI1di0zNy44MTIgYzAtMS4zMTktMC4yNTUtMi4yMTctMC43NjQtMi42OTJjLTAuNTA5LTAuNDczLTEuNTE2LTAuNzEtMy4wMjEtMC43MWgtMy42OHYtMy4zNjdIOTYuMXYzLjM2N2gtMy43ODQgYy0xLjQ1OCwwLTIuNDM3LDAuMjMxLTIuOTM0LDAuNjk0Yy0wLjQ5OCwwLjQ2My0wLjc0NywxLjM2Ni0wLjc0NywyLjcwOHYzNy44MTJjMCwxLjQ1NiwwLjMyNCwyLjQxOCwwLjk3MiwyLjg4MSBzMi4zMzgsMC42OTUsNS4wNjksMC42OTVjMy42OCwwLDYuNTMzLTAuMjA5LDguNTU5LTAuNjI1YzIuMDI2LTAuNDE5LDMuNTgyLTEuMDg4LDQuNjctMi4wMTRjMS4yMDQtMS4wNDIsMi4yNTEtMi43MSwzLjE0Mi01LjAwMSBjMC44OTItMi4yOTEsMS42NS01LjI0MiwyLjI3NS04Ljg1NGgyLjc0M2wtMS4wNDIsMTkuNjg3SDczLjQyN3oiLz48cGF0aCBmaWxsPSIjMTY0MjgyIiBkPSJNMTIxLjEzMywxODQuNzIzYzAtMy43NzQsMC41NjgtNy4yNzQsMS43MDItMTAuNTA0YzEuMTM0LTMuMjI5LDIuOC02LjA4Miw0Ljk5OS04LjU1OSBjMi4yNjktMi41OTIsNC45MDctNC41NjIsNy45MTctNS45MDJjMy4wMDktMS4zNDIsNi4yOTYtMi4wMTUsOS44Ni0yLjAxNWMzLjU4OCwwLDYuODM0LDAuNjQ0LDkuNzM5LDEuOTI3IGMyLjkwNSwxLjI4NCw1LjUzOCwzLjI1OSw3Ljg5OCw1LjkyYzIuMjQ2LDIuNTIzLDMuOTI5LDUuMzgyLDUuMDUzLDguNTc3YzEuMTIzLDMuMTkyLDEuNjg0LDYuNzE0LDEuNjg0LDEwLjU1NiBjMCwzLjkxMS0wLjUwNCw3LjM2NS0xLjUxMSwxMC4zNjNjLTEuMDA3LDIuOTk3LTIuNTg2LDUuNzQ3LTQuNzM5LDguMjQ2Yy0yLjM4NSwyLjc3Ny01LjA3NSw0Ljg0OS04LjA3Myw2LjIxNSBjLTIuOTk4LDEuMzY1LTYuMzQ5LDIuMDQ4LTEwLjA1MiwyLjA0OGMtMy43MjcsMC03LjA4My0wLjY3Ny0xMC4wNjktMi4wMzFjLTIuOTg2LTEuMzU0LTUuNjgzLTMuNDMxLTguMDktNi4yMzEgYy0yLjE1Mi0yLjQ5OS0zLjc0NC01LjI2NS00Ljc3My04LjI5OUMxMjEuNjQ4LDE5Mi4wMDIsMTIxLjEzMywxODguNTY0LDEyMS4xMzMsMTg0LjcyM3ogTTEzMC4zNjksMTg0LjcyMyBjMCw3Ljk4NCwxLjI1LDEzLjkyOSwzLjc1LDE3LjgyOGMyLjUsMy45LDYuMzMsNS44NTEsMTEuNDkyLDUuODUxYzUuMDkyLDAsOC45LTEuOTY4LDExLjQyMy01LjkwMiBjMi41MjItMy45MzYsMy43ODQtOS44NjEsMy43ODQtMTcuNzc2YzAtOC4wNTYtMS4yNDQtMTQuMDE4LTMuNzMyLTE3Ljg4M2MtMi40ODgtMy44NjUtNi4zMTQtNS43OTctMTEuNDc2LTUuNzk3IGMtNS4xMzksMC04Ljk2NCwxLjk0My0xMS40NzUsNS44MzJDMTMxLjYyNSwxNzAuNzY0LDEzMC4zNjksMTc2LjcxMywxMzAuMzY5LDE4NC43MjN6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0zMDkuOTkzLDIwNi4zMTdsLTIuOTg1LDQuOTMxaC0yLjUwMWwtMC4zNDgtMjAuNjI0aDIuOTE3YzEuMDY0LDUuODMzLDMuMDU3LDEwLjI2NSw1Ljk3MywxMy4yOTkgYzIuOTE2LDMuMDMxLDYuNjY2LDQuNTQ3LDExLjI0OCw0LjU0N2MzLjc5NywwLDYuNzQ4LTAuODk2LDguODU0LTIuNjg5YzIuMTA1LTEuNzk0LDMuMTU5LTQuMjg4LDMuMTU5LTcuNDgzIGMwLTEuNDc5LTAuMjcyLTIuNzk1LTAuODE0LTMuOTRjLTAuNTQ2LTEuMTQ2LTEuMzE1LTIuMDg5LTIuMzA5LTIuODI5Yy0xLjMyMS0wLjkyNi00LjE0NS0xLjk0Ni04LjQ3My0zLjA1NiBjLTEuMzY3LTAuMzQ3LTIuNDMyLTAuNjI2LTMuMTk1LTAuODMzYy02Ljc4MS0xLjgyOC0xMS4yODktMy44My0xMy41MjMtNi4wMDdjLTIuMjMyLTIuMTc2LTMuMzUxLTUuMjc3LTMuMzUxLTkuMzA1IGMwLTQuMzk5LDEuMzcxLTcuOTExLDQuMTE0LTEwLjUzOGMyLjc0NC0yLjYyNyw2LjQzLTMuOTQyLDExLjA1OS0zLjk0MmMyLjU5MiwwLDUuMDEzLDAuNDE3LDcuMjU3LDEuMjUgYzIuMjQ2LDAuODM1LDQuMjYxLDIuMDczLDYuMDQxLDMuNzE2bDIuNzQzLTQuMjdoMi42NGwwLjc5NywxOC40NzFoLTIuNzc3Yy0xLjM0MS01LjI3OC0zLjQxNC05LjI0OC02LjIxNC0xMS45MDkgYy0yLjgwMS0yLjY2MS02LjI5Ni0zLjk5NC0xMC40ODYtMy45OTRjLTMuMTI1LDAtNS41NDMsMC43NDgtNy4yNTYsMi4yNDFjLTEuNzEzLDEuNDkyLTIuNTY5LDMuNjE2LTIuNTY5LDYuMzcgYzAsNC4yMTQsNC4yOTQsNy4zNzMsMTIuODgyLDkuNDc5YzAuODA5LDAuMTg1LDEuNDM0LDAuMzM1LDEuODczLDAuNDUxYzQuMDA1LDAuOTk1LDYuODI5LDEuODY5LDguNDczLDIuNjIxIGMxLjY0NSwwLjc1NCwzLjA1NywxLjY2MSw0LjIzNSwyLjcyNmMxLjM5LDEuMjk4LDIuNDUzLDIuODgxLDMuMTk1LDQuNzU2YzAuNzQxLDEuODc2LDEuMTExLDMuOTM3LDEuMTExLDYuMTgxIGMwLDUtMS41MzQsOC44NzItNC42MDEsMTEuNjE0Yy0zLjA2NiwyLjc0My03LjQwMSw0LjExNi0xMy4wMDMsNC4xMTZjLTIuNzU0LDAtNS4zNzYtMC40Ny03Ljg2NC0xLjQwNyBTMzExLjcwNiwyMDguMDA4LDMwOS45OTMsMjA2LjMxN3oiLz48L2c+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTIxMy4zNjYsMjAzLjYxYzAsMS4zNDItMC4yNTQsMi4yNS0wLjc2NCwyLjcyNWMtMC41MDksMC40NzUtMS41MTYsMC43MTItMy4wMiwwLjcxMmgtMy42ODF2My4zMzNoNDMuMjI3IGwxLjA3Ny0xOS40NzhoLTIuNzA4Yy0wLjgxMSw0LjMyOC0xLjc0Miw3LjYzNC0yLjc5NSw5LjkxM3MtMi4zNTYsMy44MTMtMy45MDcsNC42Yy0xLjI5NiwwLjY0OC0yLjk2OSwxLjExNy01LjAxNywxLjQwNiBzLTQuNzQsMC40MzQtOC4wNzEsMC40MzRjLTMuMDExLDAtNC44NjItMC4yMzYtNS41NTctMC43MTFzLTEuMDQyLTEuNDUzLTEuMDQyLTIuOTM0di0xOC40NzNoMS4wMDggYzMuNzI3LDAsNi4zNjYsMC43MDYsNy45MTcsMi4xMTdjMS41NSwxLjQxMiwyLjQ4NywzLjk2LDIuODEyLDcuNjRoMi45ODV2LTIyLjYzOWgtMi45ODVjLTAuMzI0LDMuNjU5LTEuMjcyLDYuMjEtMi44NDcsNy42NTcgYy0xLjU3NSwxLjQ0Ni00LjIwMiwyLjE3LTcuODgyLDIuMTdoLTEuMDA4di0xNi4yODRjMC0wLjEzLDAuMDE2LTAuMjMyLDAuMDIxLTAuMzU0Yy0yLjc2MywxLjM1NC01LjM0NiwyLjg2OC03Ljc2NSw0LjUxNFYyMDMuNjF6IiAvPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0yMzUuNjU3LDE2Mi44NjVjMi4wMTQsMC40MDQsMy41ODgsMS4wNyw0LjcyNCwxLjk5NmMxLjE1NSwxLjAxOSwyLjE2NCwyLjU4NiwzLjAxOSw0LjcwNCBjMC44NTgsMi4xMTgsMS41MDUsNC42NTksMS45NDYsNy42MjJoMy4wNTVsLTAuOTAyLTE4LjE1OGgtNS43NzNjLTQuNjQ0LDAuNzYxLTguOTU5LDEuODU4LTEyLjk2NCwzLjI1MiBDMjMxLjYzNCwxNjIuMzM0LDIzMy45NTcsMTYyLjUyMywyMzUuNjU3LDE2Mi44NjV6Ii8+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTI5Ni40ODgsMTkwLjY5M2MtMC42MjUsMy42MTEtMS4zODQsNi41NjMtMi4yNzQsOC44NTRzLTEuOTM4LDMuOTU5LTMuMTQ0LDUuMDAxIGMtMS4wODgsMC45MjYtMi42NDMsMS41OTUtNC42NjgsMi4wMTRjLTIuMDI2LDAuNDE2LTQuODc5LDAuNjI1LTguNTU5LDAuNjI1Yy0yLjczMSwwLTQuNDIzLTAuMjMyLTUuMDctMC42OTUgYy0wLjY0Ni0wLjQ2My0wLjk3MS0xLjQyNS0wLjk3MS0yLjg4MXYtMzcuODEyYzAtMS4zNDIsMC4yNDctMi4yNDUsMC43NDYtMi43MDhjMC40OTgtMC40NjMsMS40NzYtMC42OTQsMi45MzQtMC42OTRoMy43ODR2LTMuMzY3IGgtMjIuNjczdjMuMzY3aDMuNjhjMS41MDYsMCwyLjUxMywwLjIzNywzLjAyMiwwLjcxYzAuNTA3LDAuNDc2LDAuNzY0LDEuMzczLDAuNzY0LDIuNjkydjM3LjgxMmMwLDEuMzQyLTAuMjU3LDIuMjUtMC43NjQsMi43MjUgYy0wLjUxLDAuNDc1LTEuNTE3LDAuNzEyLTMuMDIyLDAuNzEyaC0zLjY4djMuMzMzaDQxLjU5NmwxLjA0My0xOS42ODdIMjk2LjQ4OHoiLz48cGF0aCBmaWxsPSIjQUZDQTA1IiBkPSJNMTg1LjQ4NSwxMjguNTcyYy0yLjQ2NCw0LjU4NS0yLjMxNywxMC42NDgsMC42NzgsMTQuNzc5YzMuNjA2LDQuOTcsOS45NTksNS4yNTIsMTQuMTkxLDAuNjMyIGMzLjE2Mi0zLjQ1Miw0LjI0My04LjY2MywzLjA4Ny0xMy4xNTJsLTkuNTQ3LDEuMDg4TDE4NS40ODUsMTI4LjU3MnoiLz48cGF0aCBmaWxsPSIjQUZDQTA1IiBkPSJNMjQyLjQyNSwxMzMuMDM1Yy0yNC41MjMsMi42NTgtNDMuMTUyLDE2LjEwNy01Mi4zNDksMzUuMjJjLTQuMDY3LTE1LjQ1MS0xNS4wMjQtMjguODk2LTMxLjk0Ny0zNi45NSBsLTcuMzI0LDE3LjE3M2MxLjE2NCwwLjQ5NywyLjI4MywxLjAzNSwzLjM4OSwxLjU4NWMxNi43ODgsOC44NjksMzIuMDEyLDMyLjE2NSwzMi4wMTIsNTkuOTI2IGM4LjM2Mi0zMS4yMDcsMjcuOTMyLTUyLjU3LDU3LjYyNi01NS44NjJjMC4wMDEsMCwwLjAwMiwwLDAuMDA0LDBMMjQyLjQyNSwxMzMuMDM1eiIvPjxwb2x5Z29uIGZpbGwtcnVsZT0iZXZlbm9kZCIgY2xpcC1ydWxlPSJldmVub2RkIiBmaWxsPSIjMTY0MjgyIiBwb2ludHM9IjE5Ny4xMDMsMTEyLjgxIDIyNy41MjcsMTI0LjkxOCAyMTkuOTI0LDEyNS43ODUgMjIwLjA5MiwxMjQuNTI5IDIxOC42NTksMTI0LjY5MSAyMTguNDksMTI1Ljk0NyAyMTcuMTY0LDEzNS44OTEgMjE0LjI5OCwxMzYuMjE3IDIxNC42ODIsMTMzLjM0NSAyMTQuODU5LDEzMi4wMTggMjE1LjYyNSwxMjYuMjc0IDE5NC45OTMsMTI4LjYyNCAxNjQuNTY3LDExNi41MTUgIi8+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTUxLjc1NywyMzIuNzMydjIuNDgyaDMuMzM1djEuNTc2aC0zLjMzNXYyLjYyNmgzLjc2MXYxLjYxOGgtNS43NDh2LTkuOTIxaDUuNzQ4djEuNjE4SDUxLjc1N3oiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTY3Ljg4NiwyMzEuNzM5YzAuNzg5LDAuNDA2LDEuMzk5LDAuOTg0LDEuODMxLDEuNzM3YzAuNDMsMC43NTIsMC42NDYsMS42MjUsMC42NDYsMi42MTkgYzAsMC45OTMtMC4yMTUsMS44NjEtMC42NDYsMi42MDRjLTAuNDMyLDAuNzQzLTEuMDQyLDEuMzE4LTEuODMxLDEuNzI1Yy0wLjc5MSwwLjQwNy0xLjcwNiwwLjYxLTIuNzQ3LDAuNjFoLTMuNDYzdi05LjkwNmgzLjQ2MyBDNjYuMTgsMjMxLjEyOSw2Ny4wOTUsMjMxLjMzMiw2Ny44ODYsMjMxLjczOXogTTY3LjQ4MSwyMzguNDk0YzAuNTY3LTAuNTY3LDAuODUxLTEuMzY4LDAuODUxLTIuMzk4IGMwLTEuMDMxLTAuMjg0LTEuODM5LTAuODUxLTIuNDJjLTAuNTY4LTAuNTgyLTEuMzcyLTAuODcyLTIuNDEzLTAuODcyaC0xLjQwNnY2LjU0MmgxLjQwNiBDNjYuMTA5LDIzOS4zNDYsNjYuOTEzLDIzOS4wNjMsNjcuNDgxLDIzOC40OTR6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik03OC4xNjYsMjMxLjEyOXY2LjEzYzAsMC42NzIsMC4xNzUsMS4xODUsMC41MjUsMS41NHMwLjg0MywwLjUzMiwxLjQ3NywwLjUzMiBjMC42NDQsMCwxLjE0LTAuMTc3LDEuNDkxLTAuNTMyYzAuMzQ5LTAuMzU1LDAuNTI0LTAuODY4LDAuNTI0LTEuNTR2LTYuMTNoMi4wMDF2Ni4xMTZjMCwwLjg0Mi0wLjE4MiwxLjU1NC0wLjU0NiwyLjEzNyBjLTAuMzY1LDAuNTgtMC44NTIsMS4wMi0xLjQ2MiwxLjMxMmMtMC42MSwwLjI5NS0xLjI4OSwwLjQ0LTIuMDM3LDAuNDRjLTAuNzM4LDAtMS40MDctMC4xNDYtMi4wMDgtMC40NCBjLTAuNjAyLTAuMjkyLTEuMDc3LTAuNzMxLTEuNDI2LTEuMzEyYy0wLjM1MS0wLjU4My0wLjUyNi0xLjI5NS0wLjUyNi0yLjEzN3YtNi4xMTZINzguMTY2eiIvPjwvZz48Zz48cGF0aCBmaWxsPSIjMTY0MjgyIiBkPSJNOTAuNjMyLDIzMy40NDljMC40NC0wLjc3MiwxLjA0MS0xLjM3MywxLjgwMy0xLjgwM2MwLjc2MS0wLjQzMSwxLjYxNi0wLjY0NiwyLjU2Mi0wLjY0NiBjMS4xMDcsMCwyLjA3NywwLjI4NSwyLjkxLDAuODUxYzAuODMyLDAuNTY5LDEuNDE1LDEuMzU0LDEuNzQ1LDIuMzU2aC0yLjI4NWMtMC4yMjctMC40NzItMC41NDYtMC44MjctMC45NTgtMS4wNjQgYy0wLjQxMS0wLjIzNi0wLjg4Ny0wLjM1NC0xLjQyNi0wLjM1NGMtMC41NzcsMC0xLjA5MSwwLjEzNi0xLjU0LDAuNDA0Yy0wLjQ1LDAuMjctMC43OTksMC42NTEtMS4wNSwxLjE0NSBjLTAuMjUsMC40OS0wLjM3NiwxLjA2Ny0wLjM3NiwxLjczYzAsMC42NTEsMC4xMjUsMS4yMjcsMC4zNzYsMS43MjVjMC4yNTEsMC40OTUsMC42MDEsMC44NzksMS4wNSwxLjE1IGMwLjQ0OSwwLjI2OCwwLjk2MywwLjQwMywxLjU0LDAuNDAzYzAuNTQsMCwxLjAxNS0wLjEyMSwxLjQyNi0wLjM2MmMwLjQxMi0wLjI0MiwwLjczMS0wLjU5OSwwLjk1OC0xLjA3aDIuMjg1IGMtMC4zMzEsMS4wMTItMC45MTEsMS43OTktMS43MzksMi4zNjFjLTAuODI4LDAuNTYzLTEuOCwwLjg0Ny0yLjkxNywwLjg0N2MtMC45NDYsMC0xLjgtMC4yMTYtMi41NjItMC42NDcgYy0wLjc2Mi0wLjQzMS0xLjM2My0xLjAyOS0xLjgwMy0xLjc5NGMtMC40NC0wLjc2Ny0wLjY2LTEuNjM4LTAuNjYtMi42MTJTOTAuMTkyLDIzNC4yMTksOTAuNjMyLDIzMy40NDl6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0xMTEuNzg2LDIzOS4xNDZoLTMuOTQ2bC0wLjY1MywxLjg4OWgtMi4wODZsMy41NjMtOS45MjFoMi4zMTNsMy41NjMsOS45MjFoLTIuMTAxTDExMS43ODYsMjM5LjE0NnogTTExMS4yNDYsMjM3LjU1N2wtMS40MzQtNC4xNDNsLTEuNDMzLDQuMTQzSDExMS4yNDZ6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0xMjYuOTcsMjMxLjEyOXYxLjYwNGgtMi42NHY4LjMwM2gtMS45ODd2LTguMzAzaC0yLjY0di0xLjYwNEgxMjYuOTd6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0xMzQuNzYsMjMxLjEyOXY5LjkwNmgtMS45ODd2LTkuOTA2SDEzNC43NnoiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTE0My4xMTcsMjQwLjQ4MWMtMC43NzUtMC40MzYtMS4zOTEtMS4wMzgtMS44NDUtMS44MTFjLTAuNDU0LTAuNzctMC42ODEtMS42NDMtMC42ODEtMi42MTggYzAtMC45NjUsMC4yMjctMS44MzQsMC42ODEtMi42MDRjMC40NTQtMC43NzIsMS4wNy0xLjM3NCwxLjg0NS0xLjgxMWMwLjc3Ni0wLjQzNSwxLjYyNy0wLjY1MywyLjU1NS0wLjY1MyBjMC45MzcsMCwxLjc5MSwwLjIxOSwyLjU2MywwLjY1M2MwLjc3MSwwLjQzNywxLjM4MSwxLjAzOCwxLjgzMSwxLjgxMWMwLjQ0OSwwLjc3LDAuNjczLDEuNjM5LDAuNjczLDIuNjA0IGMwLDAuOTc2LTAuMjI1LDEuODQ5LTAuNjczLDIuNjE4Yy0wLjQ1LDAuNzcyLTEuMDYzLDEuMzc1LTEuODM5LDEuODExYy0wLjc3NSwwLjQzNy0xLjYyNywwLjY1Mi0yLjU1NSwwLjY1MiBTMTQzLjg5MywyNDAuOTE4LDE0My4xMTcsMjQwLjQ4MXogTTE0Ny4yNDgsMjM4Ljk1NWMwLjQ1NC0wLjI3LDAuODA5LTAuNjU2LDEuMDY0LTEuMTU3YzAuMjU1LTAuNTAxLDAuMzgzLTEuMDgyLDAuMzgzLTEuNzQ1IGMwLTAuNjYyLTAuMTI4LTEuMjQxLTAuMzgzLTEuNzM4Yy0wLjI1Ni0wLjQ5Ny0wLjYxLTAuODc3LTEuMDY0LTEuMTQzYy0wLjQ1NS0wLjI2Ni0wLjk4LTAuMzk4LTEuNTc2LTAuMzk4IGMtMC41OTYsMC0xLjEyNCwwLjEzMy0xLjU4MywwLjM5OGMtMC40NTgsMC4yNjYtMC44MTYsMC42NDYtMS4wNzEsMS4xNDNzLTAuMzgzLDEuMDc2LTAuMzgzLDEuNzM4IGMwLDAuNjYzLDAuMTI4LDEuMjQ0LDAuMzgzLDEuNzQ1czAuNjEzLDAuODg4LDEuMDcxLDEuMTU3YzAuNDU5LDAuMjcsMC45ODcsMC40MDUsMS41ODMsMC40MDUgQzE0Ni4yNjgsMjM5LjM2LDE0Ni43OTMsMjM5LjIyNSwxNDcuMjQ4LDIzOC45NTV6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0xNjUuMDQzLDI0MS4wMzVoLTEuOTg3bC00LjUtNi43OTl2Ni43OTloLTEuOTg2di05LjkyMWgxLjk4Nmw0LjUsNi44MTN2LTYuODEzaDEuOTg3VjI0MS4wMzV6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0xOTUuNzUyLDIzMS4xMjlsLTMuNjM0LDkuOTA2aC0yLjQxM2wtMy42MzMtOS45MDZoMi4xMjlsMi43MjUsNy44NzVsMi43MTItNy44NzVIMTk1Ljc1MnoiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTIwMy4yODUsMjMxLjEyOXY5LjkwNmgtMS45ODd2LTkuOTA2SDIwMy4yODV6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0yMTEuMTUyLDI0MC43NzljLTAuNTUzLTAuMjM2LTAuOTkxLTAuNTc3LTEuMzEzLTEuMDIyYy0wLjMyMS0wLjQ0My0wLjQ4Ni0wLjk3LTAuNDk3LTEuNTc1aDIuMTI5IGMwLjAyOCwwLjQwNiwwLjE3MywwLjcyOCwwLjQzNCwwLjk2NWMwLjI2MSwwLjIzOCwwLjYxOCwwLjM1NSwxLjA3MSwwLjM1NWMwLjQ2MywwLDAuODI5LTAuMTExLDEuMDkzLTAuMzMzIGMwLjI2NC0wLjIyNCwwLjM5Ni0wLjUxMywwLjM5Ni0wLjg3M2MwLTAuMjk0LTAuMDg4LTAuNTM1LTAuMjY5LTAuNzI1Yy0wLjE4LTAuMTg5LTAuNDAzLTAuMzM4LTAuNjc1LTAuNDQ3IGMtMC4yNjktMC4xMDctMC42NC0wLjIyOS0xLjExNC0wLjM2MWMtMC42NDMtMC4xODgtMS4xNjUtMC4zNzctMS41NjgtMC41NmMtMC40MDEtMC4xODYtMC43NDYtMC40NjUtMS4wMzUtMC44MzggYy0wLjI4OS0wLjM3NC0wLjQzNC0wLjg3NC0wLjQzNC0xLjQ5N2MwLTAuNTg3LDAuMTQ3LTEuMDk5LDAuNDM5LTEuNTMzYzAuMjk1LTAuNDM3LDAuNzA2LTAuNzcxLDEuMjM1LTEuMDAyIGMwLjUzLTAuMjMxLDEuMTM1LTAuMzQ4LDEuODE2LTAuMzQ4YzEuMDIyLDAsMS44NTMsMC4yNDksMi40OTEsMC43NDVjMC42NCwwLjQ5OCwwLjk5LDEuMTksMS4wNTksMi4wOGgtMi4xODcgYy0wLjAxOS0wLjM0MS0wLjE2My0wLjYyMi0wLjQzMi0wLjg0NWMtMC4yNzEtMC4yMjItMC42MjgtMC4zMzQtMS4wNzMtMC4zMzRjLTAuMzg4LDAtMC42OTcsMC4xMDEtMC45MjksMC4yOTggYy0wLjIzMywwLjE5OS0wLjM0OSwwLjQ4OC0wLjM0OSwwLjg2N2MwLDAuMjY0LDAuMDg4LDAuNDgzLDAuMjYzLDAuNjU5YzAuMTc0LDAuMTc1LDAuMzkzLDAuMzE2LDAuNjUzLDAuNDI2IHMwLjYyNywwLjIzNCwxLjEsMC4zNzZjMC42NDUsMC4xOSwxLjE2OSwwLjM3OSwxLjU3NiwwLjU2N2MwLjQwNywwLjE4OSwwLjc1NiwwLjQ3NCwxLjA1LDAuODUzIGMwLjI5MywwLjM3NywwLjQzOSwwLjg3NiwwLjQzOSwxLjQ4OWMwLDAuNTMtMC4xMzYsMS4wMjItMC40MSwxLjQ3N2MtMC4yNzUsMC40NTQtMC42NzgsMC44MTctMS4yMDcsMS4wODUgYy0wLjUyOSwwLjI3MS0xLjE2MSwwLjQwNS0xLjg4OSwwLjQwNUMyMTIuMzI4LDI0MS4xMzQsMjExLjcwNiwyNDEuMDE1LDIxMS4xNTIsMjQwLjc3OXoiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTIyOC42NzIsMjM5LjE0NmgtMy45NDVsLTAuNjU0LDEuODg5aC0yLjA4NWwzLjU2My05LjkyMWgyLjMxM2wzLjU2Myw5LjkyMWgtMi4xMDFMMjI4LjY3MiwyMzkuMTQ2eiBNMjI4LjEzMywyMzcuNTU3bC0xLjQzNC00LjE0M2wtMS40MzMsNC4xNDNIMjI4LjEzM3oiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTI2NS44NTMsMjMxLjEyOWwtMi43NjksOS45MDZoLTIuMzQybC0xLjg2LTcuMDU2bC0xLjk0NCw3LjA1NmwtMi4zMjgsMC4wMTRsLTIuNjY4LTkuOTJoMi4xMjkgbDEuNzQ1LDcuNjkybDIuMDE3LTcuNjkyaDIuMjE1bDEuOTAxLDcuNjQ4bDEuNzYxLTcuNjQ4SDI2NS44NTN6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiMxNjQyODIiIGQ9Ik0yNzMuNTQyLDI0MC40ODFjLTAuNzc1LTAuNDM2LTEuMzkyLTEuMDM4LTEuODQ2LTEuODExYy0wLjQ1NC0wLjc3LTAuNjgxLTEuNjQzLTAuNjgxLTIuNjE4IGMwLTAuOTY1LDAuMjI3LTEuODM0LDAuNjgxLTIuNjA0YzAuNDU0LTAuNzcyLDEuMDctMS4zNzQsMS44NDYtMS44MTFjMC43NzUtMC40MzUsMS42MjgtMC42NTMsMi41NTUtMC42NTMgYzAuOTM3LDAsMS43OTEsMC4yMTksMi41NjMsMC42NTNjMC43NzEsMC40MzcsMS4zODIsMS4wMzgsMS44MzEsMS44MTFjMC40NDksMC43NywwLjY3NCwxLjYzOSwwLjY3NCwyLjYwNCBjMCwwLjk3Ni0wLjIyNSwxLjg0OS0wLjY3NCwyLjYxOGMtMC40NDksMC43NzItMS4wNjMsMS4zNzUtMS44MzksMS44MTFjLTAuNzc1LDAuNDM3LTEuNjI3LDAuNjUyLTIuNTU1LDAuNjUyIEMyNzUuMTcsMjQxLjEzNCwyNzQuMzE3LDI0MC45MTgsMjczLjU0MiwyNDAuNDgxeiBNMjc3LjY3MywyMzguOTU1YzAuNDU0LTAuMjcsMC44MDgtMC42NTYsMS4wNjQtMS4xNTcgYzAuMjU1LTAuNTAxLDAuMzg0LTEuMDgyLDAuMzg0LTEuNzQ1YzAtMC42NjItMC4xMjktMS4yNDEtMC4zODQtMS43MzhjLTAuMjU3LTAuNDk3LTAuNjEtMC44NzctMS4wNjQtMS4xNDMgcy0wLjk3OS0wLjM5OC0xLjU3Ni0wLjM5OGMtMC41OTYsMC0xLjEyMywwLjEzMy0xLjU4MiwwLjM5OGMtMC40NiwwLjI2Ni0wLjgxNiwwLjY0Ni0xLjA3MSwxLjE0M3MtMC4zODQsMS4wNzYtMC4zODQsMS43MzggYzAsMC42NjMsMC4xMjksMS4yNDQsMC4zODQsMS43NDVzMC42MTEsMC44ODgsMS4wNzEsMS4xNTdjMC40NTksMC4yNywwLjk4NiwwLjQwNSwxLjU4MiwwLjQwNSBDMjc2LjY5NCwyMzkuMzYsMjc3LjIxOSwyMzkuMjI1LDI3Ny42NzMsMjM4Ljk1NXoiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTI5Mi4xMDUsMjQxLjAzNWwtMi4xODgtMy44NmgtMC45Mzd2My44NmgtMS45ODV2LTkuOTA2aDMuNzE4YzAuNzY3LDAsMS40MTgsMC4xMzQsMS45NTgsMC40MDMgYzAuNTM5LDAuMjY5LDAuOTQzLDAuNjM0LDEuMjE1LDEuMDkzYzAuMjY5LDAuNDU4LDAuNDA0LDAuOTcyLDAuNDA0LDEuNTRjMCwwLjY1Mi0wLjE4OSwxLjI0Mi0wLjU2OCwxLjc2NyBzLTAuOTQxLDAuODg4LTEuNjg5LDEuMDg3bDIuMzcxLDQuMDE3SDI5Mi4xMDV6IE0yODguOTgxLDIzNS42ODRoMS42NjJjMC41MzksMCwwLjk0LTAuMTI5LDEuMjA2LTAuMzkxIGMwLjI2NS0wLjI2MSwwLjM5Ny0wLjYyMiwwLjM5Ny0xLjA4NmMwLTAuNDU0LTAuMTMzLTAuODA2LTAuMzk3LTEuMDU2Yy0wLjI2Ni0wLjI1MS0wLjY2Ny0wLjM3OC0xLjIwNi0wLjM3OGgtMS42NjJWMjM1LjY4NHoiLz48L2c+PGc+PHBhdGggZmlsbD0iIzE2NDI4MiIgZD0iTTMwNi4wNCwyNDEuMDM1bC0zLjYwNS00LjQxNHY0LjQxNGgtMS45ODZ2LTkuOTA2aDEuOTg2djQuNDQxbDMuNjA1LTQuNDQxaDIuMzk4bC00LjA4OCw0LjkwOWw0LjIwMiw0Ljk5NyBIMzA2LjA0eiIvPjwvZz48Zz48cGF0aCBmaWxsPSIjQUZDQTA1IiBkPSJNMTc2Ljk0NiwyNDIuNzUyaC0yLjAwMXYtMTMuMTg3aDIuMDAxVjI0Mi43NTJ6Ii8+PC9nPjxnPjxwYXRoIGZpbGw9IiNBRkNBMDUiIGQ9Ik0yNDIuNzA0LDI0Mi43NTJoLTIuMDAxdi0xMy4xODdoMi4wMDFWMjQyLjc1MnoiLz48L2c+PC9zdmc+");
+  --disp:"Anton","Impact","Arial Narrow Bold",sans-serif;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --r:12px; --r-lg:18px; --r-pill:999px;
+  --sh-1:0 2px 3px rgba(11,30,49,.06),0 10px 20px rgba(11,30,49,.06);
+  --sh-2:0 14px 32px rgba(11,30,49,.10);
+  --sh-3:0 18px 44px rgba(11,30,49,.16);
+}
+/* price-band accents. One ramp per band, used by the rail, the rows and the
+   catalogue so a band looks the same everywhere. */
+[data-band="u10"]    {--band-fg:#0e5230;--band-solid:#1f7a4d;--band-bg:#eaf6ee;--band-br:#bfe0cc}
+[data-band="u20"]    {--band-fg:#0c2c60;--band-solid:#1a4fb4;--band-bg:#eaf1fd;--band-br:#c2d6f5}
+[data-band="above20"]{--band-fg:#3a2470;--band-solid:#5b3fa8;--band-bg:#f1ecfb;--band-br:#d5c8f0}
+[data-band="elite"]  {--band-fg:#523a06;--band-solid:#8a6a1f;--band-bg:#faf3e2;--band-br:#e6d5a8}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--cream);color:var(--ink);
+  font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--blue-deep);text-decoration:none}
+h1,h2,h3,h4{font-family:var(--disp);font-weight:600;letter-spacing:-.01em;margin:0}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--wrap)}
+.ico{width:1em;height:1em;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* ------------------------------------------------------------------ buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font:700 14px/1 var(--sans);padding:12px 22px;border-radius:var(--r-pill);
+  border:1px solid transparent;cursor:pointer;text-align:center;
+  transition:transform .16s,box-shadow .16s,background .16s,border-color .16s}
+.btn:hover{transform:translateY(-2px)}
+.btn .ico{font-size:15px}
+.btn-sm{font-size:12.5px;padding:9px 15px}
+.btn-gold{background:linear-gradient(160deg,#d4ad55,var(--gold-deep));color:#fff;
+  border-color:var(--gold-deep);box-shadow:0 10px 24px rgba(184,143,52,.42),
+  inset 0 1px 0 rgba(255,255,255,.24)}
+.btn-primary{background:linear-gradient(160deg,#2560c9,var(--blue-deep));color:#fff;
+  border-color:var(--blue-deep);box-shadow:0 10px 24px rgba(18,58,123,.3)}
+.btn-green{background:linear-gradient(160deg,#278a58,var(--green-deep));color:#fff;
+  border-color:var(--green-deep);box-shadow:0 10px 24px rgba(31,122,77,.34)}
+.btn-green:focus-visible{outline-color:var(--green)}
+.btn-navy{background:var(--navy-800);color:#fff;border-color:var(--navy-800)}
+.btn-navy:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+.btn-ghost{background:var(--paper);color:var(--navy-800);border-color:#cfd6de}
+.btn-ghost:hover{background:var(--navy-800);border-color:var(--navy-800);color:#fff}
+.btn[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+
+/* --------------------------------------------------------------------- tabs */
+.tabs{display:flex;gap:9px;flex-wrap:wrap}
+.tab{--tabc:var(--navy-800);display:inline-flex;align-items:center;gap:8px;
+  font:700 13.2px/1 var(--sans);padding:11px 16px;border-radius:var(--r-pill);
+  border:1.5px solid var(--line);background:var(--paper);color:var(--navy-800);
+  cursor:pointer;transition:.16s}
+.tab .ico{font-size:15px;color:var(--tabc)}
+.tab .n{font:800 10.4px/1 var(--sans);padding:4px 7px;border-radius:var(--r-pill);
+  background:color-mix(in srgb,var(--tabc) 12%,transparent);color:var(--tabc)}
+.tab:hover{border-color:var(--tabc)}
+/* Patch 344: stage and status on the file */
+.s7head{display:inline-flex}
+.s7card{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fbfcfe}
+.s7c-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font:500 13px var(--sans)}
+.s7c-h b{font:800 13.5px var(--sans)}
+.s7c-of{color:var(--muted);font-size:12px}
+.s7c-ro{margin-left:auto;padding:2px 9px;border-radius:999px;background:#eef1f5;color:#5b6676;font:700 11.5px var(--sans)}
+.s7a-h{margin:0 0 8px;font:800 13.5px var(--sans)}.s7a-h small{color:var(--muted);font-weight:600}
+.s7a{list-style:none;margin:0 0 18px;padding:0}
+.s7a li{padding:9px 0;border-bottom:1px solid var(--line);font:500 13px var(--sans)}
+.s7a-m{color:var(--muted)}.s7a-m b{color:var(--ink)}
+.s7a-p{margin-top:5px}.s7a-n{margin-top:4px;white-space:pre-wrap}
+.s7a-w{display:inline-block;min-width:34px;margin-right:4px;font:800 10.5px/1.6 var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.s7toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);z-index:95;display:flex;align-items:center;gap:12px;background:#0b1e31;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px var(--sans);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.s7toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.s7toast button{border:0;background:#fff;color:#0b1e31;border-radius:8px;padding:5px 11px;font:800 12.5px var(--sans);cursor:pointer}
+/* Patch 343: comments */
+.cm-wrap{max-width:760px}
+.cm-form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.cm-form textarea{width:100%;box-sizing:border-box;min-height:84px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:500 14px/1.5 var(--sans);resize:vertical}
+.cm-form textarea.cm-bad{border-color:#a8343a}
+.cm-foot{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cm-foot small{flex:1;color:var(--muted);font-size:12px}
+.cm-err{margin:6px 0 0;color:#a8343a;font:600 12.5px var(--sans)}
+.cm-undo{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#0b1e31;color:#fff;font:600 13px var(--sans)}
+.cm-undo button{margin-left:8px;border:0;background:none;color:#9fc3ff;font:800 13px var(--sans);cursor:pointer;text-decoration:underline}
+.cm-item{display:flex;gap:11px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.cm-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#eef2fb;color:#2f4b86;font:800 11.5px var(--sans)}
+.cm-body{min-width:0;flex:1}
+.cm-meta{font:500 12.5px var(--sans);color:var(--muted)}
+.cm-meta b{color:var(--ink)}
+.cm-text{margin-top:3px;white-space:pre-wrap;word-break:break-word;font:500 14px/1.55 var(--sans);color:var(--ink)}
+.cm-at{color:#1a4fb4;background:#eef3fb;border-radius:4px;padding:0 2px}
+.cm-del{margin-top:4px;border:0;background:none;padding:0;color:#a8343a;font:700 12px var(--sans);cursor:pointer}
+/* Patch 349: Edit beside Delete, the editor in place, "edited" by the date. */
+.cm-acts{display:flex;gap:14px;margin-top:4px}.cm-acts .cm-del{margin-top:0}
+.cm-edit{border:0;background:none;padding:0;color:#1a4fb4;font:700 12px var(--sans);cursor:pointer}
+.cm-ed{font-style:italic;color:#7b8798}
+.cm-editor textarea{width:100%;min-height:76px;box-sizing:border-box;margin-top:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:500 13px/1.5 var(--sans);resize:vertical}
+.cm-editor textarea.cm-bad{border-color:#a8343a}
+.cm-editor .cm-eb{display:flex;gap:8px;align-items:center;margin-top:6px}.cm-editor .cm-eb small{color:var(--muted);font:500 11.6px var(--sans);margin-right:auto}
+.cm-editor .cm-ee{margin:4px 0 0;color:#a8343a;font:700 12px var(--sans)}
+.cm-empty{color:var(--muted);font-size:13.5px}
+.cm-ment{position:absolute;z-index:80;min-width:180px;max-height:200px;overflow:auto;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -12px rgba(11,30,49,.4)}
+.cm-ment li{padding:6px 9px;border-radius:7px;font:600 13px var(--sans);cursor:pointer}
+.cm-ment li[aria-selected="true"],.cm-ment li:hover{background:#eef3fb}
+.tab[aria-selected="true"]{background:var(--tabc);border-color:var(--tabc);color:#fff;
+  box-shadow:0 8px 18px color-mix(in srgb,var(--tabc) 30%,transparent)}
+.tab[aria-selected="true"] .ico{color:#fff}
+.tab[aria-selected="true"] .n{background:rgba(255,255,255,.2);color:#fff}
+.pane{display:none}
+.pane.active{display:block}
+
+/* -------------------------------------------------------------------- cards */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:var(--sh-1)}
+.card-hover{transition:transform .18s,box-shadow .18s}
+.card-hover:hover{transform:translateY(-3px);box-shadow:var(--sh-2)}
+/* Footer pinned, body sits high. Without this a card with no optional content
+   distributes its slack as a void mid-card — 6 of 11 service rows did that. */
+.card-stack{display:flex;flex-direction:column}
+.card-stack .card-body{flex:0 0 auto}
+.card-stack .card-foot{margin-top:auto}
+
+.badge{font:800 9.6px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  padding:5px 9px;border-radius:var(--r-pill);white-space:nowrap}
+.badge-best {background:#fdf6e6;color:#8a6a1f;border:1px solid #e6d5a8}
+.badge-value{background:#eaf1fd;color:var(--blue-deep);border:1px solid #c2d6f5}
+.badge-start{background:#eaf6ee;color:#14603a;border:1px solid #bfe0cc}
+.badge-fast {background:#f1ecfb;color:#3a2470;border:1px solid #d5c8f0}
+
+.pill{display:inline-flex;align-items:center;gap:6px;font:700 11px/1 var(--sans);
+  letter-spacing:.1em;text-transform:uppercase;padding:6px 11px;border-radius:var(--r-pill);
+  border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+.pill .ico{font-size:12px}
+
+/* ------------------------------------------------------------------- fields */
+.field label{display:flex;align-items:center;gap:5px;font:800 11px/1 var(--sans);
+  letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;
+  white-space:nowrap}
+.field label .ico{font-size:13px;color:var(--blue)}
+.field select,.field input{width:100%;height:54px;padding:0 30px 0 12px;
+  font:600 14px/1 var(--sans);color:var(--navy-900);background:var(--paper);
+  border:1.5px solid #d8dde4;border-radius:var(--r);appearance:none;cursor:pointer;
+  transition:border-color .16s,box-shadow .16s}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b7e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;background-size:16px}
+.field select:hover{border-color:var(--blue)}
+.field select:focus,.field input:focus{outline:0;border-color:var(--blue);
+  box-shadow:0 0 0 4px rgba(26,79,180,.16)}
+.field optgroup{font:800 11px/1 var(--sans);text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted)}
+.field optgroup option{font:400 14px/1 var(--sans);text-transform:none;letter-spacing:0;
+  color:var(--navy-900)}
+.linkish{background:none;border:0;padding:0;font:700 10px/1 var(--sans);color:var(--blue);
+  border-bottom:1px dotted var(--blue);cursor:pointer;text-transform:none;letter-spacing:0}
+
+/* ----------------------------------------------------------------- sections */
+section.block{padding:26px 0}
+section.block.alt{background:var(--paper);border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line)}
+.sec-head{max-width:900px;margin:0 auto 18px;text-align:center}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;font:800 11.5px/1 var(--sans);
+  letter-spacing:.16em;text-transform:uppercase;color:var(--blue-deep)}
+.sec-head h2{font-size:clamp(23px,2.4vw,31px);line-height:1.18;margin:8px 0 6px}
+.sec-head p{font-size:15px;color:var(--muted);margin:0}
+
+/* ------------------------------------------------------------------- modals */
+.modal{position:fixed;inset:0;z-index:200;display:none;align-items:center;
+  justify-content:center;padding:20px;background:rgba(11,30,49,.5)}
+.modal.on{display:flex}html:has(.modal.on),html:has(.modal.on) body{overflow:hidden}.modal,.modal .sheet{overscroll-behavior:contain}
+.sheet{width:min(560px,100%);max-height:88vh;overflow-y:auto;background:var(--paper);
+  border-radius:var(--r-lg);padding:22px 24px;box-shadow:0 30px 70px rgba(11,30,49,.4)}
+.sheet h3{font-size:19px;margin-bottom:5px}
+.sheet .lead{font-size:13.2px;color:var(--muted);margin:0 0 16px}
+.sheet-close{float:right;background:none;border:1px solid var(--line);border-radius:9px;
+  width:34px;height:30px;cursor:pointer;color:var(--muted)}
+.warnbox{margin-top:14px;border-left:3px solid var(--gold);background:#fdf6e6;
+  padding:10px 13px;font-size:12.4px;color:#5b4409}
+.out{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.out div{background:var(--cream);border:1px solid var(--line);border-radius:var(--r);
+  padding:11px 12px;text-align:center}
+.out b{display:block;font-family:var(--disp);font-size:21px;color:var(--navy-900)}
+.out span{font:800 9.4px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted)}
+.bandout{margin-top:14px;border-radius:var(--r);padding:12px 14px;background:#eaf1fd;
+  border:1px solid #c2d6f5;font-size:13px;color:var(--blue-deep)}
+
+.rv{opacity:0;transform:translateY(14px);transition:opacity .5s,transform .5s}
+.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+}
+
+/* ------------------------------------------------------------------- brand */
+.logo{display:flex;align-items:center;gap:11px;font-family:var(--disp);font-weight:600;
+  font-size:20px;color:var(--navy-800);flex:none}
+.logo-img{display:block;background-image:var(--logo-src);background-repeat:no-repeat;
+  background-position:left center;background-size:contain;width:85px;height:38px}
+footer .logo-img,.flogo .logo-img{width:99px;height:44px}
+.mm-top .logo-img{width:81px;height:36px}
+.dlogo .logo-img{width:74px;height:33px}
+@media (max-width:1240px){.nav .logo-img{width:81px;height:36px}}
+
+/* ------------------------------------------------------- portal chrome ---- */
+.p-shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.p-side{background:var(--navy-900);color:#c8d6e4;padding:20px 16px;display:flex;
+  flex-direction:column;gap:6px}
+.p-logo{background:#fff;border-radius:10px;padding:9px 12px;width:fit-content;margin-bottom:20px}
+.p-logo .logo-img{width:88px;height:39px}
+.p-nav{display:flex;flex-direction:column;gap:3px}
+.p-nav a{display:flex;align-items:center;gap:10px;font:600 13.4px/1 var(--sans);color:#c8d6e4;
+  padding:12px 12px;border-radius:10px;transition:.15s}
+.p-nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.p-nav a.on{background:var(--blue-deep);color:#fff}
+.p-nav a .ico{font-size:17px}
+.p-nav .soon{margin-left:auto;font:800 8.4px/1 var(--sans);letter-spacing:.1em;
+  text-transform:uppercase;background:rgba(255,255,255,.12);padding:4px 6px;border-radius:4px}
+.p-side-foot{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)}
+.p-side-foot a{display:flex;align-items:center;gap:9px;font:600 12.8px/1 var(--sans);
+  color:#9fb1c4;padding:10px 12px;border-radius:9px}
+.p-side-foot a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.p-main{background:var(--cream);padding:26px 30px 50px;min-width:0}
+.p-top{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.p-top h1{font-size:clamp(22px,2.4vw,29px);color:var(--navy-900)}
+.p-top p{margin:5px 0 0;font-size:13.6px;color:var(--muted)}
+.p-top .btn{margin-left:auto}
+.p-sec{margin-bottom:26px}
+.p-sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:13px}
+.p-sec-head h2{font-size:18px;color:var(--navy-900)}
+.p-sec-head a{margin-left:auto;font:700 12.6px/1 var(--sans);color:var(--blue-deep)}
+
+/* -------------------------------------------------- shortlisted cards ---- */
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.sl{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 17px;
+  display:flex;flex-direction:column;box-shadow:var(--sh-1)}
+.sl-flag{font-size:20px}
+.sl h3{font-size:14.8px;color:var(--navy-900);margin:9px 0 3px;line-height:1.3}
+.sl .uni{font-size:12.8px;color:var(--navy-700)}
+.sl .city{font-size:11.8px;color:var(--muted);margin-top:2px}
+.sl-tag{display:inline-flex;align-items:center;gap:5px;font:700 10.4px/1 var(--sans);
+  background:#eaf6ee;color:#14603a;border:1px solid #bfe0cc;padding:5px 8px;
+  border-radius:var(--r-pill);margin:11px 0 9px;width:fit-content}
+.sl-meta{font-size:12.2px;color:var(--navy-800);margin-top:3px}
+.sl-meta b{font-weight:600}
+.sl-go{margin-top:auto;padding-top:12px;display:inline-flex;align-items:center;gap:6px;
+  font:700 12.2px/1 var(--sans);color:var(--blue-deep)}
+.sl.pending{border-style:dashed;background:#fbfaf6;align-items:center;text-align:center;
+  justify-content:center;gap:5px}
+.sl.pending .ico{font-size:22px;color:var(--gold-deep)}
+.sl.pending b{font-family:var(--disp);font-size:15px;color:var(--navy-900)}
+.sl.pending p{margin:0;font-size:12.2px;color:var(--muted);line-height:1.5}
+.sl-chip{font:700 10.6px/1 var(--sans);background:#fdf6e6;color:#8a6a1f;border:1px solid #e6d5a8;
+  padding:6px 9px;border-radius:var(--r-pill);margin-top:8px}
+.sl-empty{background:var(--paper);border:1px dashed #cfd6de;border-radius:var(--r-lg);
+  padding:30px;text-align:center}
+.sl-empty b{display:block;font-family:var(--disp);font-size:18px;color:var(--navy-900);
+  margin-bottom:7px}
+.sl-empty p{margin:0 auto 16px;font-size:13.4px;color:var(--muted);max-width:52ch;line-height:1.6}
+
+/* --------------------------------------------------------- lower cards ---- */
+.p-cols{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+.p-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:18px 19px;box-shadow:var(--sh-1)}
+.p-card h3{font-size:15.5px;color:var(--navy-900);margin-bottom:14px;display:flex;
+  align-items:center;gap:9px}
+.p-card h3 .pill{margin-left:auto}
+.track{list-style:none;margin:0;padding:0;display:grid;gap:13px}
+.track li{display:flex;gap:11px;align-items:flex-start;font-size:12.6px;color:var(--muted)}
+.track li b{display:block;font-size:13.4px;color:var(--navy-900);font-weight:600}
+.track .dot{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid var(--line);
+  margin-top:1px;display:grid;place-items:center}
+.track li.done .dot{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+.track li.done .dot .ico{font-size:12px}
+.track li.now .dot{border-color:var(--gold);background:#fdf6e6}
+.bar{height:7px;border-radius:99px;background:#e8ebef;overflow:hidden;margin-bottom:16px}
+.bar span{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--blue-deep),var(--gold))}
+.ring-row{display:flex;align-items:center;gap:16px}
+.ring{width:78px;height:78px;flex:none}
+.ring circle{fill:none;stroke-width:9}
+.ring .bg{stroke:#e8ebef}
+.ring .fg{stroke:var(--blue-deep);stroke-linecap:round;transform:rotate(-90deg);
+  transform-origin:50% 50%}
+.ring-lbl{font:700 17px/1 var(--sans);fill:var(--navy-900)}
+.doclist{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:12.6px}
+.doclist li{display:flex;align-items:center;gap:8px;color:var(--navy-800)}
+.doclist .st{margin-left:auto;font:700 9.6px/1 var(--sans);letter-spacing:.08em;
+  text-transform:uppercase;padding:4px 7px;border-radius:var(--r-pill)}
+.st.ok{background:#eaf6ee;color:#14603a;border:1px solid #bfe0cc}
+.st.wait{background:#fdf6e6;color:#8a6a1f;border:1px solid #e6d5a8}
+.st.none{background:#f2f4f7;color:var(--muted);border:1px solid var(--line)}
+.msg{display:flex;gap:11px;align-items:flex-start;background:var(--cream);
+  border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;font-size:12.8px;
+  color:var(--navy-800);line-height:1.55}
+.msg .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
+  color:#fff;font:700 12px/1 var(--sans);background:linear-gradient(160deg,var(--navy-600),var(--navy-800))}
+.msg b{display:block;font-size:12.6px;color:var(--navy-900);margin-bottom:2px}
+.deadline{display:flex;align-items:baseline;gap:10px;font-size:12.8px;color:var(--navy-800);
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.deadline:last-child{border-bottom:0}
+.deadline .d{margin-left:auto;font:700 12px/1 var(--sans);color:var(--gold-deep);white-space:nowrap}
+
+/* --------------------------------------------------------------- login ---- */
+.auth{display:grid;grid-template-columns:1.05fr .95fr;min-height:100vh}
+.auth-brand{padding:44px 46px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(800px 400px at 84% 8%,rgba(28,77,120,.6),transparent 60%),
+             linear-gradient(165deg,var(--navy-900),var(--navy-800) 55%,var(--navy-700));
+  display:flex;flex-direction:column}
+.auth-brand::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:60px 60px;
+  -webkit-mask-image:radial-gradient(70% 60% at 40% 30%,#000,transparent);
+  mask-image:radial-gradient(70% 60% at 40% 30%,#000,transparent)}
+.auth-brand>*{position:relative;z-index:1}
+.auth-brand .logo-img{width:104px;height:46px}
+.auth-brand .blogo{background:#fff;border-radius:12px;padding:10px 14px;width:fit-content}
+.auth-brand h1{font-size:clamp(26px,2.8vw,36px);line-height:1.14;color:#fff;margin-top:auto;
+  max-width:22ch}
+.auth-brand p{color:#c8d6e4;font-size:14.6px;margin:14px 0 0;max-width:44ch;line-height:1.6}
+.auth-list{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px}
+.auth-list li{display:flex;gap:10px;font-size:13.4px;color:#dbe5ef}
+.auth-list .ico{font-size:16px;color:var(--gold-soft);flex:none;margin-top:1px}
+.auth-form{display:grid;place-items:center;padding:40px 24px;background:var(--cream)}
+.auth-card{width:min(400px,100%)}
+.auth-card h2{font-size:24px;color:var(--navy-900)}
+.auth-card .sub{font-size:13.4px;color:var(--muted);margin:6px 0 22px}
+.fld{margin-bottom:14px}
+.fld label{display:block;font:800 10.4px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px}
+.fld input{width:100%;height:48px;padding:0 13px;font:500 14.4px/1 var(--sans);
+  border:1.5px solid #d8dde4;border-radius:12px;background:var(--paper);color:var(--navy-900)}
+.fld input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(26,79,180,.14)}
+.fld.bad input{border-color:#c0392b;background:#fdf3f2}
+.fld .err{display:none;font-size:11.6px;color:#c0392b;margin-top:5px}
+.fld.bad .err{display:block}
+.pw-wrap{position:relative}
+.pw-wrap button{position:absolute;right:6px;top:6px;height:36px;width:38px;border:0;
+  background:none;color:var(--muted);cursor:pointer;border-radius:9px}
+.auth-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  font-size:12.6px;margin:-4px 0 18px}
+.auth-row a{color:var(--blue-deep);font-weight:600}
+.auth-or{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);
+  font-size:11.6px;letter-spacing:.06em;text-transform:uppercase}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.btn-google{width:100%;background:var(--paper);color:var(--navy-900);border:1.5px solid #d8dde4}
+.btn-google:hover{border-color:var(--navy-800)}
+.auth-swap{text-align:center;font-size:13px;color:var(--muted);margin-top:20px}
+.auth-swap button{background:none;border:0;color:var(--blue-deep);font:700 13px/1 var(--sans);
+  cursor:pointer;text-decoration:underline}
+.demo-bar{background:#fdf0d6;border:1px solid #e8c88a;color:#7a4f08;border-radius:var(--r);
+  padding:12px 14px;font-size:12.4px;line-height:1.55;margin-bottom:20px}
+.demo-bar b{display:block;margin-bottom:3px}
+.demo-bar{display:flex;gap:10px;align-items:flex-start}
+.demo-bar>.ico{font-size:16px;flex:none;margin-top:2px}
+.creds{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.creds div{background:rgba(255,255,255,.65);border:1px solid #e8c88a;border-radius:8px;padding:7px 10px}
+.creds span{display:block;font:800 8.6px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#9a7420;margin-bottom:3px}
+.creds code{font:600 12.6px/1 ui-monospace,Menlo,monospace;color:#5b4409}
+.p-demo{background:#fdf0d6;border-bottom:1px solid #e8c88a;color:#7a4f08;
+  font:600 11.8px/1.5 var(--sans);padding:9px var(--wrap);text-align:center}
+
+@media (max-width:980px){.auth{grid-template-columns:1fr}.auth-brand{padding:30px 26px}
+  .auth-brand h1{margin-top:26px}.p-cols{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .p-shell{grid-template-columns:1fr}
+  /* Wrap, never scroll sideways. As a nowrap strip this measured 1554px inside
+     a 390px phone, so every link past Sign out was off-screen with no hint. */
+  .p-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;
+    padding:10px 13px 12px;overflow:visible}
+  .p-logo{margin:0;flex:none}
+  /* Their name and the way out, on the first line beside the logo.
+     Prefixed with .p-side throughout: the rules these have to beat — the
+     flex-basis:100% that stacks the card's own lines, and a 900px block that
+     re-adds side margins — sit LATER in the stylesheet at equal specificity,
+     so a plain `.plan-badge` here loses every argument it starts. */
+  .p-side .p-who{margin:0 0 0 auto;padding:7px 10px;flex:none;max-width:58%}
+  /* The package card, on a line of its own and reading across it rather than
+     down — squeezed into the nav row it broke to one word per line. */
+  .p-side .plan-badge{margin:0;padding:8px 11px;flex:1 0 100%;order:5}
+  .p-side .plan-badge b,.p-side .plan-badge > span{flex-basis:auto}
+  .p-side .plan-badge > span{margin-top:0}
+  .p-side .plan-badge .p-out{margin-left:auto;align-self:center}
+  .p-nav{flex:1 0 100%;order:6;flex-direction:row;flex-wrap:wrap;gap:4px}
+  .p-nav a{padding:9px 10px;white-space:nowrap;font-size:12.4px;gap:7px}
+  .p-nav .soon{display:none}
+  .p-side-foot{margin:0;padding:0;border:0;flex:none}
+  .p-main{padding:20px 16px 40px}
+}
+
+.nextup{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  background:linear-gradient(120deg,#fdf6e6,#f9edd2);border:1px solid #e6d5a8;
+  border-radius:var(--r-lg);padding:15px 18px;margin-bottom:20px;color:#5b4409}
+.nextup>.ico{font-size:24px;flex:none}
+.nextup b{display:block;font-family:var(--disp);font-size:16.5px;color:var(--navy-900);
+  margin-bottom:3px}
+.nextup span{display:block;font-size:13px;line-height:1.55;max-width:66ch}
+.nextup .btn{margin-left:auto;white-space:nowrap}
+.sl-chip.late{background:#fdf3f2;color:#7a2118;border-color:#f0c4bf}
+.rc{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;
+  border-bottom:1px solid var(--line);font-size:13.6px;color:var(--navy-900)}
+.rc b{font-family:var(--disp);font-size:17px}
+.rc.sub{font-size:12.6px;color:var(--muted);padding:6px 0;border-bottom:0}
+.p-cols-3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1180px){.p-cols-3{grid-template-columns:1fr 1fr}}
+@media(max-width:980px){.p-cols-3{grid-template-columns:1fr}}
+/* the counsellor block in the header */
+.coun{display:flex;align-items:center;gap:12px;background:var(--navy-900);color:#fff;
+  border-radius:var(--r-lg);padding:12px 15px;margin-left:auto}
+.coun .av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;
+  font:700 14px/1 var(--sans);color:#20160a;background:var(--gold)}
+.coun .lbl{font:800 9.4px/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;
+  color:#9fb1c4;display:block;margin-bottom:3px}
+.coun b{display:block;font-size:14px}
+.coun small{display:block;font-size:11.6px;color:#9fb1c4;margin-top:1px}
+.coun .btn{margin-left:8px}
+</style>
+<style>/* GLOVELS-HIDDEN-RULE */
+[hidden]{display:none !important}
+</style>
+<style>/* GLOVELS-FILE-WRAP */
+/* Their file: a document row carries a name, a status and two buttons, and a
+   university row carries two selects, a button and a full-width note. Neither
+   fits one line in a half-width column, and without wrapping the flex layout
+   took the space from the name — one letter per line. */
+#t-file .doclist li{flex-wrap:wrap}
+</style>
+<style>/* GLOVELS-GRID-FIT */
+.p-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.p-cols>*{min-width:0}
+.p-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){
+  .p-cols,.p-cols-3{grid-template-columns:minmax(0,1fr)}
+}
+/* A flex row with a fixed-size ring beside a paragraph. Same failure in the
+   other layout mode: the text does not shrink below its longest word, so on a
+   narrow phone the row is wider than the card. Below 520px the ring goes above
+   the words instead of beside them. */
+.ring-row>*{min-width:0}
+@media(max-width:520px){ .ring-row{flex-wrap:wrap;gap:12px} }
+</style>
+<style>
+/* ---- injected by build_portal.py: rules the newer dashboard markup needs ---- */
+
+/* Top bar: page title, notifications, avatar. */
+.p-bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.p-bar-title{font:800 11.4px/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted)}
+.p-bell{margin-left:auto;position:relative;width:36px;height:36px;border-radius:50%;
+  border:1px solid var(--line);background:var(--paper);color:var(--navy-700);cursor:pointer;
+  display:grid;place-items:center;transition:.16s}
+.p-bell:hover{border-color:var(--blue);color:var(--blue-deep)}
+.p-bell .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;
+  background:var(--gold-deep);border:1.5px solid var(--paper)}
+.p-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+  font:700 12.4px/1 var(--sans);color:#fff;
+  background:linear-gradient(160deg,var(--navy-600),var(--navy-800))}
+
+/* The package the student is actually on, in the sidebar under the logo. */
+.plan-badge{margin:14px 14px 0;padding:11px 13px;border-radius:12px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.plan-badge b{display:block;font:700 13px/1.25 var(--sans);color:#fff}
+.plan-badge span{display:block;margin-top:3px;font-size:11.4px;line-height:1.4;
+  color:rgba(255,255,255,.62)}
+
+/* Sign out, beside their own name, at the TOP of the sidebar. It used to sit
+   at the bottom of the nav, which on a laptop is below the fold and on a phone
+   is under the entire menu — so the way to leave was the one thing on the
+   screen you had to go looking for. */
+.p-who{margin:14px 14px 0;padding:11px 13px;border-radius:12px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  display:flex;align-items:center;gap:10px}
+.p-who > b{flex:1;min-width:0;font:700 13px/1.25 var(--sans);color:#fff;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-out{display:inline-flex;align-items:center;gap:6px;flex:none;
+  font:700 11.6px/1 var(--sans);color:rgba(255,255,255,.72);
+  padding:6px 9px;border-radius:8px;text-decoration:none;
+  border:1px solid rgba(255,255,255,.18);transition:color .12s, background .12s}
+.p-out:hover{color:#fff;background:rgba(255,255,255,.12)}
+.p-out .ico{width:13px;height:13px}
+.plan-badge .p-out{margin-left:auto;align-self:flex-start}
+.plan-badge{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.plan-badge b, .plan-badge > span{flex-basis:100%}
+.plan-badge .p-out{flex-basis:auto}
+@media (max-width:900px){
+  .p-who, .plan-badge{margin:10px 12px 0}
+}
+
+/* "Do this next." One prompt, and it has to look like the most actionable thing
+   on the page — otherwise it is just another card. */
+.nextup{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(120deg,#f4f8ff,#eef3fc);
+  border:1.5px solid #c9dbf7;border-radius:var(--r-lg,16px);padding:16px 18px;
+  margin-bottom:20px;box-shadow:var(--sh-1,0 2px 10px rgba(11,30,49,.06))}
+.nextup>.ico{font-size:26px;color:var(--blue-deep);flex:none}
+.nextup>div{flex:1;min-width:220px}
+.nextup b{display:block;font-family:var(--disp);font-size:16px;color:var(--navy-900);
+  margin-bottom:3px}
+.nextup span{font-size:12.8px;line-height:1.55;color:var(--muted)}
+.nextup .btn{flex:none}
+
+/* Counsellor card. */
+.couns{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg,16px);
+  padding:15px 17px;box-shadow:var(--sh-1,0 2px 10px rgba(11,30,49,.06))}
+.couns .c-av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
+  font:700 14px/1 var(--sans);color:#fff;
+  background:linear-gradient(160deg,var(--navy-600),var(--navy-800))}
+.couns>div{flex:1;min-width:150px}
+.c-lbl{display:block;font:800 9.6px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:4px}
+.couns b{display:block;font-size:14px;color:var(--navy-900);line-height:1.3}
+.c-sub{display:block;margin-top:3px;font-size:11.8px;color:var(--muted)}
+
+/* The four-step strip. A step that has not happened must not look like one that
+   has, so the difference is fill and colour, not a tick alone. */
+.steps4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}
+.step4{background:var(--paper);border:1px solid var(--line);border-radius:13px;
+  padding:12px 14px;box-shadow:var(--sh-1,0 2px 10px rgba(11,30,49,.06))}
+.step4 .s-n{display:block;font:800 9.4px/1 var(--sans);letter-spacing:.12em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.step4 b{display:flex;align-items:center;gap:6px;font-size:13.4px;color:var(--navy-800);
+  font-weight:600;line-height:1.3}
+.step4.done{background:#eaf6ee;border-color:#bfe0cc}
+.step4.done .s-n{color:#2c7a53}
+.step4.done b{color:#14603a}
+.step4.done .ico{font-size:14px;color:var(--green)}
+@media(max-width:900px){ .steps4{grid-template-columns:repeat(2,1fr)} }
+@media(max-width:520px){ .steps4{grid-template-columns:1fr} }
+
+/* Shortlist as a vertical list rather than a grid — the newer layout.
+   Two lines per row: what it is and what it costs on the first, where it is on
+   the second. `order` rather than a grid because the card's children are four
+   different divs with no distinguishing hook between the two .sl-meta lines. */
+.rows-list{display:grid;gap:12px}
+.rows-list .sl{flex-direction:row;flex-wrap:wrap;align-items:center;
+  gap:5px 16px;padding:14px 18px}
+.rows-list .sl>.sl-flag{order:1;font-size:18px}
+.rows-list .sl>h3{order:2;margin:0}
+.rows-list .sl>.uni{order:3;margin:0;font-weight:600}
+.rows-list .sl>.uni::before{content:"·";margin-right:11px;color:var(--muted);font-weight:400}
+.rows-list .sl>.city{order:4;margin:0}
+.rows-list .sl>.sl-tag{order:5;margin:0}
+.rows-list .sl>.sl-meta{order:6;margin:0;white-space:nowrap}
+.rows-list .sl>.sl-go{order:7;margin:0 0 0 auto;padding:0}
+@media(max-width:760px){
+  .rows-list .sl>.sl-go{margin-left:0;flex-basis:100%;padding-top:8px}
+  .rows-list .sl>.uni::before{content:none}
+}
+
+/* Order summary rows: label left, figure right, on one baseline. */
+.rc{display:flex;align-items:baseline;gap:12px;font-size:13px;color:var(--navy-800);
+  padding:8px 0;border-bottom:1px solid var(--line)}
+.rc:last-child{border-bottom:0}
+.rc b{margin-left:auto;font-weight:700;color:var(--navy-900);white-space:nowrap}
+.rc.sub{font-size:12.2px;color:var(--muted)}
+.rc.sub b{font-weight:600;color:var(--muted)}
+
+.p-cols-3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1000px){ .p-cols-3{grid-template-columns:1fr} }
+
+/* Status pills sit inside table cells here, where the column can be narrow
+   enough to break "On the site" across two lines. They are labels, not prose. */
+.tbl .st{white-space:nowrap;display:inline-block}
+.tbl td{vertical-align:middle}
+
+/* The 24-hour shortlist promise, counting down. Amber once it is close, because
+   a countdown that looks the same at 20 hours and at 20 minutes is decoration. */
+.sla{display:inline-flex;align-items:center;gap:6px;font:700 11px/1 var(--sans);
+  padding:6px 10px;border-radius:999px;background:#eaf6ee;color:#14603a;border:1px solid #bfe0cc}
+.sla.late{background:#fdf6e6;color:#8a6a1f;border-color:#e6d5a8}
+
+/* ------------------------------------------------------------------ alerts */
+/* The bell in the top bar. It is not decoration: the number on it is how many
+   things are late, and it is on every staff screen because "everyone should be
+   alerted" cannot mean "on the one screen they remembered to open". */
+.bell{position:relative;display:grid;place-items:center;width:34px;height:34px;
+  border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;
+  color:var(--navy-700);margin-left:8px}
+.bell:hover{background:#f4f7fb}
+.bell .ico{width:17px;height:17px}
+.bell-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;
+  border-radius:999px;background:#c0392b;color:#fff;font:800 10.6px/18px var(--sans);
+  text-align:center;box-shadow:0 0 0 2px #fff}
+.bell-n.quiet{background:var(--navy-700)}
+.bell-panel{position:fixed;top:58px;right:18px;z-index:300;width:min(430px,calc(100vw - 30px));
+  max-height:min(72vh,640px);overflow-y:auto;background:#fff;border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 18px 44px rgba(11,30,49,.18);padding:6px}
+.bell-panel h4{margin:0;padding:13px 14px 9px;font:700 12.4px/1 var(--sans);
+  letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.al{display:block;width:100%;text-align:left;padding:11px 13px;border:0;border-radius:11px;
+  background:none;cursor:pointer;border-bottom:1px solid var(--line)}
+.al:last-child{border-bottom:0}
+.al:hover{background:#f7f9fc}
+.al b{display:block;font:700 13.1px/1.45 var(--sans);color:var(--navy-900);margin-bottom:3px}
+.al span{display:block;font-size:12.2px;line-height:1.55;color:var(--muted)}
+.al i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;
+  vertical-align:1px;background:var(--navy-700)}
+.al.now i{background:#c0392b}
+.al.soon i{background:#c9821a}
+.al.watch i{background:#7d8b9a}
+.bell-empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:12.9px;
+  line-height:1.65}
+.bell-who{display:flex;gap:8px;flex-wrap:wrap;padding:9px 13px 12px;border-bottom:1px solid var(--line)}
+.bell-who span{font:600 11.8px/1.5 var(--sans);color:var(--navy-800);background:#f0f4f9;
+  border-radius:999px;padding:3px 10px}
+.bell-who span.hot{background:#fdecea;color:#7a2118}
+
+/* ------------------------------------------------- what we still need from you */
+.todo-card{background:#fdf6e6;border:1px solid #e6d5a8;border-radius:14px;
+  padding:18px 20px;margin:0 0 20px}
+.todo-head b{display:block;font:700 15.4px/1.35 var(--disp,inherit);color:#5b4409;
+  margin-bottom:4px}
+.todo-head span{display:block;font-size:12.9px;line-height:1.6;color:#7a5f13}
+.todo-bar{height:7px;border-radius:5px;background:#efe0bc;margin:13px 0 12px;overflow:hidden}
+.todo-bar i{display:block;height:100%;border-radius:5px;background:#c9821a}
+.todo-card ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo-card li{font-size:13.1px;line-height:1.6;color:#5b4409}
+.todo-card li b{color:#3f2f06}
+.todo-card a{font-weight:700;color:#8a5a0b;text-decoration:underline;white-space:nowrap}
+
+/* ------------------------------------------------------------- your orders */
+.ord-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;
+  padding:16px 20px 14px;margin:0 0 20px}
+.ord-h{display:block;font:700 12.6px/1 var(--sans);letter-spacing:.07em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:11px}
+.ord-card ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ord-card li{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ord-card li:last-child{border-bottom:0;padding-bottom:0}
+.ord-l{display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px}
+.ord-l b{font:700 13.8px/1.4 var(--sans);color:var(--navy-900)}
+.ord-l span{font-size:11.8px;color:var(--muted)}
+.ord-r{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.ord-r b{font:700 13.8px/1.4 var(--sans);color:var(--navy-900)}
+.ord-st{font:700 10.6px/1.7 var(--sans);letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted)}
+.ord-a{font:700 12.4px/1.5 var(--sans);color:var(--navy-700);text-decoration:underline;
+  white-space:nowrap}
+
+.ord-plan{flex-basis:100%;margin-top:10px;background:#f7f9fc;border:1px solid var(--line);
+  border-radius:11px;padding:12px 14px}
+.ord-plan > b{display:block;font:700 12.8px/1.4 var(--sans);color:var(--navy-900);
+  margin-bottom:9px}
+.ord-plan ul{display:grid;gap:7px;margin:0 0 10px;padding:0;list-style:none}
+.ord-plan li{display:grid;grid-template-columns:1fr auto 84px;gap:12px;align-items:baseline;
+  font-size:12.7px;color:var(--navy-800)}
+.ord-plan li.done{color:var(--muted)}
+.ord-plan li b{font-weight:700}
+.ord-plan li i{font-style:normal;font-size:11.4px;color:var(--muted);text-align:right}
+.ord-plan li.done i{color:#14603a}
+@media (max-width:520px){ .ord-plan li{grid-template-columns:1fr auto} .ord-plan li i{display:none} }
+
+/* ------------------------------------------------- conversations, overseen */
+.convwho{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+/* A card here is a door, not a label: pressing one shows that counsellor's
+   threads and nothing else. It was a plain div for months — a screen full of
+   things that look pressable and are not teaches people to distrust the
+   controls that do work. */
+.cw{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff;
+  width:100%;text-align:left;font:inherit;cursor:pointer;display:block;
+  transition:border-color .13s, box-shadow .13s}
+.cw:hover{border-color:var(--navy-600)}
+.cw:focus-visible{outline:2px solid var(--blue,#1a4fb4);outline-offset:2px}
+.cw[aria-pressed="true"]{border-color:var(--navy-800);
+  box-shadow:inset 0 0 0 1px var(--navy-800)}
+.cw.hot{border-color:#f0c8c4;background:#fdf6f5}
+.cw.hot[aria-pressed="true"]{border-color:#b03a2e;box-shadow:inset 0 0 0 1px #b03a2e}
+.cw b{display:block;font:700 13.2px/1.4 var(--sans);color:var(--navy-900)}
+.cw span{display:block;font-size:11.8px;color:var(--muted);margin-top:2px}
+.cw.hot span{color:#7a2118;font-weight:600}
+.cw i{display:block;font-style:normal;font-size:11.2px;color:var(--muted);margin-top:4px}
+/* Which slice is showing, and the way back out of it. */
+.cwchip{margin-top:11px;font:600 12.2px/1.5 var(--sans);color:var(--navy-800)}
+.cwchip .lnk{border:0;background:none;padding:0;font:inherit;color:var(--blue-deep);
+  text-decoration:underline;cursor:pointer}
+/* ---- deleting your own account ----
+   Findable without being alarming. Red on the button that does it, not on the
+   whole panel: a page that shouts before anybody has decided anything just
+   teaches people to scroll past. */
+.p-card.danger{border-color:#e8c9c4}
+.p-card.danger h3{color:#a3302a;margin:0 0 10px}
+.p-card.danger .d-say{margin:0 0 12px;font-size:13.6px;line-height:1.65;color:var(--muted);max-width:62ch}
+.p-card.danger .d-say b{color:var(--navy-900)}
+.p-card.danger .d-open{border-color:#e2b6b0;color:#a3302a}
+.p-card.danger .d-open:hover{background:#fdf3f2;border-color:#c0392b}
+.p-card.danger .d-go{background:#a3302a;border-color:#a3302a;color:#fff}
+.p-card.danger .d-go:hover{background:#8c2721}
+.p-card.danger .d-go:disabled{opacity:.6;cursor:default}
+#delConfirm{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);max-width:420px}
+
+/* ---- the profile form's newer controls ---- */
+
+/* Pick as many as apply. A <select multiple> needs a ctrl-click nobody knows
+   about and is unusable on a phone, which is where these get filled in. */
+.multi{display:flex;flex-wrap:wrap;gap:8px}
+/* Prefixed with .field throughout. `.field label` sets uppercase, 11px, 800
+   weight — meant for the caption above an input — and every one of these is a
+   <label> inside a .field, so without the prefix the choices came out as
+   shouting small-caps. `.field input` is worse: width:100%, height:54px and
+   appearance:none turned each checkbox into a 44px rounded slab. */
+.field .mchk{display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+  border:1.5px solid #d8dde4;border-radius:999px;padding:9px 15px;background:var(--paper);
+  font:600 13.4px/1.2 var(--sans);letter-spacing:0;text-transform:none;
+  color:var(--navy-800);margin:0;white-space:normal;transition:.13s}
+.field .mchk:hover{border-color:var(--blue)}
+.field .mchk input[type=checkbox]{width:16px;height:16px;min-width:16px;padding:0;
+  margin:0;border-radius:4px;appearance:auto;-webkit-appearance:checkbox;
+  accent-color:var(--blue-deep);background:none;border:0;box-shadow:none;flex:none}
+.field .mchk.on{border-color:var(--blue-deep);background:#eef3fc;color:var(--navy-900)}
+
+/* Day, month, year. Nothing typed, so nothing to correct. */
+.d3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
+@media (max-width:420px){ .d3{grid-template-columns:1fr 1fr;} .d3 select:nth-child(2){grid-column:span 1} }
+
+/* Two people, two blocks. Six fields in one column with only the label saying
+   whose they are is how a manager's email lands under a professor's name. */
+.fgrp{border:1.5px solid var(--line);border-left-width:4px;border-radius:12px;
+  padding:14px 15px 4px;margin:0 0 15px}
+.fgrp > b{display:flex;align-items:center;gap:10px;font:800 12.6px/1 var(--sans);
+  margin-bottom:3px}
+/* Change / Hide on a folded test. A link rather than a button in weight: it is
+   a way back into the form, not an action on the record. */
+.fgrp > b .grptog{margin-left:auto;appearance:none;border:0;background:none;
+  cursor:pointer;font:700 11.4px/1 var(--sans);color:var(--blue-deep);
+  text-decoration:underline;text-underline-offset:3px;padding:2px 0}
+.fgrp > b .grptog:hover{color:var(--navy-900)}
+.fgrp > b .grptog:focus-visible{outline:2px solid var(--blue,#1a4fb4);
+  outline-offset:2px;border-radius:4px}
+/* The one line a folded group shows: what was sat, and what was scored. */
+.fgrp .grpsum{margin:7px 0 0;font:600 13.4px/1.5 var(--sans);color:var(--navy-900)}
+.fgrp > span{display:block;font-size:11.8px;color:var(--muted);margin-bottom:13px;line-height:1.5}
+.fgrp.blue{border-left-color:var(--blue-deep);background:#f6f9ff}
+.fgrp.blue > b{color:var(--blue-deep)}
+.fgrp.green{border-left-color:#166b40;background:#f4faf6}
+.fgrp.green > b{color:#166b40}
+
+/* Required, said on the label rather than only implied by the meter. */
+.reqmark{margin-left:auto;font:800 9.2px/1 var(--sans);letter-spacing:.1em;
+  text-transform:uppercase;color:#a3302a;background:#fdecea;border-radius:5px;padding:4px 6px}
+.field.bad input,.field.bad select,.field.bad textarea{border-color:#c0392b;
+  box-shadow:0 0 0 4px rgba(192,57,43,.13)}
+.ferr{margin:6px 0 0;font:600 12px/1.5 var(--sans);color:#a3302a}
+
+/* The cells that used to carry these as inline styles. Inline beats a
+   stylesheet, so a white-space:nowrap written on the element could not be
+   undone by the phone rules below — the classes exist so that it can. */
+.cvsaid{max-width:330px}
+.cvbal{font-size:12.4px;white-space:nowrap}
+.cvact{white-space:nowrap}
+
+/* ---- the conversations list on a phone ----
+ *
+ * Six columns is 1,180px, and the box holding it is 356px on a 390px screen.
+ * Patch 68 moved the link that opens a thread onto the student's name so that
+ * the row was usable at all; Waiting and Balance were still behind a sideways
+ * scroll nobody would think to try.
+ *
+ * A row becomes a card. The header row goes — a two-word label in front of
+ * each value says the same thing and travels with it. */
+@media (max-width:600px){
+  .cvtbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
+    clip-path:inset(50%);white-space:nowrap}
+  .cvtbl, .cvtbl tbody, .cvtbl tr, .cvtbl td{display:block;width:auto}
+  /* `.p-card > .tbl{min-width:1180px}` is what makes a six-column table
+     scroll rather than crush itself, and it was still holding this one open at
+     1,180px after every cell had become a block. Three classes deep so it wins
+     wherever the two rules end up sitting relative to each other. */
+  .p-card > .cvtbl.tbl{min-width:0}
+  .cvtbl tr{border:1px solid var(--line);border-radius:12px;background:var(--paper);
+    padding:12px 13px;margin:0 0 10px}
+  .cvtbl tr.late{border-color:#f0c8c4;background:#fdf6f5}
+  /* The desktop rule paints urgency as a bar down the first cell, which in a
+     card is a stripe across the top of the name. The whole card says it. */
+  .cvtbl tr.late td:first-child{box-shadow:none}
+  .cvtbl td{border:0;padding:5px 0}
+  .cvtbl td[data-lb]::before{content:attr(data-lb);display:block;
+    font:800 9.4px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:4px}
+  .cvtbl .cvname{padding-top:0}
+  .cvtbl .cvname b{font-size:15px}
+  .cvsaid{max-width:none}
+  .cvbal{white-space:normal}
+  .cvact{white-space:normal;display:flex;gap:8px;padding-top:10px}
+  .cvact .btn{flex:1 1 auto;justify-content:center}
+  .cvtbl .cvwho select{width:100%}
+  /* One card with the empty-state sentence in it, not a card per column. */
+  .cvtbl td[colspan]{padding:14px 0}
+}
+
+/* The student's name, which is the control that opens the thread. */
+.cvopen{text-decoration:none;color:inherit}
+.cvopen b{text-decoration:underline;text-underline-offset:2px;
+  text-decoration-color:var(--line)}
+.cvopen:hover b{color:var(--blue-deep);text-decoration-color:currentColor}
+tr.late td:first-child{box-shadow:inset 3px 0 0 #c0392b}
+
+/* An administrator's word to the counsellor. It sits above the thread on the
+   student's file, where the conversation it is about is. */
+/* Where a file has got to. Quiet by default; it only takes a colour when
+   something is actually wrong, so the colour still means something. */
+.phase{display:flex;flex-direction:column;gap:3px;margin:0 0 14px;padding:11px 14px;
+  border-radius:12px;background:#eef3fa;border:1px solid #d3e0ef}
+.phase b{font:700 14.5px/1.4 var(--sans);color:var(--navy-900,#0b1e31)}
+.phase b span{font:600 12.4px/1.4 var(--sans);color:var(--muted);margin-left:5px}
+.phase small{font:400 12.2px/1.5 var(--sans);color:#3f5d80}
+.phase.behind{background:#fdf0ef;border-color:#f0cbc7}
+.phase.behind b{color:#7d2b26}
+.phase.behind small{color:#a8514a}
+.phase.waiting{background:#fdf6e6;border-color:#e6d5a8}
+.phase.waiting b{color:#6b4f09}
+.phase.waiting small{color:#8a6d1f}
+
+.guide{background:#fdf6e6;border:1px solid #e6d5a8;border-radius:12px;
+  padding:13px 15px;margin:0 0 13px}
+.guide b{display:block;font:700 11.6px/1.5 var(--sans);letter-spacing:.05em;
+  text-transform:uppercase;color:#8a5a0b;margin-bottom:4px}
+.guide p{margin:0;font-size:13.2px;line-height:1.65;color:#5b4409;
+  /* A pasted application URL is one unbroken token, and without this it runs
+     straight out of the card and takes the page with it. */
+  overflow-wrap:anywhere;word-break:break-word}
+.guide small{display:block;margin-top:7px;font-size:11.2px;color:#8a5a0b}
+/* A question that has not been answered is a different thing from a note,
+   and has to look like one or it gets read and forgotten. */
+.guide.asking{background:#fdf0ef;border-color:#f0cbc7}
+.guide.asking b,.guide.asking p{color:#7d2b26}
+.guide.asking small{color:#a8514a}
+.guide .answerbox{display:flex;gap:8px;align-items:flex-end;margin-top:11px}
+.guide .answerbox textarea{flex:1;resize:vertical;min-height:40px;max-height:160px;
+  padding:9px 11px;font:400 13px/1.55 var(--sans);color:var(--navy-900);
+  border:1.5px solid #e3c4c0;border-radius:10px;background:#fff}
+.guide .answered{margin-top:11px;padding:10px 12px;background:#f2f7f3;
+  border-left:3px solid #1a7f4b;border-radius:0 9px 9px 0}
+.guide .answered b{color:#1a7f4b}
+.guide .answered p{color:#234a33}
+.guide .answered small{color:#4a7a5c}
+@media (max-width:520px){ .guide .answerbox{flex-direction:column;align-items:stretch} }
+
+/* ---- long lists, one page at a time ---- */
+.pgr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:11px 14px;border-top:1px solid var(--line);background:var(--paper)}
+.pgr .pgn{font:600 12.2px/1.4 var(--sans);color:var(--muted)}
+.pgr .pgg{font-size:12.2px;color:var(--muted);padding:0 2px}
+.pgb{appearance:none;cursor:pointer;background:#fff;border:1.5px solid #d8dde4;
+  border-radius:8px;padding:6px 10px;font:600 12.2px/1.2 var(--sans);
+  color:var(--navy-800);transition:border-color .12s, background .12s}
+.pgb:hover:not(:disabled){border-color:var(--navy-600);background:var(--paper)}
+.pgb:focus-visible{outline:2px solid var(--blue,#1a4fb4);outline-offset:2px}
+.pgb.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff}
+.pgb:disabled{opacity:.42;cursor:default}
+@media (max-width:560px){ .pgr .pgn{width:100%} }
+
+/* ---- the office tabs ---- */
+/* Four full tables stacked on one page is thirty-four screens of scrolling at
+   131 students. One at a time, and the page is one screen again. */
+.otabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;
+  border-bottom:1.5px solid var(--line);padding-bottom:0}
+.otab{appearance:none;cursor:pointer;background:none;border:none;
+  border-bottom:2.5px solid transparent;margin-bottom:-1.5px;
+  padding:9px 13px;font:700 13.4px/1.4 var(--sans);color:var(--muted);
+  display:flex;align-items:center;gap:7px}
+.otab:hover{color:var(--navy-800)}
+.otab[aria-selected="true"]{color:var(--navy-900);border-bottom-color:var(--navy-900)}
+.otab:focus-visible{outline:2px solid var(--blue,#1a4fb4);outline-offset:2px}
+.otab .n{font:700 11.4px/1 var(--sans);background:var(--paper);
+  border:1px solid var(--line);border-radius:999px;padding:3px 7px;color:var(--navy-800)}
+.otab[aria-selected="true"] .n{background:var(--navy-900);border-color:var(--navy-900);color:#fff}
+.opane{display:none}
+.opane.active{display:block}
+
+/* A package name is a phrase, not a word, and the chip was sized as though it
+   were one — so "Academic CV & Resume" broke out of its own background and
+   printed over the row above it. */
+/* A package name is a phrase — "Academic CV & Resume" — and the chip was sized
+   as though it were a word, so it broke out of its own background and printed
+   over the row above. Only the ones that carry a phrase are allowed to wrap:
+   letting the short status pills wrap too turned "Private" into "Privat / e"
+   and "On the site" into three lines, which is worse than what it fixed. */
+.tbl .sl-chip, .tbl .chip{display:inline-block;max-width:100%;
+  white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.45;vertical-align:top}
+.tbl .st{white-space:nowrap}
+/* And a row is read across, so its cells line up at the top rather than
+   floating in the middle of whatever the tallest one turned out to be. */
+.tbl td{vertical-align:top;overflow-wrap:break-word;word-break:normal}
+
+/* A wide table scrolls sideways INSIDE its card rather than squeezing every
+   column until the words break. Without a floor the browser keeps shrinking
+   cells to fit and there is nothing to scroll, which is how a screen ends up
+   with no scrollbar and no readable columns either. */
+.p-card > .tbl{min-width:1180px}
+
+/* And the scrolling has to be VISIBLE. macOS hides scrollbars until something
+   moves, so a table that continues past the edge looks like a table that has
+   been cut off — which is exactly what it was reported as. Three things say
+   otherwise: a scrollbar that is always drawn, a shadow on whichever edge has
+   more behind it, and a line of text under the table saying so. */
+.scrollx{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#c6ccd6 #eef1f5}
+.scrollx::-webkit-scrollbar{height:11px;-webkit-appearance:none}
+.scrollx::-webkit-scrollbar-thumb{background:#c6ccd6;border-radius:99px;
+  border:2px solid #eef1f5}
+.scrollx::-webkit-scrollbar-thumb:hover{background:#9aa3b2}
+.scrollx::-webkit-scrollbar-track{background:#eef1f5;border-radius:99px}
+
+.scrollwrap{position:relative;min-width:0;max-width:100%}
+.scrollx{max-width:100%}
+.scrollwrap::before,.scrollwrap::after{content:'';position:absolute;top:0;bottom:0;
+  width:26px;pointer-events:none;opacity:0;transition:opacity .16s;z-index:2}
+.scrollwrap::before{left:0;background:linear-gradient(90deg,rgba(11,30,49,.13),transparent)}
+.scrollwrap::after{right:0;background:linear-gradient(270deg,rgba(11,30,49,.13),transparent)}
+.scrollwrap.more-left::before{opacity:1}
+.scrollwrap.more-right::after{opacity:1}
+
+.scrollsay{margin:0;padding:8px 14px;border-top:1px solid var(--line);
+  font:600 11.8px/1.4 var(--sans);color:var(--muted);background:var(--paper)}
+
+/* ------------------------------------------ who is doing this one ------- */
+/*
+ * The control that hands a piece of work to somebody, wherever it appears.
+ *
+ * It was first written as an inline style on one table, at the size a table
+ * cell wants to be — twelve-point text in a hundred-and-fifty-pixel box. That
+ * is fine for a column somebody reads and wrong for the control they came to
+ * the screen to USE, which is what this became once it appeared on the orders,
+ * the conversations and the leads book as well. It is the same size as a
+ * button now, wide enough for a full name without cutting it off, and it
+ * carries the arrow so it reads as something that opens rather than as a
+ * bordered label.
+ */
+select.assign{appearance:none;-webkit-appearance:none;width:100%;min-width:186px;
+  max-width:230px;padding:11px 34px 11px 13px;border-radius:10px;
+  font:600 13.4px/1.25 var(--sans);color:var(--navy-900);cursor:pointer;
+  border:1.5px solid #d3d9e2;background-color:var(--paper);
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234a5568' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center;
+  background-size:15px 15px;transition:border-color .12s, box-shadow .12s}
+select.assign:hover{border-color:var(--navy-600)}
+select.assign:focus-visible{outline:none;border-color:var(--navy-700);
+  box-shadow:0 0 0 3px rgba(26,79,180,.16)}
+
+/* Nobody is doing it. This is the state the screen exists to make obvious, so
+   it is not a pale pink hint — it is the loudest thing in the row. */
+select.assign.none{border-color:#c9453a;border-width:2px;color:#a5342b;
+  background-color:#fdf1ef;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a5342b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E")}
+select.assign.none:hover{border-color:#a5342b}
+
+/* On a phone the table scrolls sideways and a 230px control inside a cell is
+   what makes it scroll. It stands down rather than setting the floor. */
+@media (max-width:560px){
+  select.assign{min-width:150px;padding:9px 30px 9px 11px;font-size:12.6px}
+}
+</style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b1e31"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Glovels"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/staff-theme.css?v=199"><script src="/staff-wording.js?v=302" defer></script>
+<!-- Patch 345: loaded before the page's own script, so the Stage and Status
+     controls are always there when the list first draws (on a slow line the
+     end-of-page script arrived after the list, and the cells stayed plain). -->
+<script src="/staff-stage7.js?v=347"></script>
+<script src="/staff-file.js?v=356"></script>
+<script src="/staff-letters.js?v=356"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12.5c0 3.9-3.6 7-8 7-1 0-2-.2-2.9-.5L4.5 20.5l1.2-3.4A6.6 6.6 0 0 1 4 12.5c0-3.9 3.6-7 8-7s8 3.1 8 7Z"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 7.6"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.8 6.6 8.2 6 8.2-6"/></symbol><symbol id="i-google" viewBox="0 0 24 24"></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v6c0 4.4-3.1 7.9-7.5 9-4.4-1.1-7.5-4.6-7.5-9V6z"/><path d="M9 12.3l2.2 2.2L15.5 10"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.7 5.5 6 .9-4.3 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.3 10l6-.9z"/></symbol><symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 10.6V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.4"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16.5 14.5h.01"/></symbol><symbol id="i-plane" viewBox="0 0 24 24"><path d="M10.2 12.6 3 10.4l1-2 4.8.6 3.6-3.6 1.9.6-1.4 4.2 4.4.5 1.4-1.9 1.6.5-1.1 3 1.1 3-1.6.5-1.4-1.9-4.4.5 1.4 4.2-1.9.6-3.6-3.6-4.8.6-1-2z"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18"/></symbol><symbol id="i-wa" viewBox="0 0 24 24"><path d="M12 3.8a8 8 0 0 0-6.8 12.2L4 20.4l4.5-1.2A8 8 0 1 0 12 3.8Z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2 2 0 0 1 6 4h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 16H6a2 2 0 0 0-2 2"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol></defs></svg>
+<div class="p-shell">
+  <aside class="p-side">
+    <div class="p-logo"><span class="logo-img" role="img" aria-label="Glovels"></span>
+      <img id="ownLogo" alt="" hidden></div>
+    <div class="plan-badge"><b id="staffName">—</b><span id="staffRole">—</span>
+      <a href="#" id="staffOut" class="p-out">
+        <svg class="ico" aria-hidden="true"><use href="#i-out"/></svg> Sign out</a></div>
+    <nav class="p-nav"><a href="ops.html"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg> Command centre</a><a href="ops.html#students"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.9 2.7 2.6 3 5.2"/></svg> Students</a><a href="counsellor.html"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg> Conversations</a><a href="chat.html"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg> Website chat</a><a href="leads.html"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> Leads</a><a href="leads-command.html"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3"/><circle cx="12" cy="12" r="4"/></svg> Leads command</a><a href="marketing.html"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/></svg>Analytics</a><a href="home.html"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg> Home page</a><a href="blog-admin.html"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> Blog</a><a href="languages.html"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12M9 3v2M11 5c-.7 3.5-3 6.5-6 8.5M7 9c1.2 2.4 3 4.2 5 5.5"/><path d="M13 21l4-10 4 10M14.5 17h5"/></svg> Languages</a><a href="catalogue.html"><svg class="ico" aria-hidden="true"><use href="#i-cap"/></svg> Catalogue</a><a href="finance.html" class="nav-orders"><svg class="ico" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><path d="M19 7l2-2-2-2"/></svg> Finance</a><a href="admin.html#orders" class="nav-orders"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg> Orders</a><a href="admin.html#users" class="nav-users"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg> Users</a><a href="admin.html"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> Organisation</a></nav>
+  </aside>
+
+  <main class="p-main">
+    <div class="p-bar">
+      <span class="p-bar-title" id="crumb">My writing</span>
+      <button type="button" class="bell" id="bell" aria-expanded="false"
+        aria-controls="bellPanel" title="What needs doing">
+        <svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>
+        <span class="bell-n" id="bellN" hidden>0</span></button>
+      <span class="p-av" id="staffAv">—</span>
+    </div>
+    <div class="bell-panel" id="bellPanel" hidden role="dialog"
+      aria-label="What needs doing"></div>
+    <!-- Patch 358/359: My writing and Reviews (staff-work.js). -->
+    <div id="wkApp"><p style="color:var(--muted)">Loading&hellip;</p></div>
+  </main>
+</div>
+<script>
+/* Patch 358: My writing and Reviews. The shell (menu, sign-in, bell) is
+   the Conversations screen's, generated from counsellor.html. */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+const api = async (method, path, body) => {
+  const opts = { method, credentials: 'same-origin', headers: {} };
+  if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  if (r.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname); throw new Error('signed out'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data.error || ('HTTP ' + r.status));
+    /* Carried through rather than parsed out of the message. The server sets
+       this on every route while an account still holds a password somebody
+       else chose, and the boot turns it into the one screen that account can
+       use. */
+    if (data.mustChange) err.mustChange = true;
+    if (Array.isArray(data.fields)) err.fields = data.fields;
+    /* Round 175: a programme whose deadlines have all passed — the fit
+       panel asks "Add anyway?" and re-sends with force. */
+    if (data.closed) { err.closed = true; err.lastDeadline = data.lastDeadline || null; }
+    /* Round 177 (item 6): somebody else saved the same application first —
+       the row is reloaded rather than overwritten. */
+    if (data.conflict) { err.conflict = true; err.current = data.current || null; }
+    throw err;
+  }
+  return data;
+};
+function mustChangeScreen() {
+  const here = location.pathname + location.search;
+  location.replace('login.html?change=1&next=' + encodeURIComponent(here));
+}
+async function staffBoot(run) {
+  let me;
+  try {
+    me = await api('GET', '/api/staff/me');
+  } catch (e) {
+    if (e.message === 'signed out') return;
+    if (e.mustChange) return mustChangeScreen({ role: 'staff' });
+    /* Not a staff account. The staff sidebar — seven links this person
+       cannot open, and a name slot reading "—" — was still drawn around the
+       message, which made a refusal look like a broken page. Only the
+       message and the way back to their own screen stay. */
+    const side = document.querySelector('.p-side');
+    if (side) side.remove();
+    const shell = document.querySelector('.p-shell');
+    if (shell) shell.style.gridTemplateColumns = '1fr';
+    document.querySelector('.p-main').innerHTML =
+      '<div class="sl-empty" style="margin-top:40px"><b>This screen is not for your account</b>' +
+      '<p>' + esc(e.message) + '</p><a class="btn btn-primary" href="dashboard.html">Go to my dashboard</a></div>';
+    return;
+  }
+  $('#staffName').textContent = me.user.name;
+  $('#staffRole').textContent = me.user.role === 'admin' ? 'Administrator'
+    : me.user.role === 'editor' ? 'Website editor' : 'Counsellor';
+
+  /* The menu shows what this account can actually open. A link to a screen that
+     answers "not your workspace" is worse than no link: it reads as something
+     broken rather than something withheld. */
+  const perms = me.user.perms || [];
+  const allowed = {
+    counsellor: me.user.role !== 'editor',
+    chat: me.user.role !== 'editor',
+    /* The lead book is casework — an editor is on this site to change the
+       website, not to be handed somebody's phone number. The marketing
+       level (an editor with the marketing permission) works the leads:
+       that is the job (3 Nov, owner). */
+    leads: me.user.role !== 'editor' || perms.indexOf('marketing') >= 0,
+    'leads-command': me.user.role !== 'editor' || perms.indexOf('marketing') >= 0,
+    admin: me.user.role === 'admin',
+    /* Patch 263 (owner, 4 Nov): orders on their own line — "someone is
+       paying, we should clearly see it". */
+    finance: me.user.role === 'admin' || perms.indexOf('finance') >= 0,   // patch 309, 313: the administrators', and whoever they gave Finance to
+    'admin#orders': me.user.role === 'admin',
+    'admin#users': me.user.role === 'admin',   // patch 277: the team on its own line
+    /* CNS-07 (5): a counsellor reads the catalogue (read-only). */
+    catalogue: perms.indexOf('catalogue') >= 0 || perms.indexOf('catalogue-view') >= 0,
+    home: perms.indexOf('content') >= 0,
+    'blog-admin': perms.indexOf('content') >= 0,
+    languages: perms.indexOf('content') >= 0,
+    marketing: me.user.role === 'admin' || perms.indexOf('marketing') >= 0,
+  };
+  $$('.p-nav a').forEach(a => {
+    const slug = (a.getAttribute('href') || '').replace('.html', '');
+    if (slug in allowed && !allowed[slug]) a.remove();
+  });
+  $('#staffAv').textContent = me.user.name.trim().slice(0, 1).toUpperCase();
+  $('#staffOut').onclick = async e => {
+    e.preventDefault();
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    location.href = 'login.html';
+  };
+  bell(me);
+  run(me);
+}
+async function bell(me) {
+  const b = $('#bell'), n = $('#bellN'), panel = $('#bellPanel');
+  if (!b) return;
+  /* A website editor has no students and no leads; the endpoint would refuse
+     them and the bell would sit there permanently empty. */
+  if (me.user.role === 'editor') { b.remove(); return; }
+
+  let openNow = false;
+
+  const paint = d => {
+    const c = d.counts || {};
+    const hot = c.now || 0;
+    n.hidden = !c.total;
+    n.textContent = c.total > 99 ? '99+' : c.total;
+    n.className = 'bell-n' + (hot ? '' : ' quiet');
+    b.title = c.total
+      ? c.total + ' thing(s) need doing' + (hot ? ', ' + hot + ' of them late' : '')
+      : 'Nothing is waiting';
+
+    const who = (d.byPerson || []).length
+      ? '<div class="bell-who">' + d.byPerson.map(p =>
+          '<span class="' + (p.now ? 'hot' : '') + '">' + esc(p.name) + ' ' + p.total
+          + (p.now ? ' · ' + p.now + ' late' : '') + '</span>').join('') + '</div>'
+      : '';
+
+    const one = a =>
+          '<button type="button" class="al ' + esc(a.urgency) + '" '
+          + 'data-student="' + esc((a.subject || {}).studentId || '') + '" '
+          + 'data-lead="' + esc((a.subject || {}).leadId || '') + '" data-order="' + esc((a.subject || {}).orderRef || '') + '" data-href="' + esc((a.subject || {}).href || '') + '">'
+          + '<b><i></i>' + esc(a.title) + '</b><span>' + esc(a.detail) + '</span></button>';
+    /* Round 178 (BUG-095): one entry per student — the most urgent alert,
+       and the rest behind "+N more"; the most urgent student first. */
+    const groups = d.groups || (d.alerts || []).map((a, i) => ({ key: 'a' + i, name: '', alerts: [a] }));
+    panel.innerHTML = '<h4>What needs doing</h4>' + who
+      + (groups.map(g => {
+          const rest = (g.alerts || []).slice(1);
+          const label = '+' + rest.length + ' more' + (g.name ? ' for ' + g.name : '');
+          return '<div class="alg" data-alg="' + esc(g.key) + '">' + one(g.alerts[0])
+            + (rest.length
+              ? '<button type="button" class="al-more" data-almore aria-expanded="false" data-label="'
+                + esc(label) + '" style="display:inline-block;margin:-2px 0 9px 33px;padding:3px 11px;'
+                + 'border:1px solid var(--line);border-radius:999px;background:#f0f4f9;cursor:pointer;'
+                + 'font:700 11.8px/1.5 var(--sans);color:var(--navy-800)">' + esc(label) + '</button>'
+                + '<div class="al-rest" hidden style="margin:0 0 6px 20px;padding-left:6px;'
+                + 'border-left:2px solid var(--line)">' + rest.map(one).join('') + '</div>'
+              : '')
+            + '</div>';
+        }).join('')
+        || '<p class="bell-empty"><b>Nothing is waiting.</b><br>No deadline inside six '
+           + 'weeks, nobody waiting on a reply, and every follow-up is on time.</p>');
+  };
+
+  const load = async () => {
+    try { paint(await api('GET', '/api/staff/alerts')); }
+    catch (e) { /* signed out, or not this account's screen */ }
+  };
+
+  b.onclick = () => {
+    openNow = !openNow;
+    panel.hidden = !openNow;
+    b.setAttribute('aria-expanded', String(openNow));
+    if (openNow) load();
+  };
+  document.addEventListener('click', e => {
+    if (!openNow) return;
+    if (e.target.closest('#bellPanel') || e.target.closest('#bell')) return;
+    openNow = false; panel.hidden = true; b.setAttribute('aria-expanded', 'false');
+  });
+  panel.addEventListener('click', e => {
+    const more = e.target.closest('[data-almore]');
+    if (more) {
+      const rest = more.nextElementSibling;
+      const opening = !!(rest && rest.hidden);
+      if (rest) rest.hidden = !opening;
+      more.setAttribute('aria-expanded', String(opening));
+      more.textContent = opening ? 'Show fewer' : more.dataset.label;
+      return;
+    }
+    const a = e.target.closest('.al');
+    if (!a) return;
+    if (a.dataset.href) location.href = a.dataset.href;   /* patch 358: My writing */
+    else if (a.dataset.order) location.href = 'admin.html#orders';
+    else if (a.dataset.lead) location.href = 'leads.html';
+    else if (a.dataset.student) location.href = 'counsellor.html#s' + a.dataset.student;
+  });
+
+  load();
+  /* Every five minutes. A deadline does not move, but a student's message
+     does, and a bell that is only right when the page was loaded is a bell
+     that stops being looked at. */
+  setInterval(load, 300000);
+}
+staffBoot(async me => {
+  const v = new URLSearchParams(location.search).get('v') === 'reviews' ? 'reviews' : 'writing';
+  document.title = (v === 'reviews' ? 'My reviews' : 'My writing') + ' | Glovels';
+  $('#crumb').textContent = v === 'reviews' ? 'Reviews' : 'My writing';
+  if (window.GlvWork) GlvWork.mount(me, v);
+});
+</script>
+<script src="/staff-work.js?v=358"></script>
+<script src="/staff-menu.js?v=358" defer></script>
+<script src="/staff-attend.js?v=331" defer></script>
+</body>
+</html>

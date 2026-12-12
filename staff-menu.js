@@ -189,3 +189,80 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();
+
+/*
+ * Patch 358/359: "My writing" and "Reviews" in every office menu, under
+ * Students (and Partners), for counsellors and administrators — each with a
+ * gold count of what is theirs to do, hidden at zero: the letters that are
+ * the writer's move, and the letters waiting for this person's review.
+ */
+(function () {
+  if (window.__glvLettersNav) return; window.__glvLettersNav = true;
+  var ICON = {
+    writing: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    reviews: '<path d="M12 3l7.5 3v6c0 4.4-3.1 7.9-7.5 9-4.4-1.1-7.5-4.6-7.5-9V6z"/><path d="M9 12.3l2.2 2.2L15.5 10"/>',
+  };
+  function link(stu, after, key, label) {
+    var href = 'letters.html?v=' + key;
+    if (document.querySelector('aside a[href="' + href + '"]')) return document.querySelector('aside a[href="' + href + '"]');
+    var a = stu.cloneNode(true);
+    a.setAttribute('href', href);
+    a.id = key === 'writing' ? 'navWriting' : 'navReviews';
+    a.classList.remove('on'); a.removeAttribute('aria-current'); a.hidden = false;
+    var svg = a.querySelector('svg');
+    if (svg) { svg.removeAttribute('class'); svg.setAttribute('class', 'ico'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.innerHTML = ICON[key]; }
+    [].slice.call(a.querySelectorAll('.glv-pbadge')).forEach(function (x) { x.remove(); });
+    for (var i = a.childNodes.length - 1; i >= 0; i--) {
+      var n = a.childNodes[i];
+      if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = n.textContent.replace(/\S.*$/, label); break; }
+    }
+    var badge = document.createElement('span');
+    badge.className = 'glv-lxbadge'; badge.setAttribute('data-lxcount', key);
+    badge.style.cssText = 'margin-left:auto;background:#e3b23c;color:#14213d;border-radius:999px;min-width:20px;padding:0 6px;font:800 11px/18px system-ui,-apple-system,sans-serif;text-align:center;display:none';
+    a.appendChild(badge);
+    after.parentNode.insertBefore(a, after.nextSibling);
+    var q = new URLSearchParams(location.search);
+    if (/\/letters(\.html)?$/.test(location.pathname) && (q.get('v') || 'writing') === key) {
+      [].forEach.call(document.querySelectorAll('aside a.on'), function (x) { x.classList.remove('on'); });
+      a.classList.add('on'); a.setAttribute('aria-current', 'page');
+    }
+    return a;
+  }
+  function counts() {
+    return fetch('/api/staff/letters/counts', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d) return;
+        [['writing', d.writing], ['reviews', d.reviews]].forEach(function (x) {
+          var b = document.querySelector('[data-lxcount="' + x[0] + '"]'); if (!b) return;
+          b.textContent = x[1] > 99 ? '99+' : String(x[1] || '');
+          b.style.display = x[1] ? 'inline-block' : 'none';
+          b.title = x[0] === 'writing' ? x[1] + ' letter(s) are your move' : x[1] + ' letter(s) waiting for your review';
+        });
+      }).catch(function () { /* no counts */ });
+  }
+  /* The page calls this after every action on it. */
+  window.glvLettersCounts = counts;
+  function add() {
+    var stu = document.querySelector('aside a[href="ops.html#students"]');
+    if (!stu) return;
+    fetch('/api/staff/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+        var u = me && (me.user || me);
+        if (!u || (u.role !== 'admin' && u.role !== 'counsellor')) return;
+        /* After Partners when it is there (it arrives on its own fetch). */
+        var go = function () {
+          var after = document.querySelector('aside a[href="ops.html#partners"]') || stu;
+          var w = link(stu, after, 'writing', 'My writing');
+          link(stu, w, 'reviews', 'Reviews');
+          counts();
+        };
+        go();
+        /* Partners may arrive later and would sit under the new links; move it back above. */
+        setTimeout(function () {
+          var p = document.querySelector('aside a[href="ops.html#partners"]'), w = document.getElementById('navWriting');
+          if (p && w && (p.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_PRECEDING)) w.parentNode.insertBefore(p, w);
+        }, 1500);
+      }).catch(function () { /* no links */ });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
