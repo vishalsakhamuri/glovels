@@ -29,6 +29,16 @@ const COUNTRIES = require('./countries.js');
 /* A staff account made for testing: its name or the part of its email before
    the @ starts with test / qwe / asdf / dummy / demo. Real counsellors are
    never named like that; the testers' throwaway accounts always are. */
+/* Patch 356: a letter_items row with its JSON read. */
+function letterRow(r) {
+  if (!r) return null;
+  let data = {};
+  try { data = JSON.parse(r.data || '{}') || {}; } catch (e) { data = {}; }
+  return { id: Number(r.id), student_id: Number(r.student_id), type: String(r.type), status: String(r.status),
+    writer_id: r.writer_id == null ? null : Number(r.writer_id), reviewer_id: r.reviewer_id == null ? null : Number(r.reviewer_id),
+    data, rev: Number(r.rev || 1), created_at: r.created_at, updated_at: r.updated_at };
+}
+
 function isTestAccount(p) {
   const re = /^(test|qwe|asdf?|dummy|demo)/i;
   return re.test(String(p.name || '').trim()) || re.test(String(p.email || '').split('@')[0]);
@@ -807,6 +817,26 @@ function sqliteDriver(file) {
    "ALTER TABLE documents ADD COLUMN query_at TEXT NOT NULL DEFAULT ''",
    /* Patch 347: "Uploaded by <name>" on a file the office put up. */
    "ALTER TABLE documents ADD COLUMN uploaded_name TEXT NOT NULL DEFAULT ''",
+   /* Patch 356: Letters & CV — one row per SOP, motivation letter, LOR or
+      Academic CV Glovels writes for a student. The columns the lists filter
+      on are columns; the rest (universities, versions, history, comments,
+      the recommender, the due date set by hand) is one JSON document, and
+      `rev` goes up on every change so two people acting at once are told. */
+   `CREATE TABLE IF NOT EXISTS letter_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'tostart',
+      writer_id INTEGER,
+      reviewer_id INTEGER,
+      data TEXT NOT NULL DEFAULT '{}',
+      rev INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+   "CREATE INDEX IF NOT EXISTS idx_letter_items_student ON letter_items(student_id)",
+   "CREATE INDEX IF NOT EXISTS idx_letter_items_writer ON letter_items(writer_id)",
+   "CREATE INDEX IF NOT EXISTS idx_letter_items_reviewer ON letter_items(reviewer_id)",
    `CREATE TABLE IF NOT EXISTS lead_changes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       by_id INTEGER,
@@ -1302,7 +1332,7 @@ function jsonDriver(file) {
   const TABLES = ['students', 'sessions', 'profiles', 'shortlist', 'applications',
     'documents', 'messages', 'saved_scholarships', 'orders', 'enquiries',
     'password_resets', 'programmes', 'countries', 'audit', 'content', 'drafts',
-    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments', 'stage_changes', 'lead_changes',
+    'chats', 'chat_messages', 'posts', 'lead_notes', 'staff_notes', 'hits', 'tasks', 'shortlist_dismissed', 'student_comments', 'stage_changes', 'lead_changes', 'letter_items',
     /* Missing from this list, so on the fallback driver the table was not
        there at all and subscribing a device threw rather than registering
        one. Every table the code touches has to be named here. */
@@ -2198,6 +2228,10 @@ function open(dir) {
       return files.length ? slotStatus(files) : 'none';
     },
     /** Patch 172 (N17-02): take one file out of its slot without deleting it. */
+    /** Patch 356: put a file taken out of its slot back (an undone reopen). */
+    moveDocFileIn: (studentId, docId, key) =>
+      db.run('UPDATE documents SET doc_key = ?, verdict = ? WHERE student_id = ? AND id = ?',
+        String(key), 'ok', Number(studentId), Number(docId)),
     moveDocFileOut: (studentId, docId, key) =>
       db.run('UPDATE documents SET doc_key = ?, verdict = ? WHERE student_id = ? AND id = ?',
         'removed:' + String(key), '', Number(studentId), Number(docId)),
@@ -3793,7 +3827,7 @@ function open(dir) {
 
       ['documents', 'profiles', 'shortlist', 'applications', 'messages',
        'saved_scholarships', 'drafts', 'sessions', 'password_resets',
-       'staff_notes', 'chats', 'tasks', 'application_events', 'student_comments', 'stage_changes']
+       'staff_notes', 'chats', 'tasks', 'application_events', 'student_comments', 'stage_changes', 'letter_items']
         .forEach(t => {
           try { db.run('DELETE FROM ' + t + ' WHERE student_id = ?', sid); }
           catch (e) { /* table without that column, or nothing to remove */ }
@@ -4124,6 +4158,31 @@ function open(dir) {
 
     /* ---- patch 344: the seven stages ---- */
     setStage7: (id, v) => db.run('UPDATE students SET stage7 = ? WHERE id = ?', v == null ? null : JSON.stringify(v), Number(id)),
+    /* Patch 356: Letters & CV items. `data` is parsed on the way out. */
+    lettersFor: sid => db.all('SELECT * FROM letter_items WHERE student_id = ? ORDER BY id asc', Number(sid)).map(letterRow),
+    letterById: id => letterRow(db.one('SELECT * FROM letter_items WHERE id = ?', Number(id))),
+    lettersByWriter: uid => db.all('SELECT * FROM letter_items WHERE writer_id = ? ORDER BY id asc', Number(uid)).map(letterRow),
+    lettersByReviewer: uid => db.all('SELECT * FROM letter_items WHERE reviewer_id = ? ORDER BY id asc', Number(uid)).map(letterRow),
+    allLetters: () => db.all('SELECT * FROM letter_items WHERE id > ? ORDER BY id asc', 0).map(letterRow),
+    addLetter(o) {
+      const at = now();
+      db.run(`INSERT INTO letter_items (student_id, type, status, writer_id, reviewer_id, data, rev, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        Number(o.studentId), String(o.type), String(o.status || 'tostart'),
+        o.writerId ? Number(o.writerId) : null, o.reviewerId ? Number(o.reviewerId) : null,
+        JSON.stringify(o.data || {}), 1, at, at);
+      return letterRow(db.one('SELECT * FROM letter_items WHERE student_id = ? ORDER BY id desc LIMIT 1', Number(o.studentId)));
+    },
+    /** Write an item back; refused (false) if somebody changed it since `rev`. */
+    saveLetter(it, rev) {
+      const cur = db.one('SELECT rev FROM letter_items WHERE id = ?', Number(it.id));
+      if (!cur || Number(cur.rev) !== Number(rev)) return false;
+      db.run('UPDATE letter_items SET status = ?, writer_id = ?, reviewer_id = ?, data = ?, rev = ?, updated_at = ? WHERE id = ?',
+        String(it.status), it.writer_id ? Number(it.writer_id) : null, it.reviewer_id ? Number(it.reviewer_id) : null,
+        JSON.stringify(it.data || {}), Number(rev) + 1, now(), Number(it.id));
+      return true;
+    },
+    deleteLetter: id => db.run('DELETE FROM letter_items WHERE id = ?', Number(id)),
     stageChanges: sid => db.all('SELECT * FROM stage_changes WHERE student_id = ? ORDER BY id desc', Number(sid)),
     /* Patch 355: when each student's file last changed hands — any stage,
        status, counsellor or comment-edit entry — in one query for the list. */

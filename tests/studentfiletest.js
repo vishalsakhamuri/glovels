@@ -283,7 +283,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await sleep(1200);
     const vis = await p.evaluate(() => { void 0; const h = document.getElementById('sfh-money').getBoundingClientRect(), d = document.getElementById('sfDeck').getBoundingClientRect(); return { h: h.top, d: d.bottom }; });
     check('NV-07: Orders & money scrolls in with its heading under the pinned deck', vis.h >= vis.d - 1 && vis.h < 1000 - 40, J(vis));
-    check('NV-08: the gold underline is on Orders & money', (await p.$eval('#sfLinks .on', e => e.dataset.sfgo).catch(() => '')) === 'money');
+    { const on8 = await p.$eval('#sfLinks .on', e => e.dataset.sfgo).catch(() => ''); check('NV-08: the gold underline is on Orders & money', on8 === 'money', on8); }
     await p.click('[data-sfgo="docs"]');
     await sleep(1200);
     const vd = await p.evaluate(() => { const h = document.getElementById('sfh-docs').getBoundingClientRect(), d = document.getElementById('sfDeck').getBoundingClientRect(); return { h: h.top, d: d.bottom }; });

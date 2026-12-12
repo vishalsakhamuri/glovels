@@ -121,6 +121,21 @@ const FIELDS = [
     'three year degree accepted', '3-year degree accepted', '3 year bachelor accepted'],
     type: 'yesmaybe', label: '3-year (180 ECTS) degree accepted',
     note: 'yes, no or maybe — for a programme that asks more than 180 ECTS. Blank if not stated.' },
+  /* Patch 356: what a course asks the student to send, so a university put
+     on a shortlist adds the letters it needs under Letters & CV. Not
+     requirements of the student — nothing filters or scores on them. */
+  { key: 'sopNeeded', col: 'sop needed', aliases: ['sop required', 'statement of purpose needed'],
+    type: 'yesno', label: 'SOP needed',
+    note: 'Does the application ask for a Statement of Purpose? Blank if not stated.' },
+  { key: 'mlNeeded', col: 'motivation letter needed', aliases: ['ml needed', 'motivation letter required'],
+    type: 'yesno', label: 'Motivation letter needed',
+    note: 'Does the application ask for a motivation letter? Blank if not stated.' },
+  { key: 'lorCount', col: 'number of lors', aliases: ['lor count', 'lors needed', 'number of lor'],
+    type: 'int', lo: 0, hi: 3, label: 'Number of LORs',
+    note: '0 to 3. Blank if not stated.' },
+  { key: 'wordLimit', col: 'sop word limit', aliases: ['sop word count limit'],
+    type: 'int', lo: 100, hi: 5000, label: 'SOP or letter word limit',
+    note: 'The word limit for the SOP or motivation letter, if the university sets one.' },
 ];
 
 const BY_KEY = new Map(FIELDS.map(f => [f.key, f]));

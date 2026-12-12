@@ -1,0 +1,615 @@
+'use strict';
+/*
+ * Patch 356: the routes behind Letters & CV (server/letters.js holds the rules).
+ *
+ *   GET  /api/staff/student/:id/items          the student's items, missing rows, counts
+ *   POST /api/staff/student/:id/items          add an item
+ *   PUT  /api/staff/items/:id                  writer, reviewer, recommender, due date
+ *   POST /api/staff/items/:id/versions         upload (multipart; checked again here)
+ *   POST /api/staff/items/:id/move             { to, note?, via?, version? } — every rule of section 3
+ *   POST /api/staff/items/:id/approve          { version } — the reviewer's approval of the latest version
+ *   POST /api/staff/items/:id/send-back        { note } (required)
+ *   POST /api/staff/items/:id/comments         { body }
+ *   POST /api/staff/items/:id/undo             { token } — within a few minutes, if nothing changed since
+ *   GET  /api/staff/items/:id/file/:n?t=       one version (or "signed"), staff only, signed short-lived link
+ *   GET/PUT /api/staff/letters/settings        the organisation's default reviewer (admins set it)
+ *
+ * Every write takes an optional `rev`; a write against an older rev is
+ * answered 409 with the item as it is now, so the screen refreshes the row.
+ * Every change writes history (who, when, what, from, to); nothing edits it.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const L = require('./letters');
+const DAYS = require('./days');
+
+const SETTINGS_KEY = 'lettersSettings';
+const LINK_TTL = 15 * 60 * 1000;
+const UNDO_TTL = 10 * 60 * 1000;
+const SECRET = crypto.randomBytes(32);
+
+module.exports = function mountLetters(ctx) {
+  const { route, caseworkOnly, json, readJson, readBody, parseMultipart, db, uploadDir, disposition, MATCHES, UNIS } = ctx;
+
+  /* ------------------------------------------------------------ helpers */
+  const staffName = id => { if (!id) return ''; const p = db.studentById(Number(id)); return p ? String(p.name || '') : ''; };
+  const isStaff = p => !!p && ['counsellor', 'admin'].includes(p.role) && (p.status || 'active') === 'active';
+  /* Who can write or review: the office's active counsellors and
+     administrators — never a test account the testers made. */
+  const pool = () => db.caseworkers().filter(c => (c.status || 'active') === 'active' && !/^(test|qwe|asdf?|dummy|demo)/i.test(String(c.name || '').trim()))
+    .map(c => ({ id: Number(c.id), name: String(c.name || ''), role: c.role }));
+  const settings = () => { let v = null; try { v = db.content(SETTINGS_KEY); } catch (e) { v = null; } return v && typeof v === 'object' ? v : {}; };
+  const defaultReviewerId = () => { const id = Number(settings().defaultReviewerId || 0); return id && isStaff(db.studentById(id)) ? id : 0; };
+
+  /* A university's next application deadline, YYYY-MM-DD, from the
+     catalogue (the same reading as the shortlist's "closes" line). */
+  const progCache = new Map();
+  const progOf = pid => {
+    const k = String(pid);
+    const hit = progCache.get(k);
+    if (hit && Date.now() - hit.at < 30000) return hit.p;
+    let p = null;
+    try { const r = db.programme(k); p = r ? UNIS.fromRow(r) : null; } catch (e) { p = null; }
+    progCache.set(k, { at: Date.now(), p });
+    return p;
+  };
+  const ymd = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+  const deadlineOf = pid => { const p = progOf(pid); if (!p) return ''; try { return ymd(MATCHES.deadlineInfo(p).next); } catch (e) { return ''; } };
+  const asksOf = p => {
+    const r = (p && p.reqs) || {};
+    return { sop: r.sopNeeded === true, ml: r.mlNeeded === true, lors: Math.max(0, Math.min(3, Number(r.lorCount) || 0)), words: Number(r.wordLimit) || 0 };
+  };
+  /* The office's list (not the universities the student marked themselves). */
+  const officeList = sid => db.getShortlist(sid).filter(r => !['student', 'held'].includes(String(r.added_by || '')));
+  const uniView = pid => {
+    const p = progOf(pid);
+    return { progId: String(pid), university: p ? String(p.university || p.name || '') : 'A university no longer in the catalogue',
+      program: p ? String(p.program || '') : '', deadline: deadlineOf(pid), asks: asksOf(p) };
+  };
+
+  /* -------------------------------------------------- signed file links */
+  const sign = (itemId, n, exp) => crypto.createHmac('sha256', SECRET).update(itemId + ':' + n + ':' + exp).digest('base64url').slice(0, 32);
+  const signedOf = (id, n) => { const exp = Date.now() + LINK_TTL; return '/api/staff/items/' + id + '/file/' + n + '?e=' + exp + '&t=' + sign(id, n, exp); };
+  /* The screens link to /open/, which checks the session and who may see the
+     item, then hands out a freshly signed link that lasts 15 minutes — so a
+     file left open all afternoon still opens, and a copied link is no use to
+     anyone who is not signed in and allowed to see it. */
+  const linkOf = (it, n) => '/api/staff/items/' + it.id + '/open/' + n;
+
+  /* ------------------------------------------------------- the item view */
+  const day = iso => String(iso || '').slice(0, 10);
+  function view(s, st, it, today) {
+    const names = { writer: staffName(it.writer_id), reviewer: staffName(it.reviewer_id) };
+    const C = L.can(s, st, it);
+    const due = L.dueOf(it, deadlineOf, today);
+    const vs = (it.data.versions || []).slice().reverse().map(v => ({
+      n: v.n, file: v.file, at: v.at, by: v.by, sentAt: v.sentAt || '', approvedBy: v.approvedBy || '', approvedAt: v.approvedAt || '',
+      url: linkOf(it, v.n),
+    }));
+    const lt = L.latest(it);
+    const sg = it.data.signed || null;
+    return {
+      id: it.id, code: L.code(it), studentId: it.student_id, type: it.type, tag: L.TYPES[it.type].tag,
+      name: L.nameOf(it), said: L.itemSaid(it), recommender: it.data.recommender || '',
+      unis: (it.data.unis || []).map(uniView),
+      writer: it.writer_id ? { id: it.writer_id, name: names.writer } : null,
+      reviewer: it.reviewer_id ? { id: it.reviewer_id, name: names.reviewer } : null,
+      status: it.status, statusLabel: L.ST[it.status].label,
+      next: L.nextOf(it, names, today),
+      buttons: L.buttonsOf(it, names, C),
+      upload: C.upload ? L.uploadLabel(it) : '', uploadNext: L.uploadIsNext(it),
+      needsNew: L.needsNew(it),
+      latest: lt ? { n: lt.n, file: lt.file, at: lt.at, url: linkOf(it, lt.n), approved: !!lt.approvedAt, sent: !!lt.sentAt } : null,
+      signed: sg ? { file: sg.file, at: sg.at, by: sg.by, url: linkOf(it, 'signed') } : null,
+      lastApproved: (() => { const a = L.lastApproved(it); return a ? { n: a.n, by: a.approvedBy, at: a.approvedAt } : null; })(),
+      versions: vs, rounds: Number(it.data.rounds || 0),
+      due, dueOverride: it.data.dueOverride || '',
+      sentBack: it.data.sentBack || null, studentAsked: it.data.studentAsked || null,
+      sharedAt: it.data.sharedAt || '', finalAt: it.data.finalAt || '',
+      history: (it.data.history || []).slice().reverse(),
+      comments: (it.data.comments || []).slice().reverse(),
+      createdFrom: it.data.createdFrom || 'hand',
+      can: { manage: C.manage, upload: C.upload, send: C.send, approve: C.approve, answer: C.answer, reopen: C.reopen, comment: C.comment },
+      rev: it.rev,
+    };
+  }
+
+  /* Whether this person may see one item: the student's file is theirs to
+     open, or they write or review it. */
+  const seesItem = (s, it) => db.canSee(s, it.student_id) || Number(it.writer_id) === Number(s.id) || Number(it.reviewer_id) === Number(s.id);
+
+  /** Everything Letters & CV draws for one student. Also carried on the file (GET /api/staff/student/:id). */
+  function fileView(s, st, opts) {
+    const today = DAYS.istDay(Date.now());
+    const all = db.lettersFor(st.id);
+    const full = db.canSee(s, st.id);
+    const mine = full ? all : all.filter(it => Number(it.writer_id) === Number(s.id) || Number(it.reviewer_id) === Number(s.id));
+    /* Someone who only writes or reviews here sees their own items, and the
+       counts of those — not the student's shortlist or the rest. */
+    const list = full ? officeList(st.id) : [];
+    const asks = list.map(r => Object.assign({ progId: String(r.prog_id) }, asksOf(progOf(r.prog_id))));
+    const missing = (full ? L.missingOf(asks, all) : []).map(m => ({ type: m.type, tag: L.TYPES[m.type].tag, name: L.TYPES[m.type].name, unis: m.unis.map(uniView) }));
+    const counts = L.countsOf(mine, missing, deadlineOf, today);
+    const manage = s.role === 'admin' || (!!st.counsellor_id && Number(st.counsellor_id) === Number(s.id));
+    const dr = defaultReviewerId();
+    const out = {
+      items: L.order(mine, deadlineOf, today).map(it => view(s, st, it, today)),
+      missing, counts,
+      /* The Documents rows an open item is preparing (section 6). */
+      preparing: full ? ['sop', 'lor', 'cv'].filter(k => all.some(it => it.type === k && it.status !== 'final')) : [],
+      canAdd: manage,
+      unis: list.map(r => uniView(r.prog_id)),
+      fromShortlist: manage && list.length > 0 && all.length === 0,
+      counsellor: st.counsellor_id ? { id: Number(st.counsellor_id), name: staffName(st.counsellor_id) } : null,
+      defaultReviewer: dr ? { id: dr, name: staffName(dr) } : null,
+      today,
+    };
+    if (!opts || !opts.lite) out.staff = pool();
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- undo */
+  const UNDO = new Map();
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function remember(before, after, extra) {
+    const token = crypto.randomBytes(9).toString('base64url');
+    const t = Date.now();
+    for (const [k, v] of UNDO) if (t - v.at > UNDO_TTL) UNDO.delete(k);
+    UNDO.set(token, Object.assign({ at: t, itemId: after.id, studentId: after.student_id, before: before ? clone(before) : null, afterRev: after.rev }, extra || {}));
+    return token;
+  }
+
+  /* ------------------------------------------------- filing in Documents */
+  /*
+   * "A final SOP, LOR or CV is filed under Documents automatically." The
+   * approved version (a LOR's signed copy, when there is one) goes on the
+   * matching Documents row, verified, "From Glovels · Letters & CV". Reopening
+   * takes it out again (kept, as every removed file is). Idempotent: it looks
+   * at where the item stands and puts Documents in step.
+   */
+  /* Returns true when it changed it.data (a new docId). `restore` is Undo:
+     the copy an undone reopen took out goes back, rather than a new one. */
+  function syncFiling(it, restore) {
+    const slot = L.TYPES[it.type].slot;
+    if (!slot) return false;
+    const sid = it.student_id;
+    const want = it.status === 'final';
+    const doc = it.data.docId ? db.docById(sid, it.data.docId) : null;
+    const filed = !!doc && String(doc.doc_key) === slot;
+    if (want && !filed) {
+      if (restore && doc && String(doc.doc_key) === 'removed:' + slot) {
+        db.moveDocFileIn(sid, doc.id, slot);
+        return false;
+      }
+      const src = it.data.signed || L.lastApproved(it) || L.latest(it);
+      if (!src || !src.stored) return false;
+      const from = path.join(uploadDir, String(sid), 'letters', src.stored);
+      if (!fs.existsSync(from)) return false;
+      const dir = path.join(uploadDir, String(sid));
+      const ext = (path.extname(src.file || '') || '').slice(0, 10).replace(/[^.a-z0-9]/gi, '');
+      const stored = slot + '-letters-' + it.id + '-' + Date.now() + ext;
+      fs.copyFileSync(from, path.join(dir, stored));
+      const bytes = fs.statSync(path.join(dir, stored)).size;
+      db.addDocument(sid, slot, src.file || (slot + ext), stored, bytes, 'staff');
+      const rec = db.docsInKey(sid, slot).find(d => String(d.stored_name) === stored);
+      if (rec) {
+        db.setFileState(sid, rec.id, 'ok');
+        db.setFileUploader(sid, rec.id, 'Glovels · Letters & CV');
+        it.data.docId = Number(rec.id);
+        return true;
+      }
+    } else if (!want && filed) {
+      db.moveDocFileOut(sid, doc.id, slot);
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------- history */
+  const hist = (it, s, what, extra) => {
+    const h = it.data.history || (it.data.history = []);
+    const id = (h.length ? Math.max(...h.map(x => Number(x.id) || 0)) : 0) + 1;
+    h.push(Object.assign({ id, at: new Date().toISOString(), by: String(s.name || ''), byId: Number(s.id), what }, extra || {}));
+  };
+
+  /* ------------------------------------------------------- the reading */
+  const loadItem = (res, s, id) => {
+    const it = db.letterById(id);
+    if (!it) { json(res, 404, { error: 'No such letter or CV.' }); return null; }
+    if (!seesItem(s, it)) { json(res, 403, { error: 'That student’s letters are not part of your access.' }); return null; }
+    const st = db.studentById(it.student_id);
+    if (!st || st.role !== 'student') { json(res, 404, { error: 'No such student' }); return null; }
+    return { it, st };
+  };
+  /* The second of two people acting at once is told, with the row as it is now. */
+  const stale = (res, s, st, it, b) => {
+    if (b && b.rev != null && Number(b.rev) !== Number(it.rev)) {
+      json(res, 409, { error: 'Someone else changed this a moment ago — it is shown as it is now.', conflict: true, item: view(s, st, it) });
+      return true;
+    }
+    return false;
+  };
+  /* Save, or 409 if somebody saved first; then the answer every write gives. */
+  function commit(res, s, st, it, before, message, extra) {
+    const rev = before.rev;
+    if (!db.saveLetter(it, rev)) {
+      /* Nothing else has been touched yet; a file this request wrote goes. */
+      ((extra && extra.files) || []).forEach(f => { try { fs.unlinkSync(f); } catch (e) { /* gone */ } });
+      const now = db.letterById(it.id);
+      json(res, 409, { error: 'Someone else changed this a moment ago — it is shown as it is now.', conflict: true, item: now ? view(s, st, now) : null });
+      return true;
+    }
+    /* Documents moves only once the change itself is saved. */
+    let after = db.letterById(it.id);
+    if (syncFiling(after)) { db.saveLetter(after, after.rev); after = db.letterById(it.id); }
+    const undo = remember(before, after, extra);
+    try { db.log(s.name, 'letters: ' + (message || 'changed'), st.name + ' · ' + L.itemSaid(after) + ' (' + L.code(after) + ')'); } catch (e) { /* the change stands */ }
+    try { if (ctx.live) ctx.live.toStaff && ctx.live.toStaff('letters', { studentId: st.id }); } catch (e) { /* not fatal */ }
+    json(res, 200, { ok: true, message, undo, item: view(s, st, after), letters: fileView(s, st, { lite: true }) });
+    return true;
+  }
+
+  /* ------------------------------------------------------- GET the list */
+  route('GET', /^\/api\/staff\/student\/(\d+)\/items$/, caseworkOnly(async (req, res, s, m) => {
+    const sid = Number(m[1]);
+    const st = db.studentById(sid);
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student' });
+    const mineAny = db.lettersFor(sid).some(it => Number(it.writer_id) === Number(s.id) || Number(it.reviewer_id) === Number(s.id));
+    if (!db.canSee(s, sid) && !mineAny) return json(res, 403, { error: 'That student is not assigned to you' });
+    return json(res, 200, fileView(s, st));
+  }));
+
+  /* ----------------------------------------------------------- add one */
+  const pickReviewer = (writerId, st, wanted) => {
+    const w = Number(writerId || 0);
+    if (wanted !== undefined) return Number(wanted || 0);
+    const dr = defaultReviewerId();
+    if (dr && dr !== w) return dr;
+    const c = Number(st.counsellor_id || 0);
+    if (c && c !== w && isStaff(db.studentById(c))) return c;
+    return 0;
+  };
+  const validStaff = id => !id || pool().some(p => p.id === Number(id));
+
+  route('POST', /^\/api\/staff\/student\/(\d+)\/items$/, caseworkOnly(async (req, res, s, m) => {
+    const sid = Number(m[1]);
+    const st = db.studentById(sid);
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student' });
+    if (!L.can(s, st, null).manage) return json(res, 403, { error: 'Only the student’s counsellor or an admin adds a letter or CV.' });
+    const b = await readJson(req);
+    const type = String(b.type || '');
+    if (!L.TYPES[type]) return json(res, 422, { error: 'Choose what it is: SOP, motivation letter, LOR or Academic CV.' });
+    const all = db.lettersFor(sid);
+    if (type === 'cv' && all.some(it => it.type === 'cv'))
+      return json(res, 422, { error: 'This student already has an Academic CV here. One CV is used for every application.' });
+    const recommender = type === 'lor' ? L.oneLine(b.recommender, L.RECOMMENDER_MAX) : '';
+    if (type === 'lor' && !recommender && !b.allowNoRecommender) return json(res, 422, { error: 'Name the recommender, so two LORs can be told apart.', field: 'recommender' });
+    const listed = new Set(officeList(sid).map(r => String(r.prog_id)));
+    const unis = (Array.isArray(b.unis) ? b.unis : []).map(String).filter((x, i, a) => listed.has(x) && a.indexOf(x) === i);
+    const writerId = b.writerId === undefined ? Number(st.counsellor_id || 0) : Number(b.writerId || 0);
+    if (!validStaff(writerId)) return json(res, 422, { error: 'Choose someone on the staff to write it.' });
+    const reviewerId = pickReviewer(writerId, st, b.reviewerId);
+    if (!validStaff(reviewerId)) return json(res, 422, { error: 'Choose someone on the staff to review it.' });
+    if (reviewerId && writerId && reviewerId === writerId) return json(res, 422, { error: 'The reviewer cannot be the person writing it' });
+    const created = db.addLetter({ studentId: sid, type, writerId, reviewerId,
+      data: { unis, recommender, rounds: 0, createdFrom: b.from === 'shortlist' ? 'shortlist' : 'hand', versions: [], history: [], comments: [] } });
+    const it = clone(created);
+    hist(it, s, 'Added' + (writerId ? ' · assigned to ' + staffName(writerId) : ' · unassigned') + (reviewerId ? ' · reviewer ' + staffName(reviewerId) : ''));
+    db.saveLetter(it, created.rev);
+    const after = db.letterById(it.id);
+    const undo = remember(null, after);
+    try { db.log(s.name, 'letters: added', st.name + ' · ' + L.itemSaid(after) + ' (' + L.code(after) + ')'); } catch (e) { /* stands */ }
+    return json(res, 200, { ok: true, message: L.itemSaid(after) + ' added', undo, item: view(s, st, after), letters: fileView(s, st, { lite: true }) });
+  }));
+
+  /* ----------------------------------- writer, reviewer, recommender, due */
+  route('PUT', /^\/api\/staff\/items\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const { st } = got; const before = got.it; const it = clone(before);
+    if (stale(res, s, st, before, b)) return true;
+    const C = L.can(s, st, before);
+    const said = [];
+    const touches = ['writerId', 'reviewerId', 'recommender', 'dueOverride', 'unis'].filter(k => b[k] !== undefined);
+    if (!touches.length) return json(res, 422, { error: 'Nothing to change.' });
+    if (!C.manage) return json(res, 403, { error: 'Only the student’s counsellor or an admin changes this.' });
+    if (it.status === 'final' && (b.writerId !== undefined || b.reviewerId !== undefined)) return json(res, 422, { error: 'This is final. Reopen it to change who writes or reviews it.' });
+    if (b.writerId !== undefined) {
+      const w = Number(b.writerId || 0);
+      if (!validStaff(w)) return json(res, 422, { error: 'Choose someone on the staff to write it.' });
+      if (w !== Number(it.writer_id || 0)) {
+        const was = staffName(it.writer_id);
+        it.writer_id = w || null;
+        hist(it, s, w ? 'Assigned to ' + staffName(w) : 'Unassigned', { from: was, to: staffName(w) });
+        said.push(w ? 'Assigned to ' + staffName(w) : 'Unassigned');
+        /* The reviewer cannot be the writer: the writer moving onto the
+           reviewer's seat hands the review to the default reviewer, or to
+           the counsellor if the writer is the default reviewer. */
+        if (w && Number(it.reviewer_id || 0) === w && b.reviewerId === undefined) {
+          const nr = pickReviewer(w, st);
+          it.reviewer_id = nr || null;
+          hist(it, s, nr ? 'Reviewer changed to ' + staffName(nr) : 'Reviewer cleared', { from: staffName(w), to: staffName(nr), note: 'The reviewer cannot be the person writing it' });
+          said.push(nr ? 'the reviewer is now ' + staffName(nr) + ', as the writer cannot review their own work' : 'choose a reviewer, as the writer cannot review their own work');
+        }
+      }
+    }
+    if (b.reviewerId !== undefined) {
+      const r = Number(b.reviewerId || 0);
+      if (!validStaff(r)) return json(res, 422, { error: 'Choose someone on the staff to review it.' });
+      if (r && r === Number(it.writer_id || 0)) return json(res, 422, { error: 'The reviewer cannot be the person writing it' });
+      if (r !== Number(it.reviewer_id || 0)) {
+        const was = staffName(it.reviewer_id);
+        it.reviewer_id = r || null;
+        hist(it, s, r ? 'Reviewer changed to ' + staffName(r) : 'Reviewer cleared', { from: was, to: staffName(r) });
+        said.push(r ? 'Reviewer: ' + staffName(r) : 'Reviewer cleared');
+      }
+    }
+    if (b.recommender !== undefined) {
+      if (it.type !== 'lor') return json(res, 422, { error: 'Only a LOR has a recommender.' });
+      const r = L.oneLine(b.recommender, L.RECOMMENDER_MAX);
+      if (!r) return json(res, 422, { error: 'Name the recommender, so two LORs can be told apart.', field: 'recommender' });
+      if (r !== it.data.recommender) {
+        hist(it, s, 'Recommender set to ' + r, { from: it.data.recommender || '', to: r });
+        it.data.recommender = r; said.push('Recommender: ' + r);
+      }
+    }
+    if (b.dueOverride !== undefined) {
+      const d = String(b.dueOverride || '');
+      if (d && !L.isDay(d)) return json(res, 422, { error: 'Give the date as a day.' });
+      if (d !== String(it.data.dueOverride || '')) {
+        it.data.dueOverride = d;
+        hist(it, s, d ? 'Due date set by hand to ' + d : 'Due date back to 10 days before the deadline', { from: before.data.dueOverride || '', to: d });
+        said.push(d ? 'Due date set by hand' : 'Due date back to automatic');
+      }
+    }
+    if (b.unis !== undefined) {
+      const listed = new Set(officeList(st.id).map(r => String(r.prog_id)));
+      const unis = (Array.isArray(b.unis) ? b.unis : []).map(String).filter((x, i, a) => listed.has(x) && a.indexOf(x) === i);
+      if (unis.join() !== (it.data.unis || []).join()) {
+        it.data.unis = unis;
+        hist(it, s, 'Universities changed', { to: unis.map(p => uniView(p).university).join(', ') });
+        said.push('Universities updated');
+      }
+    }
+    if (!said.length) return json(res, 200, { ok: true, message: 'Nothing changed', item: view(s, st, before), letters: fileView(s, st, { lite: true }) });
+    const msg = said.join(' · ');
+    return commit(res, s, st, it, before, msg.charAt(0).toUpperCase() + msg.slice(1));
+  }));
+
+  /* ---------------------------------------------------------------- upload */
+  route('POST', /^\/api\/staff\/items\/(\d+)\/versions$/, caseworkOnly(async (req, res, s, m) => {
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const { st } = got; let before = got.it;
+    let plan = L.planUpload(s, st, before);
+    if (!plan.ok) { try { req.resume(); } catch (e) {} return json(res, plan.status, { error: plan.error }); }
+    const ct = req.headers['content-type'] || '';
+    const bm = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(ct);
+    if (!bm) return json(res, 400, { error: 'Expected a file upload' });
+    let raw;
+    try { raw = await readBody(req, 25 * 1024 * 1024); } catch (e) { return json(res, 413, { error: 'The file is over 10 MB' }); }
+    const parsed = parseMultipart(raw, (bm[1] || bm[2]).trim());
+    const f = parsed.file;
+    if (!f || !f.data || !f.data.length) return json(res, 400, { error: 'No file arrived. Try again.' });
+    const bad = L.fileProblem(f.filename, f.data);
+    if (bad) return json(res, bad.status, { error: bad.error });
+    /* The item as it is now the file has arrived (an upload takes a while). */
+    before = db.letterById(before.id);
+    if (!before) return json(res, 404, { error: 'No such letter or CV.' });
+    plan = L.planUpload(s, st, before);
+    if (!plan.ok) return json(res, plan.status, { error: plan.error });
+    const it = clone(before);
+    if (parsed.fields && parsed.fields.rev != null && String(parsed.fields.rev) !== '' && Number(parsed.fields.rev) !== Number(before.rev))
+      return stale(res, s, st, before, { rev: parsed.fields.rev }) && true;
+    const dir = path.join(uploadDir, String(st.id), 'letters');
+    fs.mkdirSync(dir, { recursive: true });
+    const ext = '.' + String(f.filename).toLowerCase().split('.').pop();
+    const stored = 'item-' + it.id + '-' + (plan.signed ? 'signed' : 'v' + plan.n) + '-' + Date.now() + ext;
+    fs.writeFileSync(path.join(dir, stored), f.data);
+    const file = L.oneLine(f.filename, 160) || ('upload' + ext);
+    const at = new Date().toISOString();
+    const rv = staffName(it.reviewer_id);
+    if (plan.signed) {
+      it.data.signed = { file, stored, bytes: f.data.length, by: String(s.name || ''), byId: Number(s.id), at };
+      it.status = 'final'; it.data.finalAt = at;
+      hist(it, s, 'Signed copy uploaded · ' + file, { from: L.ST.recommender.label, to: L.ST.final.label });
+    } else {
+      const v = { n: plan.n, file, stored, bytes: f.data.length, by: String(s.name || ''), byId: Number(s.id), at };
+      if (plan.inReview) v.sentAt = at;
+      (it.data.versions || (it.data.versions = [])).push(v);
+      hist(it, s, 'Version ' + plan.n + ' uploaded · ' + file, plan.to !== it.status ? { from: L.ST[it.status].label, to: L.ST[plan.to].label } : {});
+      it.status = plan.to;
+    }
+    return commit(res, s, st, it, before, plan.say(rv), { files: [path.join(dir, stored)] });
+  }));
+
+  /* ------------------------------------------------------------- moves */
+  function doMove(res, s, st, before, b) {
+    const it = clone(before);
+    const names = { reviewer: staffName(it.reviewer_id), writer: staffName(it.writer_id) };
+    const to = String(b.to || '');
+    const plan = L.planMove(s, st, before, to, { note: b.note, via: b.via, version: b.version, names });
+    if (!plan.ok) {
+      if (plan.status === 409) return json(res, 409, { error: plan.error, conflict: true, item: view(s, st, before) });
+      return json(res, plan.status, { error: plan.error });
+    }
+    const at = new Date().toISOString();
+    const from = L.ST[it.status].label;
+    const v = L.latest(it);
+    const via = L.VIA_SAID[b.via] || '';
+    let msg = '';
+    const mv = (what, extra) => hist(it, s, what, Object.assign({ from, to: L.ST[to].label }, extra || {}));
+    switch (plan.action) {
+      case 'draft': mv('Marked as drafting'); msg = 'Marked as drafting'; break;
+      case 'send':
+        v.sentAt = at; it.data.needNewAfter = 0;
+        mv('Sent to ' + names.reviewer + ' for review · version ' + v.n);
+        msg = 'Version ' + v.n + ' sent to ' + names.reviewer + ' for review'; break;
+      case 'approve':
+        v.approvedBy = String(s.name || ''); v.approvedById = Number(s.id); v.approvedAt = at;
+        if (!v.sentAt) v.sentAt = at;
+        it.data.sharedAt = at; it.data.sentBack = null;
+        mv('Approved version ' + v.n + ' · sent to the student');
+        msg = 'Version ' + v.n + ' approved · with the student'; break;
+      case 'sendback': {
+        const note = L.clean(b.note, L.SEND_BACK_MAX);
+        it.data.needNewAfter = v ? v.n : 0;
+        it.data.sentBack = { by: String(s.name || ''), byId: Number(s.id), at, note, v: v ? v.n : 0 };
+        (it.data.comments || (it.data.comments = [])).push({ id: Date.now(), at, by: String(s.name || ''), byId: Number(s.id), body: note, kind: 'sendback' });
+        mv('Sent back to ' + (names.writer || 'the writer'), { note });
+        msg = 'Sent back to ' + (names.writer || 'the writer'); break;
+      }
+      case 'asked': {
+        const note = L.clean(b.note, L.ASK_MAX);
+        it.data.rounds = Number(it.data.rounds || 0) + 1;
+        it.data.needNewAfter = v ? v.n : 0;
+        it.data.studentAsked = { note, via: b.via, by: String(s.name || ''), at };
+        mv('Student asked for changes, ' + via + ', recorded by ' + s.name, { note });
+        msg = 'Student asked for changes · back to Revising'; break;
+      }
+      case 'approved':
+        it.data.finalAt = at;
+        mv('Student approved, ' + via + ', recorded by ' + s.name);
+        msg = 'Student approved · Final' + (L.TYPES[it.type].slot ? ' · filed under Documents' : ''); break;
+      case 'torecommender':
+        it.data.recommenderAt = at;
+        mv('Student approved, ' + via + ', recorded by ' + s.name + ' · sent to ' + it.data.recommender);
+        msg = 'Student approved · with the recommender to sign'; break;
+      case 'signed':
+        it.data.finalAt = at;
+        mv('Signed copy received · Final');
+        msg = 'Signed copy received · Final · filed under Documents'; break;
+      case 'reopen':
+        it.data.finalAt = '';
+        /* A LOR's signed copy belongs to the round that ended; the next
+           round needs its own. */
+        if (it.data.signed) { (it.data.earlierSigned || (it.data.earlierSigned = [])).push(it.data.signed); it.data.signed = null; }
+        mv('Reopened');
+        msg = 'Reopened · Revising' + (L.TYPES[it.type].slot ? ' · its file has left Documents' : ''); break;
+    }
+    it.status = to;
+    return commit(res, s, st, it, before, msg);
+  }
+  route('POST', /^\/api\/staff\/items\/(\d+)\/move$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    if (stale(res, s, got.st, got.it, b)) return true;
+    return doMove(res, s, got.st, got.it, b);
+  }));
+  route('POST', /^\/api\/staff\/items\/(\d+)\/approve$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const C0 = L.can(s, got.st, got.it);
+    if (!C0.approve) return json(res, 403, { error: C0.roles.writer || C0.ownUpload ? 'You cannot approve your own work. The reviewer cannot be the writer.' : 'Only the reviewer or an admin approves it.' });
+    if (got.it.status !== 'review') {
+      const lt = L.latest(got.it);
+      return json(res, 409, { error: got.it.status === 'student' && lt && lt.approvedAt ? 'This version was already approved.' : 'It is not waiting for review any more.', conflict: true, item: view(s, got.st, got.it) });
+    }
+    return doMove(res, s, got.st, got.it, { to: 'student', version: b.version });
+  }));
+  route('POST', /^\/api\/staff\/items\/(\d+)\/send-back$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const C0 = L.can(s, got.st, got.it);
+    if (!C0.approve) return json(res, 403, { error: C0.roles.writer || C0.ownUpload ? 'You cannot review your own work.' : 'Only the reviewer or an admin sends it back.' });
+    if (got.it.status !== 'review') return json(res, 409, { error: 'It is not waiting for review any more.', conflict: true, item: view(s, got.st, got.it) });
+    if (b.version != null && L.latest(got.it) && Number(b.version) !== Number(L.latest(got.it).n))
+      return json(res, 409, { error: 'A newer version arrived while you were reading.', conflict: true, item: view(s, got.st, got.it) });
+    return doMove(res, s, got.st, got.it, { to: 'drafting', note: b.note, version: b.version });
+  }));
+
+  /* ------------------------------------------------------------ comments */
+  route('POST', /^\/api\/staff\/items\/(\d+)\/comments$/, caseworkOnly(async (req, res, s, m) => {
+    const b = await readJson(req);
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const { st } = got; const before = got.it; const it = clone(before);
+    if (!L.can(s, st, before).comment) return json(res, 403, { error: 'Only the counsellor, the writer, the reviewer or an admin comments here.' });
+    const body = L.clean(b.body, L.COMMENT_MAX);
+    if (!body) return json(res, 422, { error: 'Write the comment first.' });
+    (it.data.comments || (it.data.comments = [])).push({ id: Date.now(), at: new Date().toISOString(), by: String(s.name || ''), byId: Number(s.id), body });
+    return commit(res, s, st, it, before, 'Comment added');
+  }));
+
+  /* ---------------------------------------------------------------- undo */
+  route('POST', /^\/api\/staff\/items\/(\d+)\/undo$/, caseworkOnly(async (req, res, s, m) => {
+    const id = Number(m[1]);
+    const b = await readJson(req);
+    const u = UNDO.get(String(b.token || ''));
+    if (!u || u.itemId !== id || Date.now() - u.at > UNDO_TTL) return json(res, 410, { error: 'That can no longer be undone.' });
+    const cur = db.letterById(id);
+    const st = db.studentById(u.studentId);
+    if (!st) return json(res, 404, { error: 'No such student' });
+    if (!cur) return json(res, 410, { error: 'That can no longer be undone.' });
+    if (!seesItem(s, cur)) return json(res, 403, { error: 'That student’s letters are not part of your access.' });
+    if (Number(cur.rev) !== Number(u.afterRev)) return json(res, 409, { error: 'It has changed since — not undone.', conflict: true, item: view(s, st, cur) });
+    UNDO.delete(String(b.token));
+    (u.files || []).forEach(f => { try { fs.unlinkSync(f); } catch (e) { /* already gone */ } });
+    if (!u.before) {
+      db.deleteLetter(id);
+      try { db.log(s.name, 'letters: undid adding', st.name + ' · ' + L.itemSaid(cur)); } catch (e) {}
+      return json(res, 200, { ok: true, message: 'Undone', removed: id, letters: fileView(s, st, { lite: true }) });
+    }
+    const back = clone(u.before);
+    /* What the undone change filed in Documents comes out again. */
+    const slot = L.TYPES[cur.type].slot;
+    if (slot && cur.data.docId && Number(cur.data.docId) !== Number(back.data.docId || 0)) {
+      const d = db.docById(cur.student_id, cur.data.docId);
+      if (d && String(d.doc_key) === slot) db.moveDocFileOut(cur.student_id, d.id, slot);
+    }
+    db.saveLetter(back, cur.rev);
+    { const b2 = db.letterById(id); if (syncFiling(b2, true)) db.saveLetter(b2, b2.rev); }
+    try { db.log(s.name, 'letters: undid a change', st.name + ' · ' + L.itemSaid(back)); } catch (e) {}
+    const after = db.letterById(id);
+    return json(res, 200, { ok: true, message: 'Undone', item: view(s, st, after), letters: fileView(s, st, { lite: true }) });
+  }));
+
+  /* ------------------------------------------------------------ a file */
+  route('GET', /^\/api\/staff\/items\/(\d+)\/open\/(\d+|signed)$/, caseworkOnly(async (req, res, s, m) => {
+    const got = loadItem(res, s, Number(m[1])); if (!got) return true;
+    const n = m[2];
+    const ok = n === 'signed' ? !!got.it.data.signed : (got.it.data.versions || []).some(v => String(v.n) === n);
+    if (!ok) return json(res, 404, { error: 'Not found' });
+    res.writeHead(302, { Location: signedOf(got.it.id, n), 'Cache-Control': 'no-store' });
+    res.end();
+    return true;
+  }));
+
+  route('GET', /^\/api\/staff\/items\/(\d+)\/file\/(\d+|signed)$/, caseworkOnly(async (req, res, s, m) => {
+    const id = Number(m[1]); const n = m[2];
+    const q = new URL(req.url, 'http://x').searchParams;
+    const exp = Number(q.get('e') || 0), t = String(q.get('t') || '');
+    const good = exp > Date.now() && /^[A-Za-z0-9_-]{32}$/.test(t) && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(sign(id, n, exp)));
+    if (!good) return json(res, 403, { error: 'This link has expired. Open the letter again from Letters & CV.' });
+    const got = loadItem(res, s, id); if (!got) return true;
+    const it = got.it;
+    const rec = n === 'signed' ? it.data.signed : (it.data.versions || []).find(v => String(v.n) === n);
+    if (!rec || !rec.stored) return json(res, 404, { error: 'Not found' });
+    const file = path.join(uploadDir, String(it.student_id), 'letters', rec.stored);
+    if (!fs.existsSync(file)) return json(res, 404, { error: 'Not found' });
+    const ext = String(rec.file || '').toLowerCase().split('.').pop();
+    const inline = q.get('view') === '1' && ext === 'pdf';
+    res.writeHead(200, {
+      'Content-Type': inline ? 'application/pdf' : 'application/octet-stream',
+      'Content-Disposition': inline ? 'inline' : disposition(rec.file || 'letter'),
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    });
+    fs.createReadStream(file).pipe(res);
+    return true;
+  }));
+
+  /* --------------------------------------------------------- the setting */
+  route('GET', '/api/staff/letters/settings', caseworkOnly(async (req, res) => {
+    const dr = defaultReviewerId();
+    return json(res, 200, { defaultReviewer: dr ? { id: dr, name: staffName(dr) } : null, staff: pool() });
+  }));
+  route('PUT', '/api/staff/letters/settings', caseworkOnly(async (req, res, s) => {
+    if (s.role !== 'admin') return json(res, 403, { error: 'Only an admin chooses the default reviewer.' });
+    const b = await readJson(req);
+    const id = Number(b.defaultReviewerId || 0);
+    if (id && !pool().some(p => p.id === id)) return json(res, 422, { error: 'Choose someone on the staff.' });
+    db.setContent(SETTINGS_KEY, Object.assign({}, settings(), { defaultReviewerId: id }), s.name || 'staff');
+    try { db.log(s.name, 'letters: default reviewer', id ? staffName(id) : 'none'); } catch (e) {}
+    return json(res, 200, { ok: true, defaultReviewer: id ? { id, name: staffName(id) } : null });
+  }));
+
+  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf };
+};

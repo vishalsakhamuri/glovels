@@ -6615,6 +6615,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     return [r.name, r.email, r.partner && r.partner.agency].some(v => String(v || '').toLowerCase().includes(s));
   }
 
+  /* Patch 356: Letters & CV — the items Glovels writes for a student, and
+     the rules between their statuses (server/letters.js, server/lettersapi.js). */
+  const LETTERS = require('./lettersapi.js')({ route, caseworkOnly, json, readJson, readBody, parseMultipart, db, uploadDir, disposition, MATCHES, UNIS, live });
+
   route('GET', /^\/api\/staff\/student\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
     const id = Number(m[1]);
     if (!db.canSee(s, id)) return json(res, 403, { error: 'That student is not assigned to you' });
@@ -6730,6 +6734,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
          tasks above are brought up to date, so Onboarding reads them; and whether this person may act. */
       stage7: (() => { try { return stgView(s, st, Date.now()); } catch (e) { return null; } })(),
       canEdit: docCanEdit(s, id),
+      /* Patch 356: Letters & CV, drawn on the file between Their universities
+         and Orders & money; the Documents rows it is preparing. */
+      letters: (() => { try { return LETTERS.fileView(s, st); } catch (e) { console.error('[letters]', e && e.message); return null; } })(),
       /* Patch 350: the Edit button beside the name — an admin or their own counsellor. */
       canEditDetails: (s.role === 'admin' || (!!st.counsellor_id && Number(st.counsellor_id) === Number(s.id))) && db.openFile(st),
     });
@@ -7406,6 +7413,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         });
       }
 
+      /* Patch 356: an SOP, LOR or CV Glovels is writing under Letters & CV
+         goes through its reviewer there, not straight onto Documents. */
+      if (['sop', 'lor', 'cv'].includes(key) && db.lettersFor(id).some(it => it.type === key && it.status !== 'final')) {
+        try { req.resume(); } catch (e) { /* drained */ }
+        return json(res, 409, { error: ({ sop: 'The Statement of Purpose', lor: 'A Letter of Recommendation', cv: 'The Academic CV' })[key]
+          + ' is being prepared under Letters & CV \u00b7 upload it there so the reviewer approves it', letters: true });
+      }
       const parsed = await oneFile(req, res);
       if (!parsed) return true;
       const slotBad = slotRefuses(key, parsed.file.filename);

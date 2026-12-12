@@ -233,7 +233,7 @@
     + '.sf-deck .tab{border-radius:12px;padding:10px 15px;font:600 13.5px/1.3 Inter,var(--sans,inherit);color:#667089}.sf-deck .tab:hover{background:#f2f4f8;color:#14213d}'
     + '.sf-deck .tab[aria-selected="true"]{background:linear-gradient(180deg,#1f3059,#14213d);box-shadow:0 6px 14px -6px rgba(20,33,61,.6),inset 0 1px 0 rgba(255,255,255,.12)}'
     + '.sf-deck .tab[aria-selected="true"] .sf-badge{background:rgba(255,255,255,.16);color:#fff}'
-    + '.sf-links button{padding:10px 12px 11px;font:500 13px/1.3 Inter,var(--sans,inherit);color:#667089;border-bottom:3px solid transparent}.sf-links button.on{font-weight:700;color:#14213d;border-bottom-color:#e3b23c}'
+    + '.sf-links button{padding:10px 9px 11px;font:500 13px/1.3 Inter,var(--sans,inherit);color:#667089;border-bottom:3px solid transparent}.sf-links button.on{font-weight:700;color:#14213d;border-bottom-color:#e3b23c}'
     + '.sf-sec{padding:0 0 20px;border-radius:16px;border-color:#e8eaf0;box-shadow:0 1px 2px rgba(20,33,61,.04),0 10px 28px -24px rgba(20,33,61,.3)}'
     + '.sf-sec>*{margin-left:22px;margin-right:22px}'
     + '.sf-sec>.sf-sh{margin:0 0 16px;padding:15px 22px;border-bottom:1px solid #eef0f4}'
@@ -348,7 +348,9 @@
   var cfgApp = function () { return typeof DOCS !== 'undefined' ? DOCS : []; };
   var cfgVisa = function () { return typeof VISA_DOCS !== 'undefined' ? VISA_DOCS : []; };
   var titleOf = function (key, said) { try { if (typeof docTitle === 'function') return docTitle(key, said); } catch (e) { /* below */ } return said || key; };
-  var ST_WORD = { review: 'In review', queried: 'Queried', verified: 'Verified', missing: 'Missing — required', none: 'Not uploaded' };
+  var ST_WORD = { review: 'In review', queried: 'Queried', verified: 'Verified', missing: 'Missing — required', none: 'Not uploaded', prep: 'Being prepared' };
+  /* Patch 356: a Documents row Glovels is writing under Letters & CV. */
+  var prepping = function (k) { return !!(window.GlvLetters && R && R.letters && (R.letters.preparing || []).indexOf(k) >= 0); };
   function model(r) {
     var rows = (r && r.docs) || [], by = {};
     rows.forEach(function (d) { (by[d.key] || (by[d.key] = [])).push(d); });
@@ -362,7 +364,7 @@
       var cur = all.filter(function (f) { return !curKnown || f.current; }).sort(function (a, b) { return Number(a.id) - Number(b.id); });
       var earlier = curKnown ? all.filter(function (f) { return !f.current; }).sort(function (a, b) { return Number(b.id) - Number(a.id); }) : [];
       var slot = all.length ? String(all[0].slot || '') : '';
-      var status = !cur.length ? (required ? 'missing' : 'none') : slot === 'ok' ? 'verified' : slot === 'rescan' ? 'queried' : 'review';
+      var status = !cur.length ? (prepping(id) ? 'prep' : required ? 'missing' : 'none') : slot === 'ok' ? 'verified' : slot === 'rescan' ? 'queried' : 'review';
       return { key: id, name: titleOf(id, name), note: note || '', required: !!required, group: group, files: cur, earlier: earlier, status: status };
     };
     var req = [], str = [], visa = [];
@@ -381,7 +383,8 @@
       toCheck: cnt(all, 'review'), queried: cnt(all, 'queried'),
       appReview: cnt(req, 'review') + cnt(str, 'review'), appQueried: cnt(req, 'queried') + cnt(str, 'queried'),
       reqOk: cnt(req, 'verified'), reqOf: req.length, reqMissing: req.filter(function (d) { return d.status === 'missing'; }),
-      reqNotOk: all.filter(function (d) { return d.required && d.status !== 'verified'; }).length,
+      reqNotOk: all.filter(function (d) { return d.required && d.status !== 'verified' && d.status !== 'prep'; }).length,
+      prep: all.filter(function (d) { return d.status === 'prep'; }),
       visaOk: visa.filter(function (d) { return d.required && d.status === 'verified'; }).length, visaOf: visa.filter(function (d) { return d.required; }).length,
     };
   }
@@ -433,7 +436,7 @@
 
   /* ------------------------------------------------------------ the deck */
   var TABS = [['file', 'user', 'Their file'], ['comments', 'chat', 'Comments'], ['tasks', 'check', 'Tasks'], ['activity', 'clock', 'Activity'], ['chat', 'chat', 'Conversation']];
-  var LINKS = [['profile', 'Profile'], ['docs', 'Documents'], ['unis', 'Universities'], ['money', 'Orders & money'], ['drafts', 'Drafts']];
+  var LINKS = [['profile', 'Profile'], ['docs', 'Documents'], ['unis', 'Universities'], ['letters', 'Letters & CV'], ['money', 'Orders & money'], ['drafts', 'Drafts']];
   var icon = function (n) { return '<svg class="ico" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   /* Open tasks: the step in hand and any past its date — not those
      finished, nor those still waiting for an earlier step. */
@@ -505,6 +508,7 @@
     if (g === 'str') {
       var up = list.filter(function (d) { return d.files.length; }).length;
       parts.push(up + ' of ' + list.length + ' uploaded');
+      if (n('prep')) parts.push(n('prep') + ' being prepared by Glovels');
       if (n('review')) parts.push(n('review') + ' to check');
       if (n('queried')) parts.push(n('queried') + ' queried');
       return parts.join(' · ');
@@ -512,8 +516,10 @@
     parts.push(reqd.filter(function (d) { return d.status === 'verified'; }).length + ' of ' + reqd.length + ' verified');
     if (n('review')) parts.push(n('review') + ' to check');
     if (n('queried')) parts.push(n('queried') + ' queried');
-    var miss = reqd.filter(function (d) { return !d.files.length; }).length;
+    var miss = reqd.filter(function (d) { return !d.files.length && d.status !== 'prep'; }).length;
     if (miss) parts.push(miss + ' not uploaded');
+    var prep = list.filter(function (d) { return d.status === 'prep'; }).length;
+    if (prep) parts.push(prep + ' being prepared by Glovels');
     return parts.join(' · ');
   }
   var FILTERS = [['all', 'All'], ['check', 'To check'], ['req', 'Required, not verified'], ['ver', 'Verified']];
@@ -559,6 +565,16 @@
       + '</div>';
   }
   function docRow(d) {
+    /* Patch 356: being written by Glovels under Letters & CV — no Upload here,
+       so the file goes through its reviewer. */
+    if (d.status === 'prep') {
+      return '<div class="sfd-row" role="listitem" data-dockey="' + esc(d.key) + '" data-st="prep">'
+        + '<div class="sfd-doc"><b>' + esc(d.name) + '</b>' + (d.required ? '<span class="rq">required</span>' : '')
+        + (d.note ? '<small>' + esc(d.note) + '</small>' : '') + '</div>'
+        + '<div class="sfd-files"><div class="sfd-file"><button type="button" class="lx-dl" data-lxgo="1">Being prepared by Glovels \u00b7 see Letters &amp; CV</button>'
+        + '<div class="sfd-acts"><button type="button" data-lxgo="1">Open in Letters &amp; CV</button></div></div></div>'
+        + '<div class="sfd-st"><span class="sfp prep"><i></i>' + esc(ST_WORD.prep) + '</span></div></div>';
+    }
     var files = d.files.length
       ? d.files.map(function (f) { return fileLine(d, f); }).join('')
       : '<div class="sfd-file"><span class="sfd-none">' + (d.required ? 'Not uploaded by the student yet' : '—') + '</span>'
@@ -711,15 +727,19 @@
     var docOf = function (k) { return M.all.find(function (d) { return d.key === k; }) || { status: 'none' }; };
     var word = function (d) { return d.status === 'verified' ? 'verified' : d.status === 'review' ? 'in review' : d.status === 'queried' ? 'queried' : 'not uploaded'; };
     var sop = docOf('sop'), lor = docOf('lor');
-    var miss = M.req.filter(function (d) { return d.status !== 'verified'; });
+    var miss = M.req.filter(function (d) { return d.status !== 'verified' && d.status !== 'prep'; });
+    var prep = M.req.filter(function (d) { return d.status === 'prep'; });
+    var LC = R.letters && R.letters.counts && R.letters.counts.items ? R.letters.counts : null;
     var apps = (R.standing && R.standing.apps) || { applied: 0, listed: (R.shortlist || []).length };
     var listed = (R.shortlist || []).filter(function (p) { return p.addedBy !== 'student'; }).length;
     var C = [
       ['welcome', 'Welcome call', I.phone, [1], w.done ? 'Done' : 'To do', w.done ? 'Call made' + (w.at ? ' ' + day(w.at) : '') + (w.by ? ' by ' + w.by : '') : 'Not made yet', 'tasks', null, w.done],
-      ['documents', 'Documents', I.doc, [2], M.reqOk + ' / ' + M.reqOf, !miss.length ? 'All required documents verified'
-        : miss.length + ' missing: ' + miss.slice(0, 3).map(function (d) { return d.name; }).join(', ') + (miss.length > 3 ? ' and ' + (miss.length - 3) + ' more' : ''), 'docs', [M.reqOk, M.reqOf]],
+      ['documents', 'Documents', I.doc, [2], M.reqOk + ' / ' + M.reqOf, !miss.length ? (prep.length ? prep.length + ' being prepared by Glovels: ' + prep.map(function (d) { return d.name; }).join(', ') : 'All required documents verified')
+        : miss.length + ' missing: ' + miss.slice(0, 3).map(function (d) { return d.name; }).join(', ') + (miss.length > 3 ? ' and ' + (miss.length - 3) + ' more' : '') + (prep.length ? ' \u00b7 ' + prep.length + ' being prepared by Glovels' : ''), 'docs', [M.reqOk, M.reqOf]],
       ['shortlist', 'Shortlist', I.uni, [3], String(listed), listed ? (listed === 1 ? 'university' : 'universities') + ' shortlisted' : 'Nothing shortlisted yet', 'unis'],
-      ['writing', 'SOP and LOR', I.pen, [4], [sop, lor].filter(function (d) { return d.status === 'verified'; }).length + ' / 2', 'SOP: ' + word(sop) + ' · LOR: ' + word(lor), 'docs', [[sop, lor].filter(function (d) { return d.status === 'verified'; }).length, 2]],
+      /* Patch 356: once Letters & CV has items, this card counts them. */
+      LC ? ['writing', 'SOP and LOR', I.pen, [4], LC.final + ' / ' + LC.total, [LC.late ? LC.late + ' late' : '', LC.notStarted ? LC.notStarted + ' not started' : '', LC.inProgress ? LC.inProgress + ' in progress' : ''].filter(Boolean).join(' · ') || 'All final', 'letters', [LC.final, LC.total], LC.total > 0 && LC.final === LC.total]
+      : ['writing', 'SOP and LOR', I.pen, [4], [sop, lor].filter(function (d) { return d.status === 'verified'; }).length + ' / 2', 'SOP: ' + word(sop) + ' · LOR: ' + word(lor), 'docs', [[sop, lor].filter(function (d) { return d.status === 'verified'; }).length, 2]],
       ['applications', 'Applications', I.apps, [5, 6], (apps.applied || 0) + ' / ' + (apps.listed || 0), (S.applications && S.applications.small) || (apps.listed ? 'applied' : 'No university to apply to yet'), 'unis', apps.listed ? [apps.applied || 0, apps.listed] : null],
       ['visa', 'Visa', I.visa, [7], (S.visa && /^(Granted|Refused|More documents asked)$/.test(S.visa.big)) ? S.visa.big : M.visaOk + ' / ' + M.visaOf,
         (S.visa && S.visa.big && /^(Granted|Refused|More)/.test(S.visa.big)) ? S.visa.small : 'visa documents verified' + (at >= 7 ? '' : ' · not started'), 'docs', [M.visaOk, M.visaOf]],
@@ -785,14 +805,21 @@
     if (focus) { var h = sec.querySelector('h3'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
     spySoon(k);
   }
-  var spyLock = 0;
-  function spySoon(k) { spyLock = Date.now() + 900; markLink(k); }
+  var spyLock = 0, spyWant = '';
+  function spySoon(k) { spyLock = Date.now() + 900; spyWant = k; markLink(k); }
   function markLink(k) { document.querySelectorAll('#sfLinks [data-sfgo]').forEach(function (b) { b.classList.toggle('on', b.dataset.sfgo === k); if (b.dataset.sfgo === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); }
   function spy() {
     if (Date.now() < spyLock || !activeTab('file')) return;
     var dk = document.getElementById('sfDeck'); if (!dk) return;
     var line = dk.getBoundingClientRect().bottom + 24, cur = 'profile';
     LINKS.forEach(function (l) { var s = document.getElementById('sfs-' + l[0]); if (s && s.getBoundingClientRect().top <= line) cur = l[0]; });
+    /* Patch 356: at the foot of the page a short section cannot reach the
+       top; the one somebody just asked for stays underlined while it is on
+       the screen. */
+    var sc = scroller(), atEnd = sc === window
+      ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      : sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4;
+    if (atEnd && spyWant) { var w = document.getElementById('sfs-' + spyWant); if (w && w.getBoundingClientRect().top < window.innerHeight - 40) cur = spyWant; }
     markLink(cur);
   }
   var spyT = 0;

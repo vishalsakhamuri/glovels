@@ -1947,6 +1947,19 @@ select.assign.none:hover{border-color:#a5342b}
     </div>
 
     <div class="opane" id="o-settings">
+    <!-- Patch 356: Letters & CV — who reviews by default. -->
+    <div class="p-sec" id="lxSet">
+      <div class="p-sec-head"><h2>Letters &amp; CV</h2></div>
+      <div class="p-card">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <div class="field" style="min-width:260px;margin:0"><label for="lxDefRev">Default reviewer</label>
+            <select id="lxDefRev" style="width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;font:inherit"><option value="0">Loading&hellip;</option></select></div>
+          <button type="button" class="btn btn-primary btn-sm" id="lxDefSave">Save</button>
+          <span id="lxDefSaid" role="status" style="font:600 12.4px var(--sans)"></span>
+        </div>
+        <p style="margin:10px 0 0;font-size:12.4px;line-height:1.6;color:var(--muted)">Every SOP, motivation letter, LOR and Academic CV is approved by a reviewer before the student sees it. New items get this person as their reviewer, unless they are the one writing it &mdash; then the student&rsquo;s counsellor reviews it. Each item&rsquo;s reviewer can still be changed on the student&rsquo;s file.</p>
+      </div>
+    </div>
     <!-- Patch 344: the one-off move to the seven stages, dry run first. -->
     <div class="p-sec" id="s7Mig">
       <div class="p-sec-head"><h2>New stage list (7 stages)</h2>
@@ -5976,6 +5989,26 @@ if (location.protocol === 'file:') {
 <script src="/staff-menu.js?v=329" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
 
+<script>
+/* Patch 356: the default reviewer for Letters & CV (admins only). */
+(function () {
+  var sel = document.getElementById('lxDefRev'), btn = document.getElementById('lxDefSave'), said = document.getElementById('lxDefSaid');
+  if (!sel || !btn) return;
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var call = function (m, b) { return fetch('/api/staff/letters/settings', { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not available'); return j; }); }); };
+  call('GET').then(function (j) {
+    var cur = j.defaultReviewer ? String(j.defaultReviewer.id) : '0';
+    sel.innerHTML = '<option value="0">Nobody \u2014 the counsellor reviews</option>' + (j.staff || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (String(p.id) === cur ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
+  }).catch(function (e) { said.textContent = e.message; });
+  btn.addEventListener('click', function () {
+    btn.disabled = true; said.textContent = 'Saving\u2026'; said.style.color = '';
+    call('PUT', { defaultReviewerId: Number(sel.value || 0) }).then(function (j) {
+      said.textContent = j.defaultReviewer ? 'Saved \u2014 ' + j.defaultReviewer.name + ' reviews new letters by default.' : 'Saved \u2014 the counsellor reviews new letters.';
+      said.style.color = '#14603a';
+    }).catch(function (e) { said.textContent = e.message; said.style.color = '#9a2a2f'; }).then(function () { btn.disabled = false; });
+  });
+}());
+</script>
 <script>
 /* Patch 344: the move to the seven stages — dry run, then confirm. */
 (function () {

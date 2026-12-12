@@ -587,6 +587,12 @@ const REQ_FIELDS = [
   ['workExpRequired', 'Work experience required', 'yesno', 'Blank if not stated.', ''],
   ['workExpMonths', 'Work experience (months)', 'int', 'A floor, in months. Blank when only "required" is known.', 'type="number" min="0" max="120" step="1" placeholder="24"'],
   ['papersRequired', 'Paper publication required', 'yesno', 'Blank if not stated.', ''],
+  /* Patch 356: what the application asks the student to send — a university
+     added to a shortlist puts these under Letters & CV. */
+  ['sopNeeded', 'SOP needed', 'yesno', 'Does the application ask for a Statement of Purpose?', ''],
+  ['mlNeeded', 'Motivation letter needed', 'yesno', 'Does the application ask for a motivation letter?', ''],
+  ['lorCount', 'Number of LORs', 'int', '0 to 3. Blank if not stated.', 'type="number" min="0" max="3" step="1" placeholder="2"'],
+  ['wordLimit', 'SOP or letter word limit', 'int', 'If the university sets one.', 'type="number" min="100" max="5000" step="10" placeholder="1000"'],
 ];
 function reqInputs(reqs) {
   const r = reqs || {};
