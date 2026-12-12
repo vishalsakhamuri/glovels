@@ -37,7 +37,7 @@
       + '.wk-rule{display:flex;gap:10px;align-items:center;margin:0 0 14px;padding:10px 14px;border:1px solid #e5e7ee;border-radius:12px;background:#fff;font-size:13px;color:#3a4560}'
       + '.wk-rule:before{content:"";width:4px;align-self:stretch;border-radius:2px;background:#e3b23c}'
       + '.wk-ban{display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:12px 14px;border:1px solid #ddd6fb;border-radius:14px;background:#f6f4ff;font-size:13.4px;color:#3a2f86;box-shadow:inset 3px 0 0 #5b4bc4}'
-      + '.wk-ban p{margin:0;flex:1;line-height:1.5}.wk-ban q{color:#3a4560;font-style:normal;quotes:none}#wkPaneH:focus{outline:none}'
+      + '.wk-ban p{margin:0;flex:1;line-height:1.5}.wk-ban q{color:#3a4560;font-style:normal;quotes:none}#wkPaneH:focus,#wkPaneH:focus-visible{outline:none!important;box-shadow:none!important}'
       + '.wk-views{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}'
       + '.wk-views button{display:inline-flex;align-items:center;gap:8px;border:1px solid #e5e7ee;background:#fff;border-radius:12px;padding:8px 13px;font:600 13px/1.2 var(--sans,inherit);color:#3a4560;cursor:pointer}'
       + '.wk-views button i{font-style:normal;min-width:20px;padding:0 6px;border-radius:999px;background:#eef1f5;font:700 11.5px/18px var(--sans,inherit);text-align:center;color:#3a4560}'
@@ -306,8 +306,15 @@
     var t = it.text;
     if (t && t.paras && t.paras.length) {
       return '<div class="wk-paper' + (SHOWDIFF ? '' : ' nodiff') + '" id="wkPaper">' + t.paras.map(function (p) {
-        var h = esc(p.text);
-        (t.flags || []).forEach(function (w) { if (!w) return; var re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); h = h.replace(re, '<mark>$1</mark>'); });
+        /* The flagged phrases are found in the plain text, whole words only,
+           and each piece is escaped on its own. */
+        var fl = (t.flags || []).filter(function (w) { return w && String(w).length >= 3; }).map(function (w) { return String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+        var h = '';
+        if (fl.length) {
+          var re = new RegExp('(^|[^0-9A-Za-z])(' + fl.join('|') + ')(?![0-9A-Za-z])', 'gi'), last = 0, mm;
+          while ((mm = re.exec(p.text))) { var st0 = mm.index + mm[1].length; h += esc(p.text.slice(last, st0)) + '<mark>' + esc(mm[2]) + '</mark>'; last = st0 + mm[2].length; if (re.lastIndex === mm.index) re.lastIndex++; }
+          h += esc(p.text.slice(last));
+        } else h = esc(p.text);
         return '<p' + (p.changed ? ' class="chg"' : '') + '>' + h + '</p>';
       }).join('') + '</div>';
     }

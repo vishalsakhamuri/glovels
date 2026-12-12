@@ -43,6 +43,15 @@ async function upload(who, itemId, name, buf, rev) {
   return { status: r.status, body: j };
 }
 
+/* A file sent straight onto the student's Documents (the staff route). */
+async function docUpload(who, sid, key, name, buf) {
+  const fd = new FormData();
+  fd.append('file', new Blob([buf]), name);
+  const r = await fetch(BASE + '/api/staff/student/' + sid + '/document/' + key + '/file', { method: 'POST', headers: jar[who] ? { cookie: jar[who] } : {}, body: fd });
+  let j = {}; try { j = await r.json(); } catch (e) { /* not json */ }
+  return { status: r.status, body: j };
+}
+
 /* ------------------------------------------------------------ the files */
 /* A real .docx is a zip; a PDF starts %PDF. Small enough to write here. */
 const PDF = t => Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% ' + t + '\ntrailer<</Root 1 0 R>>\n%%EOF\n');
@@ -55,7 +64,7 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
 (async () => {
   fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(DIR, { recursive: true });
   const child = spawn(process.execPath, ['serve.js'], { cwd: ROOT, detached: true, stdio: 'ignore',
-    env: Object.assign({}, process.env, { PORT: String(PORT), DATA_DIR: DIR, FX_AUTO: 'off', GEO_AUTO: 'off', GUARD: 'off' }) });
+    env: Object.assign({}, process.env, { PORT: String(PORT), DATA_DIR: DIR, FX_AUTO: 'off', GEO_AUTO: 'off', GUARD: 'off', LETTERS_DIGEST_HOUR: '0', LETTERS_DIGEST_HOURS: '24', LETTERS_SWEEP_MS: '1500' }) });
   let browser = null;
   const D = () => new DatabaseSync(path.join(DIR, 'glovels.db'));
   try {
@@ -78,7 +87,9 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
       ['S1', 'QA Student One'], ['S2', 'QA Student Two'], ['S3', 'QA Student Three'], ['S4', 'QA Student Four'],
       ['S5', 'QA Student Five'], ['S6', 'QA Student Six'], ['S7', 'QA Student Seven'],
       /* Patches 358/359: a writer and a reviewer of their own, so My writing and Reviews hold exactly the spec's set-up. */
-      ['WE', 'QA Writer E'], ['RF', 'QA Reviewer F'], ['S8', 'QA Student Eight'], ['S9', 'QA Student Nine']]) await mk(tag, name);
+      ['WE', 'QA Writer E'], ['RF', 'QA Reviewer F'], ['S8', 'QA Student Eight'], ['S9', 'QA Student Nine'],
+      /* Patch 360: a student with a profile, an agency's student, and two agencies. */
+      ['S10', 'QA Student Ten'], ['S11', 'QA Student Eleven'], ['S12', 'QA Student Twelve'], ['S13', 'QA Student Thirteen'], ['P1', 'QA Partner P'], ['P2', 'QA Partner Two']]) await mk(tag, name);
     const id = t => made[t].id;
     {
       const d = D();
@@ -86,7 +97,7 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
       d.close();
     }
     for (const t of ['CA', 'WB', 'RC', 'SD', 'WE', 'RF']) await req(t, 'POST', '/api/auth/login', { email: made[t].email, password: PW });
-    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
+    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
 
     /* The organisation's default reviewer: QA Reviewer C. */
     let r = await req('CA', 'PUT', '/api/staff/letters/settings', { defaultReviewerId: id('RC') });
@@ -124,14 +135,16 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
         .run(id(t), pid, p.program, p.university, 'office', new Date().toISOString(), p.intakes || '[]');
       d.close();
     };
-    list('S1', U.A); list('S1', U.B); list('S3', U.C); list('S4', U.A); list('S5', U.A); list('S5', U.B); list('S8', U.A); list('S8', U.B); list('S9', U.A); list('S9', U.C);
+    list('S1', U.A); list('S1', U.B); list('S3', U.C); list('S4', U.A); list('S5', U.A); list('S5', U.B); list('S8', U.A); list('S8', U.B); list('S9', U.A); list('S9', U.C); list('S10', U.A); list('S10', U.B);
 
-    module.exports = { req, upload, check, id, U, D, PDF, DOCX, PNG, BIG, istDay, BASE, made, PW, adminId, cookie: w => jar[w] || '' };
+    module.exports = { req, upload, docUpload, check, id, U, D, PDF, DOCX, PNG, BIG, istDay, BASE, made, PW, adminId, DIR, cookie: w => jar[w] || '' };
     await require('./letters-cases.js')(module.exports, () => browser, b => { browser = b; });
     /* Patch 357: the shortlist adds letters; Writing from the letters. */
     if (!process.env.LC_API_ONLY) await require('./letters-357.js')(module.exports, () => browser, b => { browser = b; });
     /* Patches 358 and 359: My writing and Reviews. */
     if (!process.env.LC_API_ONLY) await require('./letters-358.js')(module.exports, () => browser, b => { browser = b; });
+    /* Patch 360: checks, the view card, emails, the daily list, the day-3 task. */
+    if (!process.env.LC_API_ONLY) await require('./letters-360.js')(module.exports, () => browser, b => { browser = b; });
   } catch (e) {
     bad.push('crashed: ' + (e && e.stack || e));
   } finally {

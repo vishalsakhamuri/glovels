@@ -6044,7 +6044,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const docs = partnerDocs(st.id);
     let profile = {};
     try { profile = db.getProfile(st.id) || {}; } catch (e) { profile = {}; }
-    return json(res, 200, Object.assign(forPartner(st), { profile, docs }));
+    /* Patch 360: the approved letters, as view cards (the agency reads them for its student). */
+    let letters = [];
+    try { letters = st.partner_id ? LETTERS.cardsFor(st) : []; } catch (e) { letters = []; }
+    return json(res, 200, Object.assign(forPartner(st), { profile, docs, letters }));
   }));
 
   /*
@@ -6618,6 +6621,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   /* Patch 356: Letters & CV — the items Glovels writes for a student, and
      the rules between their statuses (server/letters.js, server/lettersapi.js). */
   const LETTERS = require('./lettersapi.js')({ route, caseworkOnly, json, readJson, readBody, parseMultipart, db, uploadDir, disposition, MATCHES, UNIS, live,
+    /* Patch 360: the view card's email, and the agency's own students. */
+    mail, siteUrl, EMAILS, theirStudent: (s, id) => theirStudent(s, id),
     /* Patch 357: Undo of "+ Add a university" takes it off the list again. */
     unlist: (s, st, pid) => {
       db.removeShortlist(st.id, pid, { name: s.name, role: s.role });
@@ -6626,6 +6631,17 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       try { live.toStudent(st.id, 'shortlist', {}); } catch (e) { /* not fatal */ }
       db.log(s.name, 'undid adding a university', st.name + ' — ' + pid);
     } });
+  /* Section 13: a university added for a student already past Shortlisting
+     who has no letters yet creates nothing by itself — the office uses
+     "Create items from the shortlist" or adds them by hand. A student who
+     has letters keeps having them extended. */
+  const lettersAuto = (st) => {
+    try {
+      if (db.lettersFor(st.id).length) return true;
+      const S7 = require('./stage7.js');
+      return S7.stageAt(S7.current(db, st, Date.now()).stageKey) <= S7.stageAt('shortlist');
+    } catch (e) { return false; }
+  };
   /* Was this programme on the office's list (not the student's own marks or a held pick)? */
   const onOfficeList = (sid, pid) => db.getShortlist(sid).some(x => String(x.prog_id) === String(pid) && !['student', 'held'].includes(String(x.added_by || '')));
 
@@ -6831,7 +6847,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       }
       /* Patch 357: the letters this university asks for (section 4.6). */
       let letters = null;
-      if (!wasOffice && onOfficeList(id, p.id)) { try { letters = LETTERS.onListAdd(s, st, p.id); } catch (e) { console.error('[letters] shortlist', e && e.message); } }
+      if (!wasOffice && onOfficeList(id, p.id) && lettersAuto(st)) { try { letters = LETTERS.onListAdd(s, st, p.id, { wasOn: already }); } catch (e) { console.error('[letters] shortlist', e && e.message); } }
       return json(res, 200, { shortlist: stateFor(st).shortlist, apps: stateFor(st).apps, closed: dl.closed,
         letters: letters ? { message: letters.message, undo: letters.undo, added: letters.added, extended: letters.extended } : null });
     }));
@@ -7105,7 +7121,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const was = typeof db.getHeld === 'function' ? db.getHeld(id).find(x => String(x.prog_id) === progId) : null;
       if (!was) return json(res, 404, { error: 'That programme is not being held for review' });
       const row = db.releaseHeld(id, progId, { name: s.name, role: s.role });
-      try { LETTERS.onListAdd(s, st, progId); } catch (e) { console.error('[letters] release', e && e.message); }
+      try { if (lettersAuto(st)) LETTERS.onListAdd(s, st, progId, { wasOn: true }); } catch (e) { console.error('[letters] release', e && e.message); }
       db.log(s.name, 'released a held pick', st.name + ' — ' + (was.university || progId)
         + (was.hold_reason ? ' (' + was.hold_reason + ')' : ''));
       notice(id, 'I have looked at ' + progSaid(row || was) + ' and it is on your list now.'
@@ -7433,7 +7449,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
       /* Patch 356: an SOP, LOR or CV Glovels is writing under Letters & CV
          goes through its reviewer there, not straight onto Documents. */
-      if (['sop', 'lor', 'cv'].includes(key) && db.lettersFor(id).some(it => it.type === key && it.status !== 'final')) {
+      /* Patch 360: only once someone has started on it — an item nobody has
+         touched yet (To start, no version) does not stop a finished file. */
+      if (['sop', 'lor', 'cv'].includes(key) && db.lettersFor(id).some(it => it.type === key && it.status !== 'final'
+          && !(it.status === 'tostart' && !((it.data && it.data.versions) || []).length))) {
         try { req.resume(); } catch (e) { /* drained */ }
         return json(res, 409, { error: ({ sop: 'The Statement of Purpose', lor: 'A Letter of Recommendation', cv: 'The Academic CV' })[key]
           + ' is being prepared under Letters & CV \u00b7 upload it there so the reviewer approves it', letters: true });

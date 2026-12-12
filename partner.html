@@ -2825,6 +2825,13 @@ function paintOne() {
   $$('.ppane').forEach(p => p.classList.toggle('on', p.id === 'p-' + TAB));
 
   $('#p-details').innerHTML = detailsPane(s);
+  /* Patch 360: the letters Glovels wrote for this student, once approved —
+     read here; what the student thinks comes back through you. */
+  if (window.GlvLetterCards && (s.letters || []).length) {
+    GlvLetterCards.css();
+    $('#p-details').insertAdjacentHTML('afterbegin', '<section class="p-card" id="lettersCard" style="margin:0 0 14px"><h3 style="margin:0 0 10px">Letters from Glovels</h3>'
+      + GlvLetterCards.html(s.letters) + '<p style="margin:10px 0 0;font-size:12.4px;color:var(--muted)">Share them with the student. Tell your Glovels contact what they think, or what to change.</p></section>');
+  }
   $('#p-docs').innerHTML = docCards(s, DOCS,
     'Everything a university asks for. Upload what you have — each one is checked and '
     + 'marked verified, and the student never has to send it twice.');
@@ -3533,5 +3540,7 @@ if (location.protocol === 'file:') {
 <!-- /GLOVELS-PW-EYE -->
 <script src="/staff-menu.js?v=358" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
+<script>window.__LETTERS_KIND = 'partner';</script>
+<script src="/letter-cards.js?v=360"></script>
 </body>
 </html>

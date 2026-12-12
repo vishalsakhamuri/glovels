@@ -306,7 +306,8 @@ function nextOf(it, names, today) {
   if ((it.status === 'student' || it.status === 'recommender')) {
     const since = it.status === 'student' ? it.data.sharedAt : it.data.recommenderAt;
     const d = since ? DAYS.daysBetweenDays(DAYS.istDay(since), today || DAYS.istDay(Date.now())) : 0;
-    if (d >= WAIT_FROM) what = 'waiting ' + d + ' days';
+    /* "With student · shared N days ago" from day 3 (section 11.1). */
+    if (d >= WAIT_FROM) what = it.status === 'student' ? 'shared ' + d + ' days ago' : 'waiting ' + d + ' days';
   }
   if (['drafting', 'revising'].includes(it.status) && needsNew(it)) what = 'Changes to make';
   return { who, what, colour: COLOUR[s.who], whoKey: s.who, unassigned: s.who === 'writer' && !it.writer_id };
@@ -395,6 +396,96 @@ function order(items, deadlineOf, today) {
     || key(a).localeCompare(key(b)) || Number(a.id) - Number(b.id));
 }
 
+/* ------------------------------------------------------------ checks */
+/*
+ * Patch 360 (section 9): checks on the text of a version, against the
+ * student's profile and the item's universities. They only warn; they never
+ * block sending or approval. A fact the profile does not hold is a grey
+ * "cannot be checked" line, not a warning.
+ *
+ *   ctx = { unis: [{ name, short, words }], others: [name], profile: { start, end, cgpa, english, englishTest }, recommender }
+ */
+const norm = s => String(s || '').toLowerCase().replace(/[\u2010-\u2015]/g, '-').replace(/\s+/g, ' ').trim();
+const PAGE_LIMIT = { lor: 2, cv: 3 };
+function named(text, u) {
+  const t = norm(text);
+  return [u.name, u.short].filter(Boolean).some(n => norm(n).length > 2 && t.includes(norm(n)));
+}
+function checksOf(it, txt, ctx) {
+  if (!txt) return null;
+  if (txt.unreadable) return { unreadable: true, list: [], warnings: 0, flags: [] };
+  const list = [], flags = [];
+  const warn = text => list.push({ state: 'warn', text });
+  const ok = text => list.push({ state: 'ok', text });
+  const grey = text => list.push({ state: 'grey', text });
+  const paras = txt.paras || [];
+  const all = paras.join('\n');
+  const C = ctx || {};
+  /* Length */
+  if (it.type === 'sop' || it.type === 'ml') {
+    const lims = (C.unis || []).map(u => Number(u.words) || 0).filter(n => n > 0);
+    const lim = lims.length ? Math.min(...lims) : 0;
+    if (lim) (txt.words > lim ? warn : ok)(txt.words + ' of ' + lim + ' words');
+    else grey(txt.words + ' words · no word limit on the catalogue');
+  } else {
+    const lim = PAGE_LIMIT[it.type];
+    const pg = Number(txt.pages || 1);
+    if (pg > lim) warn(pg + ' pages · over the limit'); else ok(pg + (pg === 1 ? ' page' : ' pages'));
+  }
+  /* The universities */
+  if (it.type === 'cv') {
+    const hit = (C.others || []).concat((C.unis || []).map(u => u.name)).find(n => n && norm(all).includes(norm(n)));
+    if (hit) { warn('Names ' + hit + ' · one CV is used for every application'); flags.push(hit); }
+    else ok('Names no university');
+  } else {
+    const missing = (C.unis || []).filter(u => !named(all, u));
+    missing.forEach(u => warn('Does not name ' + u.name));
+    if ((C.unis || []).length && !missing.length) ok('Names ' + C.unis.map(u => u.name).join(', '));
+    const mine = (C.unis || []).map(u => norm(u.name));
+    (C.others || []).filter(n => n && !mine.some(m => m.includes(norm(n)) || norm(n).includes(m))).forEach(n => {
+      const i = paras.findIndex(p => norm(p).includes(norm(n)));
+      if (i >= 0) { warn('Names ' + n + ' in paragraph ' + (i + 1) + ' · this letter is for ' + ((C.unis || [])[0] ? C.unis[0].name : 'another university')); flags.push(n); }
+    });
+  }
+  /* Profile facts: study years, CGPA, English score */
+  const P = C.profile || {};
+  const yr = /\b((?:19|20)\d{2})\s*(?:-|\u2013|—|to)\s*((?:19|20)\d{2})\b/.exec(all.replace(/[\u2010-\u2015]/g, '-'));
+  if (yr) {
+    if (P.start && P.end) {
+      if (yr[1] !== String(P.start) || yr[2] !== String(P.end)) { warn('Says ' + yr[1] + '\u2013' + yr[2] + ' · the profile says ' + P.start + '\u2013' + P.end); flags.push(yr[0]); }
+      else ok('Study years match the profile');
+    } else grey('Study years ' + yr[1] + '\u2013' + yr[2] + ' cannot be checked · not on the profile');
+  }
+  const cg = /\bCGPA\b(?:\s*(?:of|is|:|was))?\s*(\d{1,2}(?:\.\d{1,2})?)/i.exec(all) || /(\d{1,2}\.\d{1,2})\s*(?:\/\s*10\s*)?CGPA/i.exec(all);
+  if (cg) {
+    if (P.cgpa) { if (Math.abs(Number(cg[1]) - Number(P.cgpa)) > 0.001) { warn('Says CGPA ' + cg[1] + ' · the profile says ' + P.cgpa); flags.push(cg[0].trim()); } else ok('CGPA matches the profile'); }
+    else grey('CGPA ' + cg[1] + ' cannot be checked · not on the profile');
+  }
+  const en = /\b(IELTS|TOEFL|PTE|Duolingo)\b[^0-9]{0,20}(\d{1,3}(?:\.\d)?)/i.exec(all);
+  if (en) {
+    if (P.english && P.englishTest && norm(P.englishTest).includes(en[1].toLowerCase())) {
+      if (Math.abs(Number(en[2]) - Number(P.english)) > 0.001) { warn('Says ' + en[1].toUpperCase() + ' ' + en[2] + ' · the profile says ' + P.english); flags.push(en[0].trim()); }
+      else ok(en[1].toUpperCase() + ' score matches the profile');
+    } else grey(en[1].toUpperCase() + ' ' + en[2] + ' cannot be checked · not on the profile');
+  }
+  /* The recommender */
+  if (it.type === 'lor') {
+    const r = String(C.recommender || '').replace(/^(dr|prof|professor|mr|mrs|ms)\.?\s+/i, '').split(/[,(]/)[0].trim();
+    const key = r.split(/\s+/).filter(w => w.length > 1).pop() || '';
+    if (!key) grey('Recommender not set · cannot be checked');
+    else if (norm(all).includes(norm(key))) ok('Recommender’s name found');
+    else warn('Recommender’s name not found');
+  }
+  return { list, warnings: list.filter(x => x.state === 'warn').length, flags };
+}
+/** Paragraphs of the latest version, marked where they changed since the one before. */
+function diffParas(cur, prev) {
+  if (!cur || cur.unreadable) return null;
+  const before = new Set(((prev && !prev.unreadable && prev.paras) || []).map(norm));
+  const has = !!(prev && !prev.unreadable && prev.paras);
+  return (cur.paras || []).map(p => ({ text: p, changed: has && !before.has(norm(p)) }));
+}
+
 /* ------------------------------------------------ the shortlist's asks */
 /* Patch 357: what each university on the office's list asks for, read from
    the catalogue — shared by the routes, the Writing status and the board. */
@@ -431,7 +522,7 @@ function writingStatus(f) {
 }
 
 module.exports = {
-  officeRows, asksOfProg, factsOf, writingStatus,
+  officeRows, asksOfProg, factsOf, writingStatus, checksOf, diffParas,
   TYPES, TYPE_KEYS, STATUSES, ST, COLOUR, VIA, VIA_SAID, SEND_BACK_MAX, ASK_MAX, COMMENT_MAX, RECOMMENDER_MAX,
   DUE_BEFORE, WAIT_FROM, MAX_BYTES,
   clean, oneLine, isDay, fileProblem, uploadedSinceApproval, latest, lastApproved, latestApproved, needsNew, nameOf, itemSaid, code,

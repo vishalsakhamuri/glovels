@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const L = require('./letters');
+const DOCTEXT = require('./doctext');   // patch 360: the words in a version
 const DAYS = require('./days');
 
 const SETTINGS_KEY = 'lettersSettings';
@@ -241,7 +242,11 @@ module.exports = function mountLetters(ctx) {
     if (syncFiling(after)) { db.saveLetter(after, after.rev); after = db.letterById(it.id); }
     const undo = remember(before, after, extra);
     try { db.log(s.name, 'letters: ' + (message || 'changed'), st.name + ' · ' + L.itemSaid(after) + ' (' + L.code(after) + ')'); } catch (e) { /* the change stands */ }
-    try { if (ctx.live) ctx.live.toStaff && ctx.live.toStaff('letters', { studentId: st.id }); } catch (e) { /* not fatal */ }
+    try {
+      if (ctx.live && ctx.live.toStaff) [...new Set([after.writer_id, after.reviewer_id, st.counsellor_id].map(Number).filter(Boolean))]
+        .forEach(sid => ctx.live.toStaff(sid, 'letters', { studentId: st.id, itemId: after.id }));
+    } catch (e) { /* not fatal */ }
+    if (extra && typeof extra.then === 'function') { try { extra.then(after); } catch (e) { console.error('[letters] after', e && e.message); } }
     json(res, 200, { ok: true, message, undo, item: view(s, st, after), letters: fileView(s, st, { lite: true }) });
     return true;
   }
@@ -411,6 +416,8 @@ module.exports = function mountLetters(ctx) {
       hist(it, s, 'Signed copy uploaded · ' + file, { from: L.ST.recommender.label, to: L.ST.final.label });
     } else {
       const v = { n: plan.n, file, stored, bytes: f.data.length, by: String(s.name || ''), byId: Number(s.id), at };
+      /* Patch 360: the text, read once now, for the preview and the checks. */
+      try { v.text = DOCTEXT.paragraphs(file, f.data); } catch (e) { v.text = { unreadable: true }; }
       if (plan.inReview) v.sentAt = at;
       (it.data.versions || (it.data.versions = [])).push(v);
       hist(it, s, 'Version ' + plan.n + ' uploaded · ' + file, plan.to !== it.status ? { from: L.ST[it.status].label, to: L.ST[plan.to].label } : {});
@@ -435,6 +442,7 @@ module.exports = function mountLetters(ctx) {
     const via = L.VIA_SAID[b.via] || '';
     let msg = '';
     const mv = (what, extra) => hist(it, s, what, Object.assign({ from, to: L.ST[to].label }, extra || {}));
+    let wasShared = false;
     switch (plan.action) {
       case 'draft': mv('Marked as drafting'); msg = 'Marked as drafting'; break;
       case 'send':
@@ -442,6 +450,7 @@ module.exports = function mountLetters(ctx) {
         mv('Sent to ' + names.reviewer + ' for review · version ' + v.n);
         msg = 'Version ' + v.n + ' sent to ' + names.reviewer + ' for review'; break;
       case 'approve':
+        wasShared = !!L.lastApproved(it);
         v.approvedBy = String(s.name || ''); v.approvedById = Number(s.id); v.approvedAt = at;
         if (!v.sentAt) v.sentAt = at;
         it.data.sharedAt = at; it.data.sentBack = null;
@@ -484,7 +493,8 @@ module.exports = function mountLetters(ctx) {
         msg = 'Reopened · Revising' + (L.TYPES[it.type].slot ? ' · its file has left Documents' : ''); break;
     }
     it.status = to;
-    return commit(res, s, st, it, before, msg);
+    /* Patch 360: an approval tells the student (or their agency). */
+    return commit(res, s, st, it, before, msg, plan.action === 'approve' ? { then: after => tellReady(st, after, wasShared) } : null);
   }
   route('POST', /^\/api\/staff\/items\/(\d+)\/move$/, caseworkOnly(async (req, res, s, m) => {
     const b = await readJson(req);
@@ -644,11 +654,42 @@ module.exports = function mountLetters(ctx) {
     v.reviewRound = (it.data.versions || []).filter(x => x.sentAt).length;
     v.reReview = (it.data.history || []).some(h => /^Sent back to /.test(h.what));
     v.studentAskedNew = !!(it.data.studentAsked && it.status === 'review' && L.latest(it) && Number(L.latest(it).n) > Number((L.lastApproved(it) || {}).n || 0));
+    const ck = checksFor(it);
+    v.warnings = ck ? ck.warnings : 0;
+    v.checksRan = !!ck && !ck.unreadable;
     if (full) {
+      v.checks = ck;
+      v.text = textFor(it);
       v.profile = profileBits(st.id);
       v.brief = (it.data.unis || []).map(pid => { const p = progOf(pid); const a = asksOf(p); return { university: p ? p.university : '', program: p ? p.program : '', words: a.words, asks: a }; });
     }
     return v;
+  }
+  /* Patch 360: what the checks compare a version with. */
+  function checkCtx(it) {
+    let p = {};
+    try { p = db.getProfile(it.student_id) || {}; } catch (e) { p = {}; }
+    const y4 = x => { const m = /((?:19|20)\d{2})/.exec(String(x || '')); return m ? m[1] : ''; };
+    const mine = (it.data.unis || []).map(String);
+    const unis = mine.map(pid => { const pr = progOf(pid); return pr ? { name: String(pr.university || ''), short: String(pr.shortName || ''), words: asksOf(pr).words } : null; }).filter(Boolean);
+    const others = [...new Set((db.getShortlist(it.student_id) || []).filter(r => !mine.includes(String(r.prog_id))).map(r => String(r.university || '')).filter(Boolean))];
+    return { unis, others, recommender: it.data.recommender || '',
+      profile: { start: y4(p.d_start), end: y4(p.d_pass || p.d_year), cgpa: p.d_cgpa ? String(p.d_cgpa).replace(/[^0-9.]/g, '') : '', english: p.e_score ? String(p.e_score).replace(/[^0-9.]/g, '') : '', englishTest: String(p.e_test || '') } };
+  }
+  function checksFor(it) {
+    const vs = it.data.versions || [];
+    const lt = vs[vs.length - 1];
+    if (!lt || !lt.text) return null;
+    return L.checksOf(it, lt.text, checkCtx(it));
+  }
+  function textFor(it) {
+    const vs = it.data.versions || [];
+    const lt = vs[vs.length - 1];
+    if (!lt) return null;
+    if (!lt.text) return null;
+    if (lt.text.unreadable) return { unreadable: true };
+    const c = checksFor(it);
+    return { paras: L.diffParas(lt.text, vs.length > 1 ? vs[vs.length - 2].text : null), flags: c ? c.flags : [] };
   }
   const isWritersMove = it => ['tostart', 'drafting', 'revising'].includes(it.status);
   const sentBackOpen = it => it.status === 'drafting' && !!it.data.sentBack && L.needsNew(it);
@@ -697,7 +738,7 @@ module.exports = function mountLetters(ctx) {
       review: inRev.length,
       soon: inRev.filter(x => x.v.due.days != null && x.v.due.days >= 0 && x.v.due.days <= 3).length,
       late: inRev.filter(x => x.v.due.late).length,
-      warn: 0,
+      warn: inRev.filter(x => x.v.warnings > 0).length,
       sentback: rows.filter(x => x.v.view === 'sentback').length,
       approved: rows.filter(x => x.v.approvedByMe).length,
       oldest: inRev.reduce((m, x) => Math.max(m, x.v.waitingDays || 0), 0),
@@ -732,6 +773,204 @@ module.exports = function mountLetters(ctx) {
         subject: { href: '/letters.html?v=writing&item=' + it.id }, at: sb.at });
     });
     return out;
+  }
+
+  /* ------------------------------------- what the student (or agency) sees */
+  /*
+   * Patch 360 (section 11.1): a view card per item once a version has been
+   * approved — never before. The card keeps the last approved version while
+   * changes the student asked for are being made, says "Updated <date>" when
+   * a newer approved version replaced it, and "Final · in your Documents" at
+   * the end. Notes, reviewers, checks and history never appear. For a
+   * student an agency added, the card and the email go to the agency.
+   */
+  const viaAgency = st => !!(st && st.partner_id);
+  function cardsFor(st) {
+    return db.lettersFor(st.id).map(it => {
+      const la = L.lastApproved(it);
+      if (!la) return null;
+      const approved = (it.data.versions || []).filter(x => x.approvedAt);
+      const sa = it.data.studentAsked;
+      const changing = it.status !== 'final' && it.status !== 'student' && it.status !== 'recommender' && !!sa && String(sa.at) > String(la.approvedAt);
+      const unis = (it.data.unis || []).map(pid => { const p = progOf(pid); return p ? String(p.university || '') : ''; }).filter(Boolean);
+      return { id: it.id, type: it.type, what: L.TYPES[it.type].long + (it.type === 'lor' && it.data.recommender ? ' (' + it.data.recommender + ')' : ''), unis,
+        version: la.n, sharedAt: approved[0].approvedAt, updatedAt: approved.length > 1 ? la.approvedAt : '',
+        state: it.status === 'final' ? 'final' : changing ? 'changing' : it.status === 'recommender' ? 'recommender' : 'ready',
+        inDocuments: it.status === 'final' && !!L.TYPES[it.type].slot, pdf: /\.pdf$/i.test(la.file || '') };
+    }).filter(Boolean);
+  }
+  function viewFor(it) {
+    const la = L.lastApproved(it);
+    if (!la) return null;
+    const t = la.text && !la.text.unreadable ? la.text.paras : null;
+    return { id: it.id, what: L.TYPES[it.type].long, version: la.n, paras: t, pdf: !t && /\.pdf$/i.test(la.file || '') };
+  }
+  function sendApprovedPdf(res, it, la) {
+    const file = path.join(uploadDir, String(it.student_id), 'letters', la.stored);
+    if (!/\.pdf$/i.test(la.file || '') || !fs.existsSync(file)) return json(res, 404, { error: 'Not found' });
+    /* In the browser only: inline, never offered as a download. */
+    res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    fs.createReadStream(file).pipe(res);
+    return true;
+  }
+  /* The student's own: GET /api/letters, …/:id/view, …/:id/pdf */
+  const studentItem = (s, id) => {
+    if (!s || s.role !== 'student') return null;
+    const it = db.letterById(id);
+    if (!it || Number(it.student_id) !== Number(s.id)) return null;
+    const st = db.studentById(s.id);
+    if (!st || viaAgency(st)) return null;
+    return it;
+  };
+  route('GET', '/api/letters', async (req, res, s) => {
+    if (!s || s.role !== 'student') return json(res, 403, { error: 'Not your workspace' });
+    const st = db.studentById(s.id);
+    return json(res, 200, { cards: st && !viaAgency(st) ? cardsFor(st) : [] });
+  });
+  route('GET', /^\/api\/letters\/(\d+)\/view$/, async (req, res, s, m) => {
+    const it = studentItem(s, Number(m[1]));
+    const v = it && viewFor(it);
+    if (!v) return json(res, 403, { error: 'Not yours to read.' });
+    return json(res, 200, v);
+  });
+  route('GET', /^\/api\/letters\/(\d+)\/pdf$/, async (req, res, s, m) => {
+    const it = studentItem(s, Number(m[1]));
+    const la = it && L.lastApproved(it);
+    if (!la) return json(res, 403, { error: 'Not yours to read.' });
+    return sendApprovedPdf(res, it, la);
+  });
+  /* The agency's: …/partner/letters/:id/view and /pdf, for its own students. */
+  const agencyItem = (s, id) => {
+    if (!s || s.role !== 'partner' || !ctx.theirStudent) return null;
+    const it = db.letterById(id);
+    if (!it) return null;
+    const st = ctx.theirStudent(s, it.student_id);
+    return st && viaAgency(st) ? it : null;
+  };
+  route('GET', /^\/api\/partner\/letters\/(\d+)\/view$/, async (req, res, s, m) => {
+    const it = agencyItem(s, Number(m[1]));
+    const v = it && viewFor(it);
+    if (!v) return json(res, 403, { error: 'Not your student.' });
+    return json(res, 200, v);
+  });
+  route('GET', /^\/api\/partner\/letters\/(\d+)\/pdf$/, async (req, res, s, m) => {
+    const it = agencyItem(s, Number(m[1]));
+    const la = it && L.lastApproved(it);
+    if (!la) return json(res, 403, { error: 'Not your student.' });
+    return sendApprovedPdf(res, it, la);
+  });
+  /* "Your <type> is ready to read" — when a version is first shared and
+     when it is updated; to the agency for a student it added. */
+  /* Which version of each item the student (or agency) was last told of,
+     kept outside the item so it does not change the item's rev: an Undo and
+     a second approval of the same version send nothing new. */
+  const told = () => { try { return db.content('lettersTold') || {}; } catch (e) { return {}; } };
+  function tellReady(st, it, update) {
+    if (!ctx.mail || !ctx.EMAILS) return;
+    const la = L.lastApproved(it);
+    const n = la ? Number(la.n) : 0;
+    const t0 = told();
+    const had = Number(t0[it.id] || 0);
+    if (n && had >= n) return;
+    if (had) update = true;
+    try { t0[it.id] = n; db.setContent('lettersTold', t0, 'system'); } catch (e) { /* send anyway */ }
+    const what = L.TYPES[it.type].long;
+    const site = String(ctx.siteUrl || '').replace(/\/+$/, '');
+    let to = '', name = '', forWhom = '', link = '';
+    if (viaAgency(st)) {
+      const ag = db.studentById(st.partner_id);
+      if (!ag || !ag.email) return;
+      to = ag.email; name = ag.name || 'there'; forWhom = st.name; link = site + '/partner';
+    } else {
+      if (!st.email || Number(st.no_email)) return;
+      to = st.email; name = st.name; link = site + '/dashboard#letters';
+    }
+    try { Promise.resolve(ctx.mail.send(Object.assign({ to }, ctx.EMAILS.letterReady({ name, what, forWhom, update, link })))).catch(() => {}); } catch (e) { /* the card is there either way */ }
+  }
+
+  /* ------------------------------- the morning list and the day-3 task */
+  /*
+   * Every few minutes, from 9:00 (India): each reviewer with work waiting
+   * gets one email a day listing it, oldest first — never one per item. And
+   * an item that has been with the student for 3 days gives the counsellor a
+   * task: "Ask <student> about their <type>" (once per version shared).
+   */
+  const DIGEST_HOUR = process.env.LETTERS_DIGEST_HOUR != null && process.env.LETTERS_DIGEST_HOUR !== '' ? Number(process.env.LETTERS_DIGEST_HOUR) : 9;
+  /* The list goes out in the morning only: a reviewer whose first item
+     arrives in the evening hears the next morning, not at night. */
+  const DIGEST_WINDOW = Number(process.env.LETTERS_DIGEST_HOURS) > 0 ? Number(process.env.LETTERS_DIGEST_HOURS) : 3;
+  const SWEEP_MS = Number(process.env.LETTERS_SWEEP_MS) > 0 ? Number(process.env.LETTERS_SWEEP_MS) : 10 * 60 * 1000;
+  function sweep(nowMs) {
+    const t = nowMs || Date.now();
+    const today = DAYS.istDay(t);
+    let all;
+    try { all = db.allLetters(); } catch (e) { return; }
+    /* the day-3 tasks — which item was asked about is kept outside the item
+       (content key lettersAsked: id → {at: sharedAt, task}), so the sweep
+       never changes an item someone has open. A task whose item has moved
+       on is closed. */
+    let asked = {};
+    try { asked = db.content('lettersAsked') || {}; } catch (e) { asked = {}; }
+    let askedChanged = false;
+    const byId = new Map(all.map(x => [String(x.id), x]));
+    Object.keys(asked).forEach(k => {
+      const x = byId.get(k), a = asked[k];
+      if (x && x.status === 'student' && x.data.sharedAt === a.at) return;
+      try { const tk = a.task && db.getTask(a.task); if (tk && String(tk.status) === 'open') db.updateTask(tk.id, { status: 'done' }); } catch (e) { /* gone */ }
+      delete asked[k]; askedChanged = true;
+    });
+    all.forEach(it0 => {
+      if (it0.status !== 'student' || !it0.data.sharedAt) return;
+      const d = DAYS.daysBetweenDays(DAYS.istDay(it0.data.sharedAt), today);
+      if (d < L.WAIT_FROM || it0.data.askTaskFor === it0.data.sharedAt || (asked[it0.id] && asked[it0.id].at === it0.data.sharedAt)) return;
+      const st = db.studentById(it0.student_id);
+      if (!st || !db.openFile(st) || !st.counsellor_id) return;
+      const it = clone(it0);
+      try {
+        const task = db.addTask({ studentId: st.id, ownerId: st.counsellor_id, key: 'custom', title: 'Ask ' + String(st.name || '').split(' ')[0] + ' about their ' + L.TYPES[it.type].long,
+          dueAt: today, basis: 'sla', status: 'open', source: 'manual', note: 'Letters & CV: with the student for ' + d + ' days. Record their answer on the item.' });
+        asked[it.id] = { at: it.data.sharedAt, task: task ? Number(task.id) : 0 }; askedChanged = true;
+        if (ctx.live && ctx.live.toStaff) ctx.live.toStaff(st.counsellor_id, 'task', { studentId: st.id, studentName: st.name, title: 'Ask about the letters' });
+      } catch (e) { console.error('[letters] day-3 task', e && e.message); }
+    });
+    if (askedChanged) { try { db.setContent('lettersAsked', asked, 'system'); } catch (e) { /* next sweep */ } }
+    /* the morning list */
+    const hour = Number(new Date(t + 5.5 * 3600e3).getUTCHours());
+    if (hour < DIGEST_HOUR || hour >= DIGEST_HOUR + DIGEST_WINDOW || !ctx.mail || !ctx.EMAILS) return;
+    let state = {};
+    try { state = db.content('lettersDigest') || {}; } catch (e) { state = {}; }
+    if (state.day !== today) state = { day: today, sent: [] };
+    const byReviewer = new Map();
+    all.forEach(it => {
+      if (it.status !== 'review' || !it.reviewer_id || Number(it.reviewer_id) === Number(it.writer_id)) return;
+      const st = db.studentById(it.student_id); if (!st || !db.openFile(st)) return;
+      if (!byReviewer.has(it.reviewer_id)) byReviewer.set(it.reviewer_id, []);
+      byReviewer.get(it.reviewer_id).push({ it, st });
+    });
+    const site = String(ctx.siteUrl || '').replace(/\/+$/, '');
+    let changed = false;
+    for (const [rid, list] of byReviewer) {
+      if ((state.sent || []).includes(Number(rid))) continue;
+      const rv = db.studentById(rid);
+      if (!rv || !rv.email || !isStaff(rv)) continue;
+      const sentAt = x => { const lt = L.latest(x.it); return (lt && lt.sentAt) || x.it.updated_at || ''; };
+      list.sort((a, b) => String(sentAt(a)).localeCompare(String(sentAt(b))));
+      const rows = list.map(x => {
+        const d = DAYS.daysBetweenDays(DAYS.istDay(sentAt(x)), today);
+        const due = L.dueOf(x.it, deadlineOf, today);
+        return { what: L.itemSaid(x.it), student: x.st.name, writer: staffName(x.it.writer_id) || 'nobody', waiting: d <= 0 ? 'since today' : d === 1 ? '1 day' : d + ' days', due: due.date ? due.date : '' };
+      });
+      try { Promise.resolve(ctx.mail.send(Object.assign({ to: rv.email }, ctx.EMAILS.reviewDigest({ name: rv.name, rows, link: site + '/letters?v=reviews' })))).catch(() => {}); } catch (e) { /* next sweep */ }
+      state.sent = (state.sent || []).concat(Number(rid));
+      changed = true;
+    }
+    if (changed || state.day === today) { try { db.setContent('lettersDigest', state, 'system'); } catch (e) { /* next sweep */ } }
+  }
+  if (!ctx.noTimers) {
+    const timer = setInterval(() => { try { sweep(); } catch (e) { console.error('[letters] sweep', e && e.message); } }, SWEEP_MS);
+    if (timer.unref) timer.unref();
+    const first = setTimeout(() => { try { sweep(); } catch (e) { /* next */ } }, 5000);
+    if (first.unref) first.unref();
   }
 
   /* ------------------------------------------ the shortlist adds letters */
@@ -846,5 +1085,5 @@ module.exports = function mountLetters(ctx) {
     return json(res, 200, { ok: true, message: all.length + (all.length === 1 ? ' letter' : ' letters') + ' created from the shortlist', created: all.length, letters: fileView(s, st, { lite: true }) });
   }));
 
-  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf, onListAdd, onListRemove, alertsFor, countsFor };
+  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf, onListAdd, onListRemove, alertsFor, countsFor, cardsFor, sweep };
 };

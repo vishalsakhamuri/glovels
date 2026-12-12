@@ -620,10 +620,51 @@ Open the file: ${siteUrl}/counsellor`,
   },
 };
 
+/* Patch 360: an approved letter is ready to read. The student (or, for a
+   student an agency added, the agency) — never notes, reviewers or checks. */
+T.letterReady = ({ name, what, forWhom, update, link }) => {
+  const first = String(name || '').split(' ')[0] || 'there';
+  const subj = (forWhom ? forWhom + '’s ' : 'Your ') + what + (update ? ' has been updated' : ' is ready to read');
+  return {
+    subject: subj,
+    text: `Hi ${first},
+
+${forWhom ? forWhom + '’s ' + what : 'Your ' + what} ${update ? 'has a new version' : 'is ready to read'}. It has been checked by our team.
+
+Read it here: ${link}
+
+Questions or changes? ${forWhom ? 'Tell your Glovels contact' : 'Message your counsellor'} — they will make the changes.`,
+    html: shell(subj,
+      p('Hi ' + esc(first) + ',') +
+      p((forWhom ? esc(forWhom) + '’s <b>' + esc(what) + '</b>' : 'Your <b>' + esc(what) + '</b>') + (update ? ' has a new version.' : ' is ready to read.') + ' It has been checked by our team.') +
+      button(link, 'Read it') +
+      small('Questions or changes? ' + (forWhom ? 'Tell your Glovels contact' : 'Message your counsellor') + ' — they will make the changes.')),
+  };
+};
+
 /* The wrapper, exported on its own. The daily digest builds its own body — a
    list that changes shape every morning — and still has to look like every
    other email this site sends. */
 T.shell = shell;
+
+/* Patch 360: each reviewer's morning list — what is waiting, oldest first. */
+T.reviewDigest = ({ name, rows, link }) => {
+  const first = String(name || '').split(' ')[0] || 'there';
+  const subj = rows.length + (rows.length === 1 ? ' letter is' : ' letters are') + ' waiting for your review';
+  return {
+    subject: subj,
+    text: `Hi ${first},
+
+${rows.map(r => '- ' + r.what + ' for ' + r.student + ' — written by ' + r.writer + ', waiting ' + r.waiting + (r.due ? ', due ' + r.due : '')).join('\n')}
+
+Open Reviews: ${link}`,
+    html: shell(subj,
+      p('Hi ' + esc(first) + ',') + p('Waiting for your review, oldest first:') +
+      '<ul style="margin:0 0 16px;padding-left:18px;font:400 14px/1.7 Helvetica,Arial,sans-serif;color:#0e1a24">'
+      + rows.map(r => '<li><b>' + esc(r.what) + '</b> for ' + esc(r.student) + ' — written by ' + esc(r.writer) + ', waiting ' + esc(r.waiting) + (r.due ? ', due ' + esc(r.due) : '') + '</li>').join('') + '</ul>' +
+      button(link, 'Open Reviews')),
+  };
+};
 
 /* Patch 206: a booked call. `when` is already worded on the reader's clock. */
 T.callBooked = ({ name, when, whenOffice }) => {

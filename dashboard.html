@@ -1119,6 +1119,12 @@ a.p-logo{display:block;text-decoration:none}
       <div id="draftWrap"></div>
     </section>
 
+    <!-- Patch 360: the letters Glovels wrote, once a reviewer approved them. -->
+    <section class="p-sec" id="lettersSec" hidden>
+      <div class="p-sec-head"><h2 id="letters">Your letters from Glovels</h2></div>
+      <div id="lettersWrap"></div>
+    </section>
+
 
     <!-- Round 178 (BUG-094): WHAT'S HAPPENED. The automatic notices — a
          university added to your list, a document asked for again, a payment
@@ -3177,5 +3183,21 @@ if ('serviceWorker' in navigator) {
 }());
 </script>
 <!-- /GLOVELS-PW-EYE -->
+<script src="/letter-cards.js?v=360"></script>
+<script>
+/* Patch 360: one card per letter a reviewer has approved; none before. */
+(function () {
+  var sec = document.getElementById('lettersSec'), wrap = document.getElementById('lettersWrap');
+  if (!sec || !wrap || !window.GlvLetterCards) return;
+  fetch('/api/letters', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : { cards: [] }; }).then(function (d) {
+    var cards = (d && d.cards) || [];
+    if (!cards.length) return;
+    GlvLetterCards.css();
+    wrap.innerHTML = GlvLetterCards.html(cards);
+    sec.hidden = false;
+    if (location.hash === '#letters') setTimeout(function () { sec.scrollIntoView({ behavior: 'smooth' }); }, 200);
+  }).catch(function () { /* nothing to show */ });
+}());
+</script>
 </body>
 </html>

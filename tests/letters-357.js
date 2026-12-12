@@ -37,6 +37,17 @@ module.exports = async function c357(T, getBrowser, setBrowser) {
   check('LC-23: Undo of the QA Uni D addition — the shortlist and every item as they were', r.status === 200 && !onList && JSON.stringify(L7.items.map(x => [x.id, x.unis.map(u => u.progId)])) === snap, JSON.stringify(r.body));
   r = await req('CA', 'POST', '/api/staff/student/' + id('S7') + '/shortlist-undo', { token: 'x' });
   check('LC-23: a spent undo is refused', r.status === 410);
+  /* Review: a university the student had marked is taken onto the list, then Undo — the student's own pick stays. */
+  {
+    const d = T.D(); const p = d.prepare('SELECT program, university, intakes FROM shortlist WHERE prog_id = ? LIMIT 1').get(U.D) || { program: 'QA', university: 'QA Uni D', intakes: '[]' };
+    d.prepare('INSERT OR REPLACE INTO shortlist (student_id, prog_id, program, university, added_by, added_at, intakes) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id('S7'), U.D, p.program, p.university, 'student', new Date().toISOString(), p.intakes || '[]');
+    d.close();
+    const rr = await addUni('S7', U.D);
+    const u2 = await req('CA', 'POST', '/api/staff/student/' + id('S7') + '/shortlist-undo', { token: rr.body.letters && rr.body.letters.undo });
+    const still = (await req('a', 'GET', '/api/staff/student/' + id('S7'))).body.shortlist.some(p2 => String(p2.id) === U.D);
+    check('LC-23 (review): Undo after taking the student’s own pick onto the list keeps the pick on the shortlist', u2.status === 200 && still, JSON.stringify(u2.body));
+    const d2 = T.D(); d2.prepare('DELETE FROM shortlist WHERE student_id = ? AND prog_id = ?').run(id('S7'), U.D); d2.close();
+  }
   r = await req('SD', 'POST', '/api/staff/student/' + id('S7') + '/shortlist', { id: U.D });
   check('PS: QA Staff D cannot add to S-7’s list', r.status === 403);
 
