@@ -3349,9 +3349,10 @@ document.addEventListener('click', async e => {
     promote.disabled = true;
     promote.textContent = 'Adding\u2026';
     try {
-      await addToList(promote.dataset.promote);
+      const got = await addToList(promote.dataset.promote);
       paintRecord(await api('GET', '/api/staff/student/' + openId));
-      toast('Moved onto their shortlist.');
+      if (got && got.letters && window.GlvLetters) GlvLetters.listAdded(got.letters, () => refreshCase());
+      else toast('Moved onto their shortlist.');
     } catch (err) {
       promote.disabled = false;
       promote.textContent = 'Put on their shortlist';
@@ -3382,13 +3383,15 @@ document.addEventListener('click', async e => {
   if (add) {
     add.disabled = true;
     try {
-      await addToList(add.dataset.uniadd);
+      const got = await addToList(add.dataset.uniadd);
       await refreshCase();
       /* The panel stays open — a counsellor agreeing a shortlist on a call is
          adding five, not one. */
       $('#uniAdd').hidden = false;
       searchUnis($('#uniQ').value || '');
-      toast('Added, and the student has been told.');
+      /* Patch 357: what it added under Letters & CV, with Undo. */
+      if (got && got.letters && window.GlvLetters) GlvLetters.listAdded(got.letters, () => refreshCase());
+      else toast('Added, and the student has been told.');
     } catch (err) {
       add.disabled = false;
       if (!err.cancelled) alert(err.message || 'That did not add.');

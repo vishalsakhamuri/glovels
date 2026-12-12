@@ -6617,7 +6617,17 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
 
   /* Patch 356: Letters & CV — the items Glovels writes for a student, and
      the rules between their statuses (server/letters.js, server/lettersapi.js). */
-  const LETTERS = require('./lettersapi.js')({ route, caseworkOnly, json, readJson, readBody, parseMultipart, db, uploadDir, disposition, MATCHES, UNIS, live });
+  const LETTERS = require('./lettersapi.js')({ route, caseworkOnly, json, readJson, readBody, parseMultipart, db, uploadDir, disposition, MATCHES, UNIS, live,
+    /* Patch 357: Undo of "+ Add a university" takes it off the list again. */
+    unlist: (s, st, pid) => {
+      db.removeShortlist(st.id, pid, { name: s.name, role: s.role });
+      try { db.removeApplication(st.id, pid); } catch (e) { /* none */ }
+      try { TASKS.syncTasks(db, st); } catch (e) { /* the next sweep */ }
+      try { live.toStudent(st.id, 'shortlist', {}); } catch (e) { /* not fatal */ }
+      db.log(s.name, 'undid adding a university', st.name + ' — ' + pid);
+    } });
+  /* Was this programme on the office's list (not the student's own marks or a held pick)? */
+  const onOfficeList = (sid, pid) => db.getShortlist(sid).some(x => String(x.prog_id) === String(pid) && !['student', 'held'].includes(String(x.added_by || '')));
 
   route('GET', /^\/api\/staff\/student\/(\d+)$/, caseworkOnly(async (req, res, s, m) => {
     const id = Number(m[1]);
@@ -6767,6 +6777,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       if (!p) return json(res, 404, { error: 'No such programme in the catalogue.' });
 
       const already = db.getShortlist(id).some(x => String(x.prog_id) === String(p.id));
+      const wasOffice = onOfficeList(id, p.id);
       /* Round 175 (item 4): a programme whose every published deadline has
          passed is not added on a click. The screen is told (409, closed) and
          asks "Add anyway?"; a second request with force:true goes through,
@@ -6818,7 +6829,11 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         pingThread(id);
         live.toStudent(id, 'shortlist', {});
       }
-      return json(res, 200, { shortlist: stateFor(st).shortlist, apps: stateFor(st).apps, closed: dl.closed });
+      /* Patch 357: the letters this university asks for (section 4.6). */
+      let letters = null;
+      if (!wasOffice && onOfficeList(id, p.id)) { try { letters = LETTERS.onListAdd(s, st, p.id); } catch (e) { console.error('[letters] shortlist', e && e.message); } }
+      return json(res, 200, { shortlist: stateFor(st).shortlist, apps: stateFor(st).apps, closed: dl.closed,
+        letters: letters ? { message: letters.message, undo: letters.undo, added: letters.added, extended: letters.extended } : null });
     }));
 
   /* ------------------------------------------------ what fits, for staff
@@ -7045,6 +7060,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const heldRow = !row && typeof db.getHeld === 'function'
         ? db.getHeld(id).find(x => String(x.prog_id) === progId) : null;
       db.removeShortlist(id, progId, { name: s.name, role: s.role });
+      /* Patch 357: off every letter too; their work is kept. */
+      try { LETTERS.onListRemove(s, st, progId); } catch (e) { console.error('[letters] unlist', e && e.message); }
       /* The application goes with it. A tracker for a university nobody is
          applying to any more is a row that will be wrong forever. */
       db.removeApplication(id, progId);
@@ -7088,6 +7105,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const was = typeof db.getHeld === 'function' ? db.getHeld(id).find(x => String(x.prog_id) === progId) : null;
       if (!was) return json(res, 404, { error: 'That programme is not being held for review' });
       const row = db.releaseHeld(id, progId, { name: s.name, role: s.role });
+      try { LETTERS.onListAdd(s, st, progId); } catch (e) { console.error('[letters] release', e && e.message); }
       db.log(s.name, 'released a held pick', st.name + ' — ' + (was.university || progId)
         + (was.hold_reason ? ' (' + was.hold_reason + ')' : ''));
       notice(id, 'I have looked at ' + progSaid(row || was) + ' and it is on your list now.'

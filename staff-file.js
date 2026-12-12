@@ -676,11 +676,44 @@
     }
     var WHO = { student: 'student', university: 'universities' };
     var fromLive = function (btn) { return live && live.what ? { who: WHO[live.with] || 'counsellor', label: live.withLabel, text: live.what, btn: btn } : null; };
+    /* Patch 357: with Letters & CV, the pending lines come from the letters. */
+    var LXo = R.letters;
+    var officeN = (R.shortlist || []).filter(function (p) { return p.addedBy !== 'student'; }).length;
+    if (k === 'shortlist' && LXo && officeN) return { who: 'counsellor', text: plural(officeN, 'university', 'universities') + ' on the shortlist. Agree it with the student, then move to Writing — the letters each university asks for are already listed under Letters.', btn: ['unis', 'Open universities'] };
+    if (k === 'writing' && LXo && LXo.items && LXo.items.length && x.key !== 'final') { var lp = lettersPending(LXo); if (lp) return lp; }
     if (k === 'shortlist') return ((R.shortlist || []).length && fromLive(['unis', 'Open universities'])) || { who: 'counsellor', text: 'Shortlist to build. Nothing on their list yet — agree the universities on a call and add them.', btn: ['unis', 'Open universities'] };
     if (k === 'writing') return fromLive(['drafts', 'Open drafts']) || { who: 'counsellor', text: 'SOP and recommendation letters to draft.', btn: ['drafts', 'Open drafts'] };
     if (k === 'applying') return fromLive(['unis', 'Open universities']) || { who: 'counsellor', text: 'Applications to prepare.', btn: ['unis', 'Open universities'] };
     if (k === 'offers') return fromLive(['unis', 'Open universities']) || { who: 'universities', text: 'Waiting for decisions. Record each offer or rejection as it arrives.', btn: ['unis', 'Open universities'] };
     if (k === 'visa') return { who: 'student', text: 'Visa documents to gather. ' + M.visaOk + ' of ' + M.visaOf + ' required visa documents verified.', btn: ['docs', 'Open documents'] };
+    return null;
+  }
+  /* Patch 357: "Pending from Glovels staff: 3 to finish: Academic CV (Meera S
+     to approve, due 18 Dec), SOP (Anita R, due 18 Dec) …". The counsellor's
+     own when every open item is their move. */
+  function lettersPending(LXo) {
+    var items = LXo.items || [], cou = LXo.counsellor ? Number(LXo.counsellor.id) : 0;
+    var open = items.filter(function (it) { return it.status !== 'final'; });
+    var ours = open.filter(function (it) { return ['tostart', 'drafting', 'revising', 'review'].indexOf(it.status) >= 0; });
+    var stu = open.filter(function (it) { return it.status === 'student'; }), rec = open.filter(function (it) { return it.status === 'recommender'; });
+    var miss = (LXo.missing || []).length;
+    var btn = ['letters', 'Open letters & CV'];
+    var tag = function (it) { return it.type === 'sop' ? 'SOP' : it.type === 'ml' ? 'Motivation letter' : it.type === 'cv' ? 'Academic CV' : 'LOR' + (it.recommender ? ' ' + it.recommender : ''); };
+    var whoOf = function (it) { return it.status === 'review' ? (it.reviewer ? it.reviewer.name + ' to approve' : 'no reviewer') : (it.writer ? it.writer.name : 'unassigned'); };
+    var idOf = function (it) { return it.status === 'review' ? (it.reviewer ? Number(it.reviewer.id) : 0) : (it.writer ? Number(it.writer.id) : 0); };
+    if (ours.length || miss) {
+      var mineAll = !!cou && !miss && ours.every(function (it) { return idOf(it) === cou; });
+      var parts = ours.slice(0, 3).map(function (it) { return tag(it) + ' (' + whoOf(it) + (it.due && it.due.date ? ', due ' + day(it.due.date) : '') + ')'; });
+      var more = ours.length > 3 ? ' and ' + (ours.length - 3) + ' more' : '';
+      var tail = [];
+      if (miss) tail.push(miss + ' missing — nobody is assigned');
+      if (stu.length) tail.push(stu.length + (stu.length === 1 ? ' more is' : ' more are') + ' with the student');
+      if (rec.length) tail.push(rec.length + ' with ' + (rec.length === 1 ? 'a recommender' : 'recommenders'));
+      return { who: 'counsellor', label: mineAll ? 'counsellor' : 'Glovels staff',
+        text: (ours.length ? ours.length + ' to finish: ' + parts.join(', ') + more + '.' : '') + (tail.length ? ' ' + tail.join('. ') + '.' : ''), btn: btn };
+    }
+    if (stu.length) return { who: 'student', text: plural(stu.length, 'letter', 'letters') + ' with the student to read: ' + stu.map(tag).join(', ') + '. Record their answer on each.' + (rec.length ? ' ' + rec.length + ' with ' + (rec.length === 1 ? 'a recommender' : 'recommenders') + ' to sign.' : ''), btn: btn };
+    if (rec.length) return { who: 'student', label: 'recommender', text: plural(rec.length, 'letter', 'letters') + ' with the recommender to sign: ' + rec.map(tag).join(', ') + '. Upload the signed copy when it comes back.', btn: btn };
     return null;
   }
   /* Kept from the old header: how long the file has been where it is, what
@@ -701,7 +734,7 @@
     var p = pendingOf();
     if (!p) { el.innerHTML = ''; return; }
     var gold = p.who === 'counsellor';
-    var said = p.label ? 'Pending from ' + String(p.label).toLowerCase() : 'Pending from ' + (p.who === 'universities' ? 'universities' : p.who);
+    var said = p.label ? 'Pending from ' + (/^Glovels/.test(p.label) ? p.label : String(p.label).toLowerCase()) : 'Pending from ' + (p.who === 'universities' ? 'universities' : p.who);
     var btn = p.btn && !(p.edit && !canEditStage()) && !(p.btn[0] === 'next' && !M.files.some(function (x) { return isReview(x.f); }))
       ? '<button type="button" class="sf-btn' + (gold ? ' pri' : '') + '" data-sfa="pend" data-do="' + esc(p.btn[0]) + '"' + (p.btn[2] ? ' data-to="' + esc(p.btn[2]) + '"' : '') + '>' + esc(p.btn[1]) + '</button>' : '';
     var pl = phaseLine();
@@ -736,7 +769,11 @@
       ['welcome', 'Welcome call', I.phone, [1], w.done ? 'Done' : 'To do', w.done ? 'Call made' + (w.at ? ' ' + day(w.at) : '') + (w.by ? ' by ' + w.by : '') : 'Not made yet', 'tasks', null, w.done],
       ['documents', 'Documents', I.doc, [2], M.reqOk + ' / ' + M.reqOf, !miss.length ? (prep.length ? prep.length + ' being prepared by Glovels: ' + prep.map(function (d) { return d.name; }).join(', ') : 'All required documents verified')
         : miss.length + ' missing: ' + miss.slice(0, 3).map(function (d) { return d.name; }).join(', ') + (miss.length > 3 ? ' and ' + (miss.length - 3) + ' more' : '') + (prep.length ? ' \u00b7 ' + prep.length + ' being prepared by Glovels' : ''), 'docs', [M.reqOk, M.reqOf]],
-      ['shortlist', 'Shortlist', I.uni, [3], String(listed), listed ? (listed === 1 ? 'university' : 'universities') + ' shortlisted' : 'Nothing shortlisted yet', 'unis'],
+      ['shortlist', 'Shortlist', I.uni, [3], String(listed), listed ? (function () {
+        /* Patch 357: the names, short. */
+        var names = (R.shortlist || []).filter(function (p) { return p.addedBy !== 'student'; }).map(function (p) { return String(p.university || ''); });
+        return names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : '');
+      })() : 'Nothing shortlisted yet', 'unis'],
       /* Patch 356: once Letters & CV has items, this card counts them. */
       LC ? ['writing', 'SOP and LOR', I.pen, [4], LC.final + ' / ' + LC.total, [LC.late ? LC.late + ' late' : '', LC.notStarted ? LC.notStarted + ' not started' : '', LC.inProgress ? LC.inProgress + ' in progress' : ''].filter(Boolean).join(' · ') || 'All final', 'letters', [LC.final, LC.total], LC.total > 0 && LC.final === LC.total]
       : ['writing', 'SOP and LOR', I.pen, [4], [sop, lor].filter(function (d) { return d.status === 'verified'; }).length + ' / 2', 'SOP: ' + word(sop) + ' · LOR: ' + word(lor), 'docs', [[sop, lor].filter(function (d) { return d.status === 'verified'; }).length, 2]],

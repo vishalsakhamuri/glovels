@@ -221,7 +221,8 @@
     return '<section class="sf-sec" id="sfs-letters" data-sfsec="letters" aria-labelledby="sfh-letters">' + inner() + '</section>';
   }
   function inner() {
-    var add = LX.canAdd ? '<button type="button" class="sf-btn pri" data-lx="add">+ Add a letter or CV</button>' : '';
+    var add = (LX.fromShortlist ? '<button type="button" class="sf-btn" data-lx="fromlist" title="Once: the letters each university on the shortlist asks for">Create items from the shortlist</button>' : '')
+      + (LX.canAdd ? '<button type="button" class="sf-btn pri" data-lx="add">+ Add a letter or CV</button>' : '');
     var head = '<div class="sf-sh"><h3 id="sfh-letters">Letters &amp; CV</h3><span class="lx-new">NEW</span><span class="c">Prepared by Glovels staff · approved by a reviewer</span>'
       + '<span class="b" style="align-items:center">' + (LX.counts.total ? headCount() : '') + add + '</span></div>';
     if (!LX.items.length && !LX.missing.length) {
@@ -631,6 +632,7 @@
         if (k === 'close') return closePanel();
         if (k === 'add') return addDialog();
         if (k === 'addmiss') { var m = LX.missing[Number(b.dataset.i)]; return addDialog({ type: m.type, unis: m.unis.map(function (u) { return u.progId; }) }); }
+        if (k === 'fromlist') return act(() => api('POST', '/api/staff/student/' + R.student.id + '/items/from-shortlist', {})).catch(function () {});
         if (k === 'start') return act(() => api('POST', '/api/staff/student/' + R.student.id + '/items', { type: b.dataset.type, unis: [] })).catch(function () {});
         if (k === 'status' && it) { if (MENU && MENU.dataset.for === String(it.id)) return closeMenu(); openMenu(b, it); MENU.dataset.for = String(it.id); return; }
         if (k === 'upload' && it) return pick(it);
@@ -694,5 +696,16 @@
   /* Whether a Documents row is being prepared here (section 6). */
   function preparing(key) { return !!(R && R.letters && (R.letters.preparing || []).indexOf(key) >= 0); }
 
-  window.GlvLetters = { section: section, mount: mount, preparing: preparing, open: openPanel, close: closePanel, go: goLetters };
+  /* Patch 357: "+ Add a university" said what it added and extended; Undo
+     takes the university off the list and every letter back. */
+  function listAdded(L2, refresh) {
+    if (!L2 || !L2.message) return;
+    var sid = R && R.student ? R.student.id : null;
+    toast(L2.message, L2.undo && sid ? function () {
+      api('POST', '/api/staff/student/' + sid + '/shortlist-undo', { token: L2.undo })
+        .then(function () { toast('Undone — the university is off the list and the letters are as they were.'); return refresh ? refresh() : null; })
+        .catch(function (e) { toast(e.message, null, true); });
+    } : null);
+  }
+  window.GlvLetters = { section: section, mount: mount, preparing: preparing, open: openPanel, close: closePanel, go: goLetters, listAdded: listAdded, toast: toast };
 })();

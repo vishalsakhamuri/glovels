@@ -76,7 +76,7 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
     }
     for (const [tag, name] of [['CA', 'QA Counsellor A'], ['WB', 'QA Writer B'], ['RC', 'QA Reviewer C'], ['SD', 'QA Staff D'],
       ['S1', 'QA Student One'], ['S2', 'QA Student Two'], ['S3', 'QA Student Three'], ['S4', 'QA Student Four'],
-      ['S5', 'QA Student Five'], ['S6', 'QA Student Six']]) await mk(tag, name);
+      ['S5', 'QA Student Five'], ['S6', 'QA Student Six'], ['S7', 'QA Student Seven']]) await mk(tag, name);
     const id = t => made[t].id;
     {
       const d = D();
@@ -84,7 +84,7 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
       d.close();
     }
     for (const t of ['CA', 'WB', 'RC', 'SD']) await req(t, 'POST', '/api/auth/login', { email: made[t].email, password: PW });
-    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
+    for (const t of ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7']) await req('a', 'PUT', '/api/staff/student/' + id(t) + '/counsellor', { counsellorId: id('CA') });
 
     /* The organisation's default reviewer: QA Reviewer C. */
     let r = await req('CA', 'PUT', '/api/staff/letters/settings', { defaultReviewerId: id('RC') });
@@ -126,6 +126,8 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
 
     module.exports = { req, upload, check, id, U, D, PDF, DOCX, PNG, BIG, istDay, BASE, made, PW, adminId, cookie: w => jar[w] || '' };
     await require('./letters-cases.js')(module.exports, () => browser, b => { browser = b; });
+    /* Patch 357: the shortlist adds letters; Writing from the letters. */
+    if (!process.env.LC_API_ONLY) await require('./letters-357.js')(module.exports, () => browser, b => { browser = b; });
   } catch (e) {
     bad.push('crashed: ' + (e && e.stack || e));
   } finally {

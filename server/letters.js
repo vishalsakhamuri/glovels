@@ -395,7 +395,43 @@ function order(items, deadlineOf, today) {
     || key(a).localeCompare(key(b)) || Number(a.id) - Number(b.id));
 }
 
+/* ------------------------------------------------ the shortlist's asks */
+/* Patch 357: what each university on the office's list asks for, read from
+   the catalogue — shared by the routes, the Writing status and the board. */
+const officeRows = (db, sid) => (db.getShortlist(sid) || []).filter(r => !['student', 'held'].includes(String(r.added_by || '')));
+function asksOfProg(p) {
+  const r = (p && p.reqs) || {};
+  return { sop: r.sopNeeded === true, ml: r.mlNeeded === true, lors: Math.max(0, Math.min(3, Number(r.lorCount) || 0)), words: Number(r.wordLimit) || 0 };
+}
+function progOf(db, UNIS, pid) {
+  try { const r = db.programme(String(pid)); return r ? UNIS.fromRow(r) : null; } catch (e) { return null; }
+}
+/** { items, missing, open } for one student: everything Writing reads. */
+function factsOf(db, UNIS, sid) {
+  const items = (db.lettersFor ? db.lettersFor(sid) : []) || [];
+  if (!items.length) return { items, missing: [], any: false };
+  const asks = officeRows(db, sid).map(r => Object.assign({ progId: String(r.prog_id) }, asksOfProg(progOf(db, UNIS, r.prog_id))));
+  return { items, missing: missingOf(asks, items), any: true };
+}
+/**
+ * Status in Writing "from the letters" (section 6): Final when every item
+ * is Final; With recommender when every open item is with a recommender;
+ * With student for review when every open item is with the student or a
+ * recommender; otherwise Drafting (an item is the writer's or reviewer's
+ * move, or something is missing).
+ */
+function writingStatus(f) {
+  const open = f.items.filter(it => it.status !== 'final');
+  const fin = f.items.length - open.length, of = f.items.length + f.missing.length;
+  const detail = fin + ' of ' + of + ' final';
+  if (!f.missing.length && !open.length) return { key: 'final', detail };
+  if (!f.missing.length && open.every(it => it.status === 'recommender')) return { key: 'recommender', detail };
+  if (!f.missing.length && open.every(it => it.status === 'student' || it.status === 'recommender')) return { key: 'review', detail };
+  return { key: 'drafting', detail };
+}
+
 module.exports = {
+  officeRows, asksOfProg, factsOf, writingStatus,
   TYPES, TYPE_KEYS, STATUSES, ST, COLOUR, VIA, VIA_SAID, SEND_BACK_MAX, ASK_MAX, COMMENT_MAX, RECOMMENDER_MAX,
   DUE_BEFORE, WAIT_FROM, MAX_BYTES,
   clean, oneLine, isDay, fileProblem, uploadedSinceApproval, latest, lastApproved, latestApproved, needsNew, nameOf, itemSaid, code,

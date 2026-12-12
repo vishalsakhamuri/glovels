@@ -21,6 +21,8 @@
  */
 const TASKS = require('./tasks.js');
 const APPS = require('./apps.js');
+const LETTERS = require('./letters.js');   // patch 357: Writing from the letters
+const UNIS = require('./unis.js');
 
 const STAGES = [
   { key: 'onboarding', label: 'Onboarding', auto: true, from: 'tasks' },
@@ -43,7 +45,7 @@ const STATUSES = {
   onboarding: [['pending', 'Welcome call pending', 'amber'], ['called', 'Call done', 'blue'], ['opened', 'File opened', 'green']],
   profile: [['student', 'Waiting on student', 'amber'], ['check', 'Documents to check', 'blue'], ['reupload', 'Re-upload asked', 'amber'], ['verified', 'All verified', 'green']],
   shortlist: [['building', 'Building shortlist', 'grey'], ['sent', 'Sent to student', 'blue'], ['approved', 'Approved', 'green']],
-  writing: [['drafting', 'Drafting', 'grey'], ['review', 'With student for review', 'amber'], ['final', 'Final', 'green']],
+  writing: [['drafting', 'Drafting', 'grey'], ['review', 'With student for review', 'amber'], ['recommender', 'With recommender', 'blue'], ['final', 'Final', 'green']],
   applying: [['prep', 'Preparing', 'grey'], ['ready', 'Ready to submit', 'amber'], ['submitted', 'Submitted', 'blue'], ['action', 'Action needed', 'amber']],
   offers: [['waiting', 'Waiting for decisions', 'blue'], ['cond', 'Conditional offer', 'green-outline'], ['uncond', 'Unconditional offer', 'green'], ['accepted', 'Offer accepted', 'green'], ['rejected', 'All rejected', 'red']],
   visa: [['gathering', 'Gathering documents', 'amber'], ['ready', 'Ready to file', 'amber'], ['booked', 'Appointment booked', 'blue'], ['submitted', 'Submitted', 'blue'], ['more', 'More documents asked', 'amber'], ['approved', 'Approved', 'green'], ['refused', 'Refused', 'red']],
@@ -98,6 +100,7 @@ function factsFor(db, st, now) {
     });
   });
   lazy('drafts', () => (db.drafts ? db.drafts(st.id) : []) || []);
+  lazy('letters', () => LETTERS.factsOf(db, UNIS, st.id));
   return F;
 }
 const doneAll = rows => rows.length > 0 && rows.every(t => String(t.status) === 'done');
@@ -133,6 +136,9 @@ function autoStatus(stage, F) {
       return { key: 'sent', detail };
     }
     case 'writing': {
+      /* Patch 357: "from the letters" once Letters & CV has items. */
+      const LF = F.letters;
+      if (LF && LF.any) { const w = LETTERS.writingStatus(LF); return { key: w.key, detail: w.detail, from: 'the letters', letters: { missing: LF.missing.length } }; }
       const keys = ['sop', 'lor', 'cv'];
       const docs = (R.docs || []).filter(d => keys.includes(d.key));
       const tasks = F.task('sop').concat(F.task('lor'));
@@ -217,12 +223,13 @@ function current(db, st, now, phaseKey) {
   let out;
   if (S.auto && (!status || status.source !== 'override')) {
     const a = autoStatus(key, F) || { key: firstStatus(key), detail: '' };
-    out = { key: a.key, source: 'auto', from: S.from, by: '', at: '', note: '', details: {}, detail: a.detail };
+    out = { key: a.key, source: 'auto', from: a.from || S.from, by: '', at: '', note: '', details: {}, detail: a.detail };
+    if (a.letters) out.letters = a.letters;
   } else {
     const k = status && statusOf(key, status.key) ? status.key : firstStatus(key);
     out = { key: k, source: status ? status.source : 'manual', from: S.from || '', by: status ? status.by || '' : '', at: status ? status.at || '' : '',
       note: status ? status.note || '' : '', details: (status && status.details) || {}, detail: '' };
-    if (S.auto) { const a = autoStatus(key, F); out.detail = a ? a.detail : ''; out.autoKey = a ? a.key : ''; }
+    if (S.auto) { const a = autoStatus(key, F); out.detail = a ? a.detail : ''; out.autoKey = a ? a.key : ''; if (a && a.from) out.from = a.from; }
     else out.detail = detailLine(key, k, out.details, F);
   }
   const meta = statusOf(key, out.key);
@@ -247,7 +254,7 @@ const NEXT = {
   onboarding: { pending: ['us', 'Welcome call to make'], called: ['us', 'File to open'], opened: ['done', null] },
   profile: { student: ['stu', 'Documents to upload'], check: ['us', 'Documents to check'], reupload: ['stu', 'Documents to re-upload'], verified: ['done', null] },
   shortlist: { building: ['us', 'Shortlist to send'], sent: ['stu', 'Choice of universities'], approved: ['done', null] },
-  writing: { drafting: ['us', 'SOP draft to finish'], review: ['stu', 'Comments on the SOP draft'], final: ['done', null] },
+  writing: { drafting: ['us', 'SOP draft to finish'], review: ['stu', 'Comments on the SOP draft'], recommender: ['ext', 'Signature from the recommender'], final: ['done', null] },
   applying: { prep: ['us', 'Applications to prepare'], ready: ['us', 'Applications to submit'], submitted: ['ext', 'Decisions on the applications'], action: ['us', 'University\u2019s request to answer'] },
   offers: { waiting: ['ext', 'Decisions on the applications'], cond: ['stu', 'Decision on the offer'], uncond: ['stu', 'Decision on the offer'], accepted: ['done', null], rejected: ['us', 'Next option to discuss'] },
   visa: { gathering: ['stu', 'Visa documents to provide'], ready: ['us', 'Visa file to submit'], booked: ['ext', 'Appointment to attend'], submitted: ['ext', 'Decision on the visa'], more: ['us', 'Extra documents to send'], approved: ['done', 'Pre-departure briefing'], refused: ['us', 'Appeal or reapply to discuss'] },
@@ -270,7 +277,13 @@ function nextFor(view) {
     const at = shortDay(((view.status || {}).details || {}).appointmentAt);
     if (at) what = 'Appointment on ' + at;
   }
-  const label = who === 'ext' ? (view.stageKey === 'visa' ? 'Visa office' : 'Universities') : who === 'stu' ? 'Student' : 'Glovels';
+  /* Patch 357: in Writing, with the letters, the next step comes from them. */
+  if (view.stageKey === 'writing' && view.status && view.status.letters) {
+    const L2 = view.status.letters;
+    if (key === 'drafting') what = L2.missing ? 'Letters to add and finish' : 'Letters to finish';
+    if (key === 'review') what = 'Answer on the letters';
+  }
+  const label = who === 'ext' ? (view.stageKey === 'visa' ? 'Visa office' : view.stageKey === 'writing' ? 'Recommender' : 'Universities') : who === 'stu' ? 'Student' : 'Glovels';
   return { who, label, what };
 }
 

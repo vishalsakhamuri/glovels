@@ -56,12 +56,9 @@ module.exports = function mountLetters(ctx) {
   };
   const ymd = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
   const deadlineOf = pid => { const p = progOf(pid); if (!p) return ''; try { return ymd(MATCHES.deadlineInfo(p).next); } catch (e) { return ''; } };
-  const asksOf = p => {
-    const r = (p && p.reqs) || {};
-    return { sop: r.sopNeeded === true, ml: r.mlNeeded === true, lors: Math.max(0, Math.min(3, Number(r.lorCount) || 0)), words: Number(r.wordLimit) || 0 };
-  };
+  const asksOf = L.asksOfProg;
   /* The office's list (not the universities the student marked themselves). */
-  const officeList = sid => db.getShortlist(sid).filter(r => !['student', 'held'].includes(String(r.added_by || '')));
+  const officeList = sid => L.officeRows(db, sid);
   const uniView = pid => {
     const p = progOf(pid);
     return { progId: String(pid), university: p ? String(p.university || p.name || '') : 'A university no longer in the catalogue',
@@ -611,5 +608,117 @@ module.exports = function mountLetters(ctx) {
     return json(res, 200, { ok: true, defaultReviewer: id ? { id, name: staffName(id) } : null });
   }));
 
-  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf };
+  /* ------------------------------------------ the shortlist adds letters */
+  /*
+   * Patch 357 (section 4.6): a university put on the office's list adds
+   * what its catalogue entry asks for — an SOP or a motivation letter (or
+   * the university joins the one there is), LORs up to the number asked
+   * (existing ones first), and the Academic CV. New items go to the
+   * student's counsellor with the default reviewer. Returns what was added
+   * and extended, and an Undo token that also takes the university off the
+   * list again.
+   */
+  function onListAdd(s, st, pid, opts) {
+    const p = progOf(pid);
+    const asks = asksOf(p);
+    const uniName = p ? String(p.university || '') : 'the university';
+    const items = db.lettersFor(st.id);
+    const added = [], extended = [], ext = [];
+    const cover = (it, said) => {
+      if ((it.data.unis || []).map(String).includes(String(pid))) return false;
+      const before = clone(it);
+      it.data.unis = (it.data.unis || []).concat(String(pid));
+      hist(it, s, 'Now also for ' + uniName + ' (added to the shortlist)');
+      if (db.saveLetter(it, before.rev)) { ext.push({ id: it.id, before, afterRev: before.rev + 1 }); extended.push(said); return true; }
+      return false;
+    };
+    const create = (type, said) => {
+      const writerId = Number(st.counsellor_id || 0) && isStaff(db.studentById(st.counsellor_id)) ? Number(st.counsellor_id) : 0;
+      const reviewerId = pickReviewer(writerId, st);
+      const made = db.addLetter({ studentId: st.id, type, writerId, reviewerId,
+        data: { unis: [String(pid)], recommender: '', rounds: 0, createdFrom: 'shortlist', versions: [], history: [], comments: [] } });
+      const it = clone(made);
+      hist(it, s, 'Created from the shortlist (' + uniName + ')' + (writerId ? ' · assigned to ' + staffName(writerId) : ' · unassigned'));
+      db.saveLetter(it, made.rev);
+      added.push(said);
+      return Number(made.id);
+    };
+    const createdIds = [];
+    ['sop', 'ml'].forEach(t => {
+      if (!asks[t]) return;
+      const mine = items.filter(it => it.type === t);
+      if (!mine.length) createdIds.push(create(t, L.TYPES[t].tag));
+      else if (!mine.some(it => (it.data.unis || []).map(String).includes(String(pid)))) cover(mine.find(it => it.status !== 'final') || mine[0], L.TYPES[t].tag);
+    });
+    if (asks.lors) {
+      const lors = items.filter(it => it.type === 'lor');
+      let have = lors.filter(it => (it.data.unis || []).map(String).includes(String(pid))).length;
+      for (const it of lors.filter(x => !(x.data.unis || []).map(String).includes(String(pid))).sort((a, b) => (a.status === 'final') - (b.status === 'final'))) {
+        if (have >= asks.lors) break;
+        if (cover(it, 'LOR' + (it.data.recommender ? ' (' + it.data.recommender + ')' : ''))) have++;
+      }
+      for (; have < asks.lors; have++) createdIds.push(create('lor', 'LOR'));
+    }
+    const cv = items.find(it => it.type === 'cv');
+    if (cv) cover(cv, 'CV'); else createdIds.push(create('cv', 'CV'));
+    const token = crypto.randomBytes(9).toString('base64url');
+    UNDO.set(token, { at: Date.now(), kind: 'list', studentId: st.id, pid: String(pid), wasOn: !!(opts && opts.wasOn),
+      created: createdIds.map(id => ({ id, rev: (db.letterById(id) || {}).rev })), extended: ext });
+    const n = (a, w) => { const c = {}; a.forEach(x => { const k = /^LOR/.test(x) ? 'LOR' : x; c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(k => (c[k] > 1 ? c[k] + ' ' + k + 's' : (k === 'LOR' && w ? 'one ' : '') + k)).join(', '); };
+    const bits = [];
+    if (added.length) bits.push('added ' + n(added));
+    if (extended.length) bits.push(n(extended, true) + ' now also ' + (extended.length > 1 ? 'cover ' : 'covers ') + uniName);
+    return { added, extended, undo: token, message: uniName + ' is on the list' + (bits.length ? ' · Letters & CV: ' + bits.join('; ') : '') };
+  }
+  /** A university off the list comes off every item; work is kept. */
+  function onListRemove(s, st, pid) {
+    const p = progOf(pid);
+    const uniName = p ? String(p.university || '') : 'a university';
+    let n = 0;
+    db.lettersFor(st.id).forEach(it0 => {
+      if (!(it0.data.unis || []).map(String).includes(String(pid))) return;
+      const it = clone(it0);
+      it.data.unis = (it.data.unis || []).filter(x => String(x) !== String(pid));
+      hist(it, s, 'No longer for ' + uniName + ' (taken off the shortlist)');
+      if (db.saveLetter(it, it0.rev)) n++;
+    });
+    return n;
+  }
+  /* Undo of a shortlist addition: the university comes off the list and
+     every item is as it was — refused if one of them changed since. */
+  route('POST', /^\/api\/staff\/student\/(\d+)\/shortlist-undo$/, caseworkOnly(async (req, res, s, m) => {
+    const sid = Number(m[1]);
+    const b = await readJson(req);
+    const u = UNDO.get(String(b.token || ''));
+    if (!u || u.kind !== 'list' || u.studentId !== sid || Date.now() - u.at > UNDO_TTL) return json(res, 410, { error: 'That can no longer be undone.' });
+    if (!db.canSee(s, sid)) return json(res, 403, { error: 'That student is not assigned to you' });
+    const st = db.studentById(sid);
+    for (const c of u.created) { const it = db.letterById(c.id); if (it && Number(it.rev) !== Number(c.rev)) return json(res, 409, { error: 'A letter it added has changed since — not undone.' }); }
+    for (const e of u.extended) { const it = db.letterById(e.id); if (it && Number(it.rev) !== Number(e.afterRev)) return json(res, 409, { error: 'A letter it extended has changed since — not undone.' }); }
+    UNDO.delete(String(b.token));
+    u.created.forEach(c => db.deleteLetter(c.id));
+    u.extended.forEach(e => { const cur = db.letterById(e.id); if (cur) db.saveLetter(e.before, cur.rev); });
+    if (!u.wasOn && ctx.unlist) ctx.unlist(s, st, u.pid);
+    try { db.log(s.name, 'letters: undid a shortlist addition', st.name + ' · ' + u.pid); } catch (e) {}
+    return json(res, 200, { ok: true, message: 'Undone' });
+  }));
+  /* "Create items from the shortlist": once, for a student already in
+     Writing with a shortlist and no items (section 13). */
+  route('POST', /^\/api\/staff\/student\/(\d+)\/items\/from-shortlist$/, caseworkOnly(async (req, res, s, m) => {
+    const sid = Number(m[1]);
+    const st = db.studentById(sid);
+    if (!st || st.role !== 'student') return json(res, 404, { error: 'No such student' });
+    if (!L.can(s, st, null).manage) return json(res, 403, { error: 'Only the student’s counsellor or an admin adds letters.' });
+    if (db.lettersFor(sid).length) return json(res, 409, { error: 'This student already has letters here.' });
+    const list = officeList(sid);
+    if (!list.length) return json(res, 422, { error: 'Nothing on the shortlist yet.' });
+    const tokens = [];
+    let added = 0;
+    list.forEach(r => { const o = onListAdd(s, st, r.prog_id, { wasOn: true }); tokens.push(o.undo); added += o.added.length; });
+    const all = db.lettersFor(sid);
+    try { db.log(s.name, 'letters: created from the shortlist', st.name + ' · ' + all.length + ' items'); } catch (e) {}
+    return json(res, 200, { ok: true, message: all.length + (all.length === 1 ? ' letter' : ' letters') + ' created from the shortlist', created: all.length, letters: fileView(s, st, { lite: true }) });
+  }));
+
+  return { fileView, view, syncFiling, defaultReviewerId, deadlineOf, onListAdd, onListRemove };
 };
