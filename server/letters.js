@@ -442,7 +442,9 @@ function checksOf(it, txt, ctx) {
     missing.forEach(u => warn('Does not name ' + u.name));
     if ((C.unis || []).length && !missing.length) ok('Names ' + C.unis.map(u => u.name).join(', '));
     const mine = (C.unis || []).map(u => norm(u.name));
-    (C.others || []).filter(n => n && !mine.some(m => m.includes(norm(n)) || norm(n).includes(m))).forEach(n => {
+    /* An item not yet for any university (a general SOP) has nothing to be
+       "another" university to. */
+    if ((C.unis || []).length) (C.others || []).filter(n => n && !mine.some(m => m.includes(norm(n)) || norm(n).includes(m))).forEach(n => {
       const i = paras.findIndex(p => norm(p).includes(norm(n)));
       if (i >= 0) { warn('Names ' + n + ' in paragraph ' + (i + 1) + ' · this letter is for ' + ((C.unis || [])[0] ? C.unis[0].name : 'another university')); flags.push(n); }
     });

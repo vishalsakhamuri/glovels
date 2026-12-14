@@ -666,13 +666,29 @@ module.exports = function mountLetters(ctx) {
     return v;
   }
   /* Patch 360: what the checks compare a version with. */
+  /* Every university in the catalogue, for "no other university is named"
+     (section 9): a letter written for another student's university is the
+     mistake this catches, and that university is seldom on this student's
+     list. Short names are left out (too easy to match by chance). Kept for
+     ten minutes. */
+  let CAT_NAMES = { at: 0, list: [] };
+  function catalogueNames() {
+    if (Date.now() - CAT_NAMES.at < 10 * 60 * 1000) return CAT_NAMES.list;
+    let list = [];
+    try { list = [...new Set((db.uniNamesOnSite() || []).map(r => String(r.university || '').trim()).filter(n => n.length >= 8))]; } catch (e) { list = CAT_NAMES.list; }
+    CAT_NAMES = { at: Date.now(), list };
+    return list;
+  }
   function checkCtx(it) {
     let p = {};
     try { p = db.getProfile(it.student_id) || {}; } catch (e) { p = {}; }
     const y4 = x => { const m = /((?:19|20)\d{2})/.exec(String(x || '')); return m ? m[1] : ''; };
     const mine = (it.data.unis || []).map(String);
     const unis = mine.map(pid => { const pr = progOf(pid); return pr ? { name: String(pr.university || ''), short: String(pr.shortName || ''), words: asksOf(pr).words } : null; }).filter(Boolean);
-    const others = [...new Set((db.getShortlist(it.student_id) || []).filter(r => !mine.includes(String(r.prog_id))).map(r => String(r.university || '')).filter(Boolean))];
+    const listed = (db.getShortlist(it.student_id) || []).filter(r => !mine.includes(String(r.prog_id))).map(r => String(r.university || '')).filter(Boolean);
+    /* A CV is checked against the student's own list only: it can name the
+       college they studied at, which may well be in the catalogue. */
+    const others = [...new Set(it.type === 'cv' ? listed : listed.concat(catalogueNames()))];
     return { unis, others, recommender: it.data.recommender || '',
       profile: { start: y4(p.d_start), end: y4(p.d_pass || p.d_year), cgpa: p.d_cgpa ? String(p.d_cgpa).replace(/[^0-9.]/g, '') : '', english: p.e_score ? String(p.e_score).replace(/[^0-9.]/g, '') : '', englishTest: String(p.e_test || '') } };
   }

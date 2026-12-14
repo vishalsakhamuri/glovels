@@ -7984,7 +7984,8 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     if (changed.length) {
       db.log(s.name, 'edited a profile', st.name + ' — ' + changed.join(', '));
       try {
-        notice(id, 'I have updated your profile (' + changed.slice(0, 6).join(', ') + (changed.length > 6 ? '…' : '') + '). Check it on your Profile screen and tell me if anything is wrong.', s.name);
+        const words = require('./profilelabels.js').said(changed);
+        notice(id, 'I have updated your profile: ' + words.slice(0, 6).join(', ') + (words.length > 6 ? ' and ' + (words.length - 6) + ' more' : '') + '. Check it on your Profile screen and tell me if anything is wrong.', s.name);
         pingThread(id);
       } catch (e) { /* the save stands */ }
     }

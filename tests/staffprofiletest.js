@@ -65,7 +65,7 @@ async function req(who, method, p, body) {
     check('the file shows the corrected values', file.profile && file.profile.d_cgpa === '8.7' && file.profile.e_score === '7.0' && file.profile.g_country === 'Ireland', J(file.profile).slice(0, 200));
     const st = (await req('s', 'GET', '/api/state')).body;
     check('the student sees them too, and the rest of the profile is untouched', st.profile.d_cgpa === '8.7' && st.profile.g_level === 'master' && st.profile.firstName === 'Ananya', J(st.profile).slice(0, 200));
-    check('the student is told on their timeline which boxes changed, in the counsellor’s name', (st.activity || []).some(m => /updated your profile/.test(m.t || '') && /d_cgpa/.test(m.t || '') && /Ravi/.test(m.from || '')), J((st.activity || []).slice(0, 1)).slice(0, 200));
+    check('the student is told on their timeline which boxes changed — in the Profile screen’s words, never d_cgpa — in the counsellor’s name', (st.activity || []).some(m => /updated your profile/.test(m.t || '') && /Your overall grade/.test(m.t || '') && !/d_cgpa|e_score/.test(m.t || '') && /Ravi/.test(m.from || '')), J((st.activity || []).slice(0, 1)).slice(0, 200));
     r = await P('c1', { profile: { d_cgpa: '8.7' } });
     check('saving the same value again changes nothing and says so', r.ok && r.body.changed.length === 0, J(r.body.changed));
     r = await P('a', { profile: { firstName: '' } });

@@ -678,8 +678,18 @@ const LINK_CSS = '<style id="glv-links">'
   + '.prose a:not(.btn):not(.tagchip):not(.postcard):not([class*="btn"]):active{color:#08306f}'
   + '.prose a:focus-visible,.tagchip:focus-visible,.postcard:focus-visible{outline:2px solid #1a4fb4;outline-offset:2px;border-radius:3px}'
   + '</style>';
+/* 13 Dec (owner, on an iPhone): Safari zooms the whole page in when a field
+   with text under 16px is tapped, and leaves it zoomed — the page and any
+   window on it then show cut off on the right. Every form on the site was
+   13–14.5px. On phones and touch screens every field is 16px, on every page,
+   public, portal and staff (tests/phonewindowstest.js checks it). */
+const TAP_ZOOM_CSS = '<style id="glv-tapzoom">@media (max-width:900px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=submit]):not([type=button]),select,textarea{font-size:16px!important}}'
+  /* The smallest phones: the header's logo, button and menu fit (see MOBILE_CSS; here too for pages without the kit). */
+  + '@media (max-width:360px){header.site .nav{gap:8px !important}header.site .logo-img{width:82px !important;height:auto !important}header.site .nav-cta{gap:6px !important}'
+  + 'header.site .nav-cta .btn{padding:9px 10px !important;font-size:12px !important}header.site .nav-cta .btn-green{font-size:0 !important}header.site .nav-cta .btn-green::after{content:"Free counselling";font-size:12px}}</style>';
 function send(res, code, body, type, extra) {
   if (typeof body === 'string' && /^text\/html/.test(String(type || ''))) body = withContact(body);
+  if (typeof body === 'string' && /^text\/html/.test(String(type || '')) && body.indexOf('id="glv-tapzoom"') < 0 && body.indexOf('</head>') >= 0) body = body.replace('</head>', TAP_ZOOM_CSS + '</head>');
   /* Patch 283 (item 1): the home page is "/", never /index.html — every logo
      and "home" link, desktop and mobile, whatever page it is on. */
   if (typeof body === 'string' && /^text\/html/.test(String(type || '')) && body.indexOf('index.html') >= 0) body = body.replace(/href="(?:\.\.\/|\/)?index\.html(#[A-Za-z0-9_-]*)?"/g, (m, h) => 'href="/' + (h || '') + '"');
@@ -3398,6 +3408,16 @@ const MOBILE_CSS = '<style data-mobile-kit>'
   + 'header.site nav.menu>a[href*="services"]{display:none !important}'
   + 'header.site nav.menu{gap:9px !important}header.site .nav{gap:10px !important}'
   + 'header.site nav.menu>a,header.site .ndt{font-size:12.2px !important}}'
+  /* 13 Dec: on the smallest phones (320–360px) the logo, "Book Free
+     Counselling" and the menu button were 14–16px wider than the screen, so
+     every public page scrolled sideways. Smaller logo and button there. */
+  + '@media (max-width:360px){'
+  + 'header.site .nav{gap:8px !important}'
+  + 'header.site .logo-img{width:82px !important;height:auto !important}'
+  + 'header.site .nav-cta{gap:6px !important}'
+  + 'header.site .nav-cta .btn{padding:9px 10px !important;font-size:12px !important}'
+  + 'header.site .nav-cta .btn-green{font-size:0 !important}'
+  + 'header.site .nav-cta .btn-green::after{content:"Free counselling";font-size:12px}}'
   + '@media (max-width:640px){'
   + 'body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}'
   + '.wa-launch,.gv-corner{display:none !important}'

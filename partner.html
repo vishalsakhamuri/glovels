@@ -926,6 +926,15 @@ select.assign.none:hover{border-color:#a5342b}
          is right for the Organisation screen's eight columns and wrong here.
          The floor is what these columns actually need. */
       .p-card > .tbl.ptbl{min-width:760px}
+      /* 13 Dec: on a phone the heading, Add a student, the 230px search box
+         and Your logo sat on one line and pushed the page 507px wide on a
+         390px screen. They wrap; the search takes the full width. */
+      @media (max-width:640px){
+        .p-sec-head{flex-wrap:wrap;gap:8px}
+        .p-sec-head #openAdd{margin-left:0!important}
+        .p-sec-head #findStu{min-width:0!important;width:100%;margin-left:0!important;order:3}
+        .p-sec-head #openLogo{margin-left:0!important}
+      }
       /* The counter row. This rule lives in the Organisation screen's own
          style block, so a fourth tile here wrapped onto a second line by
          itself and read as an afterthought. */
@@ -3220,7 +3229,8 @@ async function saveLogo(url) {
     if (e.target.closest('#openAdd, [data-open-add]')) {
       $('#addOut').innerHTML = '';
       $('#addModal').classList.add('on');
-      const f = $('#aName'); if (f) f.focus();
+      /* Not on a phone: the keyboard would cover the form before it is read. */
+      const f = $('#aName'); if (f && !(window.matchMedia && window.matchMedia('(pointer:coarse)').matches)) f.focus();
       return;
     }
     if (e.target.closest('#openLogo')) return $('#logoModal').classList.add('on');

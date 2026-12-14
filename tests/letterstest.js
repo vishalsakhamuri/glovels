@@ -140,11 +140,13 @@ const istDay = (offset) => { const t = new Date(Date.now() + 5.5 * 3600e3 + (off
     module.exports = { req, upload, docUpload, check, id, U, D, PDF, DOCX, PNG, BIG, istDay, BASE, made, PW, adminId, DIR, cookie: w => jar[w] || '' };
     await require('./letters-cases.js')(module.exports, () => browser, b => { browser = b; });
     /* Patch 357: the shortlist adds letters; Writing from the letters. */
-    if (!process.env.LC_API_ONLY) await require('./letters-357.js')(module.exports, () => browser, b => { browser = b; });
+    if (!process.env.LC_API_ONLY && !process.env.LC_JOURNEY_ONLY) await require('./letters-357.js')(module.exports, () => browser, b => { browser = b; });
     /* Patches 358 and 359: My writing and Reviews. */
-    if (!process.env.LC_API_ONLY) await require('./letters-358.js')(module.exports, () => browser, b => { browser = b; });
+    if (!process.env.LC_API_ONLY && !process.env.LC_JOURNEY_ONLY) await require('./letters-358.js')(module.exports, () => browser, b => { browser = b; });
     /* Patch 360: checks, the view card, emails, the daily list, the day-3 task. */
-    if (!process.env.LC_API_ONLY) await require('./letters-360.js')(module.exports, () => browser, b => { browser = b; });
+    if (!process.env.LC_API_ONLY && !process.env.LC_JOURNEY_ONLY) await require('./letters-360.js')(module.exports, () => browser, b => { browser = b; });
+    /* One student's letters start to finish, through the screens (screenshots in $LC_SHOTS). */
+    if (!process.env.LC_API_ONLY) await require('./letters-journey.js')(module.exports, () => browser, b => { browser = b; });
   } catch (e) {
     bad.push('crashed: ' + (e && e.stack || e));
   } finally {
