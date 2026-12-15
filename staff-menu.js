@@ -24,8 +24,14 @@
  */
 (function () {
   if (window.__glvMenu) return; window.__glvMenu = true;
-  var css = '.glv-mm-bar{display:none}.glv-mm-shade{display:none}.glv-mm-back{display:none}'
-    + '@media (max-width:860px){'
+  /* Patch 364 (Command centre spec §12): a menu marked data-mm="drawer"
+     folds at 1000px rather than 860px, and opens as a panel from the left
+     that the page behind does not scroll under. Every other screen is as it was. */
+  var side0 = document.querySelector('aside.p-side, aside.rail');
+  var DRAWER = !!(side0 && side0.getAttribute('data-mm') === 'drawer');
+  var BP = DRAWER ? 1000 : 860;
+  var css = '.glv-mm-bar{display:none}.glv-mm-shade{display:none}.glv-mm-back{display:none}.glv-mm-panel{display:contents}'
+    + '@media (max-width:' + BP + 'px){'
     + '.glv-mm{position:sticky!important;top:0;z-index:900;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;padding:8px 12px!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;box-shadow:0 2px 10px rgba(11,30,49,.18)}'
     + '.glv-mm > *{display:none!important}'
     + '.glv-mm > .glv-mm-logo{display:block!important;flex:none;margin:0!important}'
@@ -48,8 +54,17 @@
        panel that slides in full-height (a lead, a Command centre or Leads
        command list) starts below it — its heading and close in sight. */
     + '.drawer,#leadPane.open{top:var(--glv-mm-h,0px)!important;height:auto!important;max-height:none!important}'
+    + '.glv-mm > .glv-mm-panel{display:flex!important;flex-direction:column;gap:14px;position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);z-index:902;background:#0b1e31;color:#c7d4e3;padding:calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .22s,visibility 0s .22s}'
+    + '.glv-mm.glv-mm-dopen > .glv-mm-panel{transform:none;visibility:visible;transition:transform .22s;box-shadow:24px 0 60px -20px rgba(5,12,24,.7)}'
+    + '.glv-mm-panel > *{display:revert!important}'
+    + '.glv-mm-panel > nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:2px!important;overflow:visible!important;margin:0!important;padding:0!important}'
+    + '.glv-mm-panel > nav a[hidden]{display:none!important}.glv-mm-panel > nav a:not([hidden]){display:flex!important;white-space:normal!important;min-height:44px;padding:11px 12px!important;font-size:15px!important;border-radius:10px}'
+    + '.glv-mm-drawer .glv-mm-btn{min-height:40px}'
+    + '.glv-mm-panel > .who{padding:12px!important;border-radius:12px}'
+    + '.glv-mm-panel > .who b,.glv-mm-panel > .who span{display:block!important}'
+    + '@media (prefers-reduced-motion:reduce){.glv-mm > .glv-mm-panel{transition:none}}'
     + '}';
-  var phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches); };
+  var phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width:' + BP + 'px)').matches); };
   /* One step inside a page: a file, a lead, an invoice, a list. */
   var stepClose = null, stepY = 0, refreshBack = function () {};
   window.glvScreen = function (close) {
@@ -120,6 +135,40 @@
     window.addEventListener('orientationchange', barH);
     setTimeout(barH, 400);
     var btn = bar.querySelector('.glv-mm-btn'), shade = null;
+    if (DRAWER) {
+      /* The menu and the account card go into one panel; on a laptop the
+         panel is invisible to the layout (display:contents). */
+      side.classList.add('glv-mm-drawer');
+      var panel = document.createElement('div'); panel.className = 'glv-mm-panel';
+      panel.setAttribute('aria-label', 'Menu');
+      var who = side.querySelector('.who');
+      if (who && who.parentElement === side) panel.appendChild(who);
+      panel.appendChild(nav);
+      side.appendChild(panel);
+      var lockY = 0;
+      var setD = function (open) {
+        if (open === side.classList.contains('glv-mm-dopen')) return;
+        side.classList.toggle('glv-mm-dopen', open);
+        btn.setAttribute('aria-expanded', String(open));
+        btn.querySelector('span').textContent = open ? 'Close' : 'Menu';
+        var b = document.body;
+        if (open) {
+          lockY = window.scrollY || 0;
+          b.style.position = 'fixed'; b.style.top = -lockY + 'px'; b.style.left = '0'; b.style.right = '0';
+          shade = document.createElement('div'); shade.className = 'glv-mm-shade'; shade.onclick = function () { setD(false); }; document.body.appendChild(shade);
+          setTimeout(function () { var f = nav.querySelector('a.on') || nav.querySelector('a'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ } }, 60);
+        } else {
+          b.style.position = ''; b.style.top = ''; b.style.left = ''; b.style.right = '';
+          window.scrollTo(0, lockY);
+          if (shade) { shade.remove(); shade = null; }
+        }
+      };
+      btn.addEventListener('click', function () { setD(!side.classList.contains('glv-mm-dopen')); });
+      nav.addEventListener('click', function (e) { if (e.target.closest('a')) setD(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.classList.contains('glv-mm-dopen')) { setD(false); btn.focus(); } });
+      window.addEventListener('resize', function () { if (!phone()) setD(false); });
+      return;
+    }
     function setOpen(open) {
       side.classList.toggle('glv-mm-open', open);
       btn.setAttribute('aria-expanded', String(open));

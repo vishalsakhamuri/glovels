@@ -360,8 +360,9 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     const ap = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
     await ap.context().addCookies([{ name: admin.split('=')[0], value: admin.split('=').slice(1).join('='), url: BASE }]);
     await ap.goto(BASE + '/ops', { waitUntil: 'domcontentloaded' });
-    await until(async () => (await ap.$$('#stops .stop')).length === 7);
-    const stops = await ap.$$eval('#stops .stop span', s => s.map(x => x.textContent));
+    /* Patch 364: "Students by stage" — seven cells, the stage names from the stage list. */
+    await until(async () => (await ap.$$('#ccStages button[data-cck]')).length === 7);
+    const stops = await ap.$$eval('#ccStages button .k span', s => s.map(x => x.textContent));
     check('the Command centre journey is the seven stages', stops.join('|') === 'Onboarding|Profile & documents|Shortlisting|Writing|Applying|Offers|Visa', stops.join('|'));
 
     const real = errs.filter(e => !/unsafe-eval|Content Security Policy/.test(e));

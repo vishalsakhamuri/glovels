@@ -138,8 +138,9 @@ const until = async (fn, ms) => { const end = Date.now() + (ms || 8000); while (
     /* Docs to review */
     await org();
     await page.click('#kTiles [data-go="docs"]');
-    await until(async () => /ops/.test(page.url()) && await page.evaluate(() => document.body.classList.contains('open')));
-    check('Docs to review → the "Documents to check" queue opens', await page.evaluate(() => document.body.classList.contains('open')) && /Documents to check/.test(await page.textContent('#dTitle')), await page.textContent('#dTitle').catch(() => ''));
+    /* Patch 364: the Command centre's "Documents to check" list. */
+    await until(async () => /ops/.test(page.url()) && await page.evaluate(() => !!document.querySelector('#ccDr.on')));
+    check('Docs to review → the "Documents to check" list opens', await page.evaluate(() => !!document.querySelector('#ccDr.on')) && /Documents to check/.test(await page.textContent('#ccDrT')), await page.textContent('#ccDrT').catch(() => ''));
     check('Docs to review → the address loses ?queue', !/queue=/.test(page.url()), page.url());
     check('Docs to review → not blank', await notBlank());
 

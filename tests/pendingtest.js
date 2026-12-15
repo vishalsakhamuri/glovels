@@ -146,27 +146,18 @@ const login = async (email) => {
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
-    const now = await board(); const PN = now.pending[sid];
-    const strip = await p.textContent('#pfrom');
-    check('the board counts the files by whose move it is', /Pending from/.test(strip) && /Students/.test(strip) && /Counsellors/.test(strip) && /Universities/.test(strip), strip);
-    check('a count with nobody in it cannot be opened', (await p.$$('#pfrom button[disabled]')).length >= 1);
-    await p.click('#pfrom [data-pend="' + PN.with + '"]'); await p.waitForTimeout(500);
-    const title = await p.textContent('#dTitle'), list = await p.textContent('#dList');
-    check('a count opens the students it counts', /Pending from/.test(title) && /Prasad Kumar/.test(list), title + ': ' + list.slice(0, 120));
-    check('each row says who it is pending from and what for', list.includes('Pending from ' + PN.withLabel) && list.includes(PN.what.slice(0, 40)), list.slice(0, 260));
-    check('and who holds the file', /Kavya Menon/.test(list));
+    /* Patch 364: whose move it is now reads off the stage and status (the
+       Students list's reading): the stage cells split by it, and every
+       student row in a list says it, with the next step. */
+    await p.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    const strip = await p.textContent('#ccStages');
+    check('the stages count the files by whose move it is', /Glovels|student|other/.test(strip), strip.slice(0, 200));
+    check('an empty stage cannot be opened', (await p.$$('#ccStages button:disabled')).length >= 1);
+    await p.click('[data-cck="tile1"]'); await p.waitForSelector('#ccDr.on #ccDrB tbody tr').catch(() => {});
+    const list = await p.textContent('#ccDrB');
+    check('a list says whose move it is and the next step, and who holds the file', /Prasad Kumar/.test(list) && /Glovels|Student|University or consulate/.test(list) && /Kavya Menon/.test(list), list.slice(0, 200));
     await p.screenshot({ path: '/tmp/pending-drawer.png' });
-    await p.click('#dx'); await p.waitForTimeout(300);
-    await p.screenshot({ path: '/tmp/pending-board.png' });
-    /* the same line on a counsellor's own list, a queue and a stop */
-    const row = await p.$('tr[data-cid]');
-    if (row) { await row.click(); await p.waitForTimeout(400); const kp = await p.$('[data-cview="students"]'); if (kp) { await kp.click(); await p.waitForTimeout(400); } }
-    check('a counsellor\'s own list shows it for each of their students', /Pending from /.test(await p.textContent('#dList')), (await p.textContent('#dList')).slice(0, 160));
-    await p.screenshot({ path: '/tmp/pending-counsellor.png' });
-    await p.click('#dx'); await p.waitForTimeout(300);
-    const stop = await p.$('.stop.has');
-    if (stop) { await stop.click(); await p.waitForTimeout(400); }
-    check('a stop on the journey shows it', !!stop && /Pending from /.test(await p.textContent('#dList')));
+    await p.keyboard.press('Escape');
     check('the page has no script errors', errs.length === 0, errs.join(' | '));
     await br.close();
   } catch (e) {

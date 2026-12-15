@@ -252,8 +252,9 @@ function listen(cookie) {
     const op = await ctx.newPage();
     op.on('pageerror', e => errs.push('ops: ' + e.message));
     await op.goto('http://localhost:' + PORT + '/ops', { waitUntil: 'domcontentloaded' });
-    await op.waitForFunction(() => document.getElementById('lwN').textContent !== '—', null, { timeout: 8000 }).catch(() => {});
-    check('ops shows "Leads waiting" linking here', /\d/.test(await op.textContent('#lwN')) && (await op.getAttribute('#leadW', 'href')) === 'leads-command.html');
+    /* Patch 364: "Leads waiting" became the "Leads to contact" number, which opens its list. */
+    await op.waitForSelector('#ccTiles .cckpi:not(.sk0)', { timeout: 8000 }).catch(() => {});
+    check('ops shows "Leads to contact"', /Leads to contact\s*\d+/.test((await op.textContent('[data-cck="tile3"]').catch(() => '')).replace(/\s+/g, ' ')));
     /* a notification's link opens the lead in the book */
     const lb = await ctx.newPage();
     lb.on('pageerror', e => errs.push('leads: ' + e.message));

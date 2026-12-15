@@ -99,37 +99,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errs = [];
     page.on('pageerror', e => errs.push(String(e)));
     await page.goto('http://localhost:' + PORT + '/ops', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#wsum button');
-    await page.waitForTimeout(500);
-
-    const tiles = await page.$$eval('#wsum button span', s => s.map(x => x.textContent));
-    check('the work board has no Late tile', !tiles.some(t => /late/i.test(t)) && tiles.length === 6, tiles.join(' | '));
-    const heads = await page.$$eval('#wbHead th', s => s.map(x => x.textContent));
-    check('and no Late column', !heads.some(t => /^late$/i.test(t.trim())), heads.join(' | '));
-    check('and no "late" in any of its cells', !/\blate\b/i.test(await page.textContent('#workSec')));
-    const sum = await page.textContent('#summary');
-    check('the top says how much work is done, not what is late', /of \d+ pieces of work are done/.test(sum) && !/SLA|late/i.test(sum), sum);
-    const g = await page.textContent('#gnum');
-    check('the ring is the share done', g === Math.round(100 * c.work.done / c.work.total) + '%', g + ' vs ' + c.work.done + '/' + c.work.total);
-    check('ON: the queues still say their SLA', /SLA/.test(await page.textContent('#lanes')));
-    await page.screenshot({ path: '/tmp/sla-on.png' });
-
-    /* ------------------------------------- switch OFF, on the screen */
-    await page.click('#slaBtn');
-    await page.waitForSelector('#slaOnSw');
-    check('Set SLAs opens with the SLA clocks switch, on', (await page.$eval('#slaOnSw', b => b.getAttribute('aria-checked'))) === 'true'
-      && /queues show time limits/.test(await page.textContent('#slaWS')));
-    check('the switch is first, above the limits', await page.evaluate(() => {
-      const f = document.getElementById('slaForm'); return f.firstElementChild.classList.contains('slaw'); }));
-    await page.click('#slaOnSw');
-    check('switching it says what off means', /nothing is shown as late/i.test(await page.textContent('#slaWS'))
-      && !(await page.$eval('#slaOffNote', n => n.hidden)));
-    await page.screenshot({ path: '/tmp/sla-switch-off.png' });
-    await page.click('#slaForm .slasave button');
-    let said = '';
-    for (let i = 0; i < 40 && !/off for the whole office/.test(said); i++) { await page.waitForTimeout(150); said = await page.textContent('#slaMsg'); }
-    check('saving says the clocks are off', /off for the whole office/.test(said), said);
-    await page.waitForTimeout(800);
+    /* Patch 364: the Command centre is the simplified page — no durations,
+       targets or SLAs on it in either state; "Set SLAs" left it (spec §13),
+       the switch and the stored limits stay, set through the route. */
+    await page.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    const onText = await page.evaluate(() => document.querySelector('main').innerText);
+    check('ON: the Command centre shows no SLA, late or percentage', !/\bSLAs?\b|\blate\b|%/.test(onText), (onText.match(/.{0,30}(\bSLA|\blate\b|%).{0,30}/) || [''])[0]);
+    check('ON: and has no Set SLAs button', !(await page.$('#slaBtn')));
+    const off = await call('/api/staff/command/sla', { method: 'PUT', headers: { Cookie: admin }, body: { on: false } });
+    check('the switch can be turned off', off.status === 200 && off.body.on === false, JSON.stringify(off.body).slice(0, 120));
 
     const sla1 = (await call('/api/staff/command/sla', A)).body;
     check('the switch is stored OFF', sla1.on === false);
@@ -158,29 +136,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('OFF: a counsellor\'s own board has nothing late', mine.headline && mine.headline.late === 0);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#wsum button');
-    await page.waitForTimeout(500);
-    check('OFF: the screen knows', await page.evaluate(() => document.body.classList.contains('sla-off')));
-    const lanes = await page.textContent('#lanes');
-    check('OFF: the queues carry no SLA, late, close or on-time words', !/SLA|\blate\b|\bclose\b|on time/i.test(lanes), lanes.slice(0, 160));
-    check('OFF: the counsellor table hides Status, Late steps, Oldest late, On time', await page.evaluate(() =>
-      [...document.querySelectorAll('.crew th')].filter(t => /Status|Late steps|Oldest late|On time/.test(t.textContent)).every(t => getComputedStyle(t).display === 'none')));
+    await page.waitForSelector('#ccTiles .cckpi:not(.sk0)');
     const visibleText = await page.evaluate(() => document.querySelector('main').innerText);
     check('OFF: the word "late" appears nowhere on the screen', !/\blate\b/i.test(visibleText), (visibleText.match(/.{30}\blate\b.{30}/i) || [''])[0]);
     check('OFF: nor "past the SLA"', !/past the/i.test(visibleText));
-    check('OFF: no "SLA" anywhere on the screen', !/\bSLAs?\b/.test(visibleText.replace(/Set SLAs/g, '')), (visibleText.match(/.{30}\bSLA.{30}/) || [''])[0]);
-    check('OFF: the Leads waiting tile says who is waiting, in calm colours', /waiting for a first call/.test(await page.textContent('#lwT'))
-      && !(await page.$eval('#leadW', e => e.classList.contains('bad'))));
-    check('OFF: no red badge on the journey', (await page.$$('.stop .late')).length === 0);
-    await page.click('[data-q="messages"]');
-    await page.waitForTimeout(400);
-    check('OFF: a queue opens with no Late / Close / On time filters', (await page.$$('#dFilters [data-f]')).length === 0);
-    const drawer = await page.textContent('#dList');
-    check('OFF: its rows say how long, never how late', /waiting/.test(drawer) && !/past the|\blate\b|left of/i.test(drawer), drawer.slice(0, 120));
-    check('OFF: and its heading names no SLA', !/SLA/.test(await page.textContent('#dSub')));
+    check('OFF: no "SLA" anywhere on the screen', !/\bSLAs?\b/.test(visibleText), (visibleText.match(/.{30}\bSLA.{30}/) || [''])[0]);
+    await page.click('[data-cck="tile4"]');
+    await page.waitForSelector('#ccDr.on #ccDrB tbody tr').catch(() => {});
+    const drawer = await page.textContent('#ccDrB');
+    check('OFF: a list says nothing of late or limits', !/past the|\blate\b|left of|SLA/i.test(drawer), drawer.slice(0, 120));
     await page.screenshot({ path: '/tmp/sla-off.png' });
     await page.keyboard.press('Escape');
-    await page.goBack().catch(() => {});
 
     /* ------------------------------------ the other screens, OFF */
     const other = async (url, sel) => {
@@ -194,7 +160,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('OFF: the Leads command page carries no SLA, late, overdue or escalated words', hits(LCtext).length === 0, hits(LCtext).join(' | '));
     check('OFF: and still lists the lead waiting', /Waiting Lead/.test(LCtext));
     await page.goto('http://localhost:' + PORT + '/ops', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#wsum button');
+    await page.waitForSelector('#ccTiles .cckpi:not(.sk0)');
     await page.click('[data-optab="students"]').catch(() => {});
     await page.waitForTimeout(800);
     const STtext = await page.evaluate(() => document.querySelector('main').innerText);
@@ -237,19 +203,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     lc = { summary: (await call('/api/staff/leads/command?summary=1', A)).body };
     check('ON again: the lead is overdue again', lc.summary.overdue > 0);
 
-    /* ------------------------------------------------ phones */
-    const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
-    await ph.addCookies([{ name: admin.split('=')[0], value: admin.split('=').slice(1).join('='), domain: 'localhost', path: '/' }]);
-    const pp = await ph.newPage();
-    await pp.goto('http://localhost:' + PORT + '/ops', { waitUntil: 'domcontentloaded' });
-    await pp.waitForSelector('#wsum button');
-    await pp.waitForTimeout(400);
-    await pp.click('#slaBtn').catch(() => {});
-    await pp.waitForSelector('#slaOnSw').catch(() => {});
-    await pp.waitForTimeout(700);
-    const fits = await pp.$eval('#slaOnSw', b => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && r.width >= 50; }).catch(() => false);
-    check('on a phone the switch is on screen and big enough to tap', fits);
-    await pp.screenshot({ path: '/tmp/sla-phone.png' });
+    /* (Patch 364: the switch's dialog left the Command centre with "Set SLAs".) */
 
     check('no script errors', errs.length === 0, errs.join(' | '));
   } catch (e) {

@@ -158,29 +158,9 @@ const login = async (email) => {
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
-    await p.click('[data-q="decisions"]'); await p.waitForTimeout(500);
-    const listed = (await board()).applications[sid].listed;
-    const txt = await p.textContent('#dList');
-    check('the drawer shows the count on the student\'s row', new RegExp('1 / ' + listed + ' applied').test(txt), txt.slice(0, 160));
-    check('with how many are pending', new RegExp((listed - 1) + ' pending').test(txt), txt.slice(0, 200));
-    check('the list is shut until asked for', !(await p.$('#dList .apps details[open]')));
-    await p.click('#dList .apps summary'); await p.waitForTimeout(300);
-    const open = await p.textContent('#dList .apps .aplist');
-    check('opened, it lists what was applied to, by name', /Applied \(1\)/.test(open) && open.includes(first.university), open.slice(0, 160));
-    check('and what is still to apply to', new RegExp('still to apply \\(' + (listed - 1) + '\\)').test(open)
-      && office.slice(1).every(r => open.includes(r.university)), open.slice(0, 260));
-    check('an applied one says it is waiting to hear', /Submitted · waiting to hear/.test(open), open.slice(0, 200));
-    check('the queue does not claim anybody has nothing sent when nobody has',
-      !/nothing submitted/.test(await p.textContent('#dSub')), await p.textContent('#dSub'));
-    /* the minute's refresh must not shut a list somebody is reading */
-    await p.evaluate(() => document.getElementById('refresh').click()); await p.waitForTimeout(1200);
-    check('a refresh leaves the opened list open', !!(await p.$('#dList .apps details[open]')));
-    await p.click('#dx'); await p.waitForTimeout(300);
-    /* a queue that is not about applications still shows the count where there is a shortlist */
-    const stop = await p.$('.stop.has');
-    if (stop) { await stop.click(); await p.waitForTimeout(500); }
-    check('a stop on the route shows the count too', !!stop && / applied/.test(await p.textContent('#dList')),
-      (await p.textContent('#dList')).slice(0, 140));
+    /* Patch 364: the Command centre's queues and their per-student application
+       counts left the Overview (spec §13); the counts stay on GET
+       /api/staff/command (checked above) and on the student's file. */
     /* the counsellor's file: the missing documents, by name, under the tiles */
     await p.goto('http://localhost:' + PORT + '/counsellor.html?student=' + sid); await p.waitForTimeout(2500);
     /* Patch 347: the required group lists every one, Missing — required. */

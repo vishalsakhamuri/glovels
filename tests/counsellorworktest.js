@@ -134,45 +134,12 @@ const login = async (email) => {
     const WBn = (await board()).work, kvn = WBn.people.find(q => /Kavya/.test(q.name));
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
-    check('the board is on the Command centre, above the queues', /All work in the company/.test(await p.textContent('#workH')));
-    const tiles = await p.$$eval('#wsum button', bs => bs.map(x => x.textContent));
-    /* Patch 336: the board has no Late tile ("Late should not be displayed"). */
-    check('patch 300: with completed today and completed yesterday among the totals', tiles.length === 6 && /Completed today/.test(tiles[3]) && tiles[3].startsWith(String(WBn.doneToday)) && /Completed yesterday/.test(tiles[4]), tiles.join(' | '));
-    check('with the totals first: all, done, remaining — and no Late', tiles.length === 6 && tiles[0].startsWith(String(WBn.total)) && /Remaining/.test(tiles[2]) && !tiles.some(t => /Late/.test(t)), tiles.join(' | '));
-    const wh = await p.textContent('#wbHead');
-    check('a column for each kind of work', /Applications/.test(wh) && /CV/.test(wh) && /SOP/.test(wh) && /Documents/.test(wh) && /Visa/.test(wh), wh);
-    check('a row for each person and one for the whole company', (await p.$$('#wbBody tr[data-wp]')).length === WBn.people.length && /Whole company/.test(await p.textContent('#wbFoot')));
-    await p.screenshot({ path: '/tmp/cwork-board.png', fullPage: true });
-    await p.click('#wbBody tr[data-wp="' + kvn.id + '"] td[data-wk="' + kvn.id + '|applications"]'); await p.waitForTimeout(900);
-    check('a cell opens that person\'s work of that kind', /Kavya/.test(await p.textContent('#dTitle')) && /Applications/.test(await p.textContent('#dTitle')) && (await p.$$('#dList .item')).length === kvn.kinds.applications.total, await p.textContent('#dTitle'));
-    check('saying how many are done and how many remain', /in all/.test(await p.textContent('#dSub')) && /remaining/.test(await p.textContent('#dSub')));
-    await p.screenshot({ path: '/tmp/cwork-cell.png' });
-    await p.click('#dFilters [data-wstate="open"]'); await p.waitForTimeout(900);
-    check('"Remaining" keeps only what is left', (await p.$$('#dList .item')).length === kvn.kinds.applications.remaining);
-    await p.click('#dx'); await p.waitForTimeout(400);
-    await p.click('#wsum [data-wk="all|all|today"]'); await p.waitForTimeout(900);
-    check('patch 300: the "Completed today" tile opens what was completed today', (await p.$$('#dList .item')).length === WBn.doneToday && /completed today/.test(await p.textContent('#dTitle')), await p.textContent('#dTitle'));
-    await p.screenshot({ path: '/tmp/cwork-today.png' });
-    await p.click('#dx'); await p.waitForTimeout(400);
-    check('patch 300: each person has Done today and Done yesterday columns', /Done today/.test(await p.textContent('#wbHead')) && /Done yesterday/.test(await p.textContent('#wbHead')));
-    const head = await p.$eval('#crew', el => el.closest('table').querySelector('thead').textContent);
-    check('the counsellor table has Done, Done in 7 days and Remaining', /Done/.test(head) && /Done, 7 days/.test(head) && /Remaining/.test(head), head);
-    const rowTxt = await p.$eval('tr[data-cid="' + c0.id + '"]', tr => [...tr.children].map(td => td.textContent.trim()));
-    check('with her numbers in them', rowTxt[3] === String(W2.done) && rowTxt[4] === String(W2.doneWeek) && rowTxt[5] === String(W2.remaining), rowTxt.slice(2, 7).join(' | '));
-    await p.click('tr[data-cid="' + c0.id + '"] [data-view="week"]'); await p.waitForTimeout(500);
-    const sub = await p.textContent('#dSub');
-    check('her panel says done, remaining and late in words', sub.includes(W2.total + ' steps in all') && sub.includes(W2.done + ' done') && sub.includes(W2.remaining + ' remaining'), sub);
-    check('and the last seven days: steps closed and messages sent', /Last 7 days: /.test(sub) && sub.includes(W2.doneWeek + ' step') && /messages? sent/.test(sub), sub);
-    const kp = await p.$$eval('#dFilters .kpi', a => a.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-    check('with a button for each: done this week, remaining, late, replies, documents, students', kp.length === 6 && /Done, last 7 days/.test(kp[0]) && /Remaining/.test(kp[1]), kp.join(' | '));
-    const list = await p.textContent('#dList');
-    check('"Done, last 7 days" lists the step she closed, with the day', list.includes(closed.title) && /Done \d{4}-\d{2}-\d{2}/.test(list), list.slice(0, 200));
-    await p.screenshot({ path: '/tmp/cwork-week.png' });
-    await p.click('#dFilters [data-cview="open"]'); await p.waitForTimeout(400);
-    const rows = await p.$$('#dList .item');
-    check('"Remaining" lists every step still to do', rows.length === Math.min(W2.remaining, 120) || /Showing the first/.test(await p.textContent('#dList')), rows.length + ' of ' + W2.remaining);
-    check('each with whose move the file is', /Pending from /.test(await p.textContent('#dList')));
-    await p.screenshot({ path: '/tmp/cwork-open.png' });
+    /* Patch 364: "All work in the company" and the Counsellors table left the
+       Overview (spec §13: replaced by Students by stage, Writing and reviews and
+       The team). The work numbers stay on GET /api/staff/command (above). */
+    await p.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    check('the Command centre has The team instead, with Kavya on it', /Kavya/.test(await p.textContent('#ccTeamB')));
+    check('and no work board or counsellor table', !(await p.$('#wbBody')) && !(await p.$('#crew')));
     check('the page has no script errors', errs.length === 0, errs.join(' | '));
     await br.close();
   } catch (e) {

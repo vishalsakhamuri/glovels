@@ -61,10 +61,12 @@ const login = async (email) => {
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
-    await p.click('[data-q="docs"]'); await p.waitForTimeout(500);
-    const link = await p.$('#dList a.go');
+    /* Patch 364: the Documents to check number; its row's Check opens the document. */
+    await p.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    await p.click('[data-cck="tile5"]'); await p.waitForSelector('#ccDr.on #ccDrB tbody tr a.ccbtn').catch(() => {});
+    const link = await p.$('#ccDrB tr:has-text("' + (row.student || '') + '") a.ccbtn') || await p.$('#ccDrB a.ccbtn');
     const href = link ? await link.getAttribute('href') : '';
-    check('the board link says "Open the document" and points at it', /Open the document/.test(await link.textContent())
+    check('the board link says "Check" and points at the document', /Check/.test(await link.textContent())
       && href.includes('student=' + sid) && href.includes('doc=' + row.docKey), href);
 
     await p.goto('http://localhost:' + PORT + '/' + href); await p.waitForTimeout(3000);
@@ -92,8 +94,9 @@ const login = async (email) => {
     await p.screenshot({ path: '/tmp/doccheck.png' });
     /* "Open file" on any other row lands on Their file too */
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
-    const stop = await p.$('.stop.has'); if (stop) { await stop.click(); await p.waitForTimeout(500); }
-    const h2 = stop ? await (await p.$('#dList a.go')).getAttribute('href') : '';
+    await p.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    const stop = await p.$('#ccStages button:not(:disabled)'); if (stop) { await stop.click(); await p.waitForSelector('#ccDr.on #ccDrB a.ccbtn').catch(() => {}); }
+    const h2 = stop ? await (await p.$('#ccDrB a.ccbtn')).getAttribute('href') : '';
     check('"Open file" on another row asks for Their file', /tab=file/.test(h2), h2);
     await p.goto('http://localhost:' + PORT + '/' + h2); await p.waitForTimeout(3000);
     check('and the file opens there, not on the conversation', (await p.getAttribute('.tab[data-t="file"]', 'aria-selected')) === 'true');

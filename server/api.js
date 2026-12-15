@@ -11115,6 +11115,26 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   route('GET', '/api/staff/command', caseworkOnly(async (req, res, s) =>
     json(res, 200, commandCentre(s, Date.now()))));
 
+  /* Patch 364: the simplified Command centre — one summary route and one
+     route for the list behind each number (server/commandsimple.js). */
+  const CC_PROG = new Map();
+  const ccProg = pid => {
+    const k = String(pid), hit = CC_PROG.get(k);
+    if (hit && Date.now() - hit.at < 30000) return hit.p;
+    let p = null; try { const r = db.programme(k); p = r ? UNIS.fromRow(r) : null; } catch (e) { p = null; }
+    CC_PROG.set(k, { at: Date.now(), p });
+    return p;
+  };
+  const ccYmd = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+  require('./commandsimple.js')({
+    route, json, caseworkOnly, url, db, DAYS, ALERTS, TASKS, APPS, SENT_AT, STG: require('./stage7.js'),
+    stgView: (s, st, now) => stgView(s, st, now),
+    progOf: ccProg,
+    /* The same reading as Letters & CV's due dates and the shortlist's "closes". */
+    deadlineOf: pid => { const p = ccProg(pid); if (!p) return ''; try { return ccYmd(MATCHES.deadlineInfo(p).next); } catch (e) { return ''; } },
+    leadbook: () => LEADBOOK,
+  });
+
   /* Patch 302: what the office calls the people on its files — "student"
      or "applicant". Every staff screen reads it; the administrator sets it.
      It changes words on the staff screens only: no data, no address, nothing

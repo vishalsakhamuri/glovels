@@ -221,7 +221,7 @@ body.sla-off .q .sla,body.sla-off .slacol{display:none}
 body.vstu .main > :not(.top):not(.optabs):not(#stuView):not(#error):not(.studlg):not(.stutoast){display:none!important}
 /* Patch 355 (spec §1): the greeting, the ring, "Say:" and "Set SLAs" stay
    on Overview. The Students tab keeps the switch, the time and Refresh. */
-body.vstu #summary,body.vstu .gauge,body.vstu #nounSel,body.vstu #slaBtn{display:none!important}
+body.vstu #summary,body.vstu .gauge,body.vstu #nounSel,body.vstu #slaBtn,body.vstu #ccUpd{display:none!important}
 /* Patch 341: Partners — the agencies, one agency, and the update for them. */
 body.vpar .main > :not(.top):not(.optabs):not(#parView):not(#error):not(.studlg){display:none!important}
 .parhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
@@ -657,6 +657,257 @@ body.open{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ================================================================
+   Patch 364: the Command centre, simplified (spec of 15 Dec 2026).
+   One page of counts. Colour means one thing — whose move it is:
+   amber Glovels, blue the student, violet a university, consulate or
+   reviewer, green finished or ready. Red only for a date not ready.
+   ================================================================ */
+:root{--cc-us:#a5610d;--cc-us-bg:#fdf1df;--cc-stu:#2457b8;--cc-stu-bg:#e8f0fc;--cc-ext:#5b4bc4;--cc-ext-bg:#efedfb;--cc-done:#16794f;--cc-done-bg:#e4f3ea;--cc-red:#b93a2a;--cc-red-bg:#fbecea;--cc-line:#e3e8f0;--cc-line2:#eef1f6;--cc-faint:#b9c1ce}
+.eyebrow{font:800 10.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#a07d26;margin-bottom:4px}
+.ccsum{color:var(--mute)!important;font-size:14px!important}
+.hello .ccsum b{font:800 15px var(--disp);color:var(--ink)}
+.ccsum em{font-style:normal;color:#c3cbd8;margin:0 4px}
+.ccctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ccctl .refresh{min-height:38px}
+.ccsel{appearance:none;-webkit-appearance:none;padding:8px 30px 8px 14px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237889a0' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center!important;max-width:240px;font:700 12.5px var(--sans);color:var(--ink)}
+.ccref{display:inline-flex;align-items:center;gap:7px}
+.ccref svg{flex:none}
+.ccupd{font-size:12px;color:var(--ok);font-weight:700;min-width:0}
+body:not(.vstu):not(.vpar) #ccClock{display:none!important}
+body.vstu #ccView,body.vpar #ccView,body.vstu .eyebrow,body.vpar .eyebrow{display:none!important}
+
+#ovView{min-width:0}
+.ccerr{background:#fff;border:1px solid #f0c9c3;border-radius:16px;padding:26px 22px;text-align:center;margin-bottom:16px}
+.ccerr p{margin:0 0 12px;font:800 16px var(--disp);color:var(--cc-red)}
+.ccbtn{text-decoration:none;border:1px solid var(--rule);background:#fff;border-radius:10px;min-height:38px;padding:8px 14px;font:700 13px var(--sans);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.ccbtn:hover{border-color:#c3cede}
+.ccbtn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* the six numbers */
+.cckpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.cckpi{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;min-width:0;border:1px solid #e1e7ef;border-radius:16px;background:linear-gradient(180deg,#fff,#fcfdfe);padding:15px 16px 13px;cursor:pointer;overflow:hidden;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s,border-color .15s;box-shadow:0 1px 2px rgba(11,30,49,.04)}
+.cckpi:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#d6dce6}
+.cckpi.us:before{background:linear-gradient(90deg,var(--cc-us),#f0c27a)}
+.cckpi.ext:before{background:linear-gradient(90deg,var(--cc-ext),#b9aef0)}
+.cckpi:hover{transform:translateY(-2px);border-color:#cfd8e4;box-shadow:0 18px 32px -22px rgba(11,30,49,.55)}
+.cckpi .l{display:flex;align-items:center;gap:8px;font:700 12.5px/1.3 var(--sans);color:var(--ink-2);min-height:34px}
+.cckpi .l i{width:8px;height:8px;border-radius:50%;flex:none;background:#c3c9d6}
+.cckpi.us .l i{background:var(--cc-us)}.cckpi.ext .l i{background:var(--cc-ext)}
+.cckpi .n{font:800 34px/1.05 var(--disp);letter-spacing:-.02em;margin:8px 0 4px;color:var(--ink)}
+.cckpi .s{font-size:12.5px;color:var(--mute);line-height:1.35;min-height:34px}
+.cckpi.sk0{cursor:default;pointer-events:none}
+.ccbar0{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#e3eaf3,#f2f5f9,#e3eaf3);background-size:200% 100%;animation:sk 1.2s linear infinite}
+.ccbar0.big{height:30px;width:46%;margin:10px 0 8px;border-radius:8px}
+.ccbar0.w{width:70%}
+
+/* sections */
+.ccsec{background:#fff;border:1px solid #e1e7ef;border-radius:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(11,30,49,.04),0 22px 46px -40px rgba(11,30,49,.45);min-width:0}
+.ccsh{display:flex;align-items:center;gap:6px 12px;padding:14px 18px;border-bottom:1px solid var(--cc-line2);flex-wrap:wrap}
+.ccsh h2{margin:0;font:800 16.5px var(--disp);letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+.ccsh h2:before{content:'';width:4px;height:16px;border-radius:2px;background:var(--gold)}
+.ccsh .c{font-size:12.5px;color:var(--mute)}
+.ccsh .ra{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--mute);flex-wrap:wrap}
+.cclgd span{white-space:nowrap}.cclgd i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.ccall{padding:30px 18px;text-align:center;color:var(--mute)}
+.ccall b{display:block;font:800 15px var(--disp);color:var(--ink);margin-bottom:3px}
+
+/* students by stage */
+.ccst7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.ccst7 button{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;min-width:0;border:0;border-right:1px solid var(--cc-line2);background:#fff;padding:15px 16px 14px;cursor:pointer;font:inherit;color:inherit}
+.ccst7 button:last-child{border-right:0;border-radius:0 0 18px 0}.ccst7 button:first-child{border-radius:0 0 0 18px}
+.ccst7 button:hover:not(:disabled){background:#f6f9fd}
+.ccst7 button:disabled{cursor:default}
+.ccst7 .k{display:flex;align-items:center;gap:8px;min-height:30px;font:800 10.5px/1.3 var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.ccst7 .k b{width:21px;height:21px;border-radius:50%;background:var(--ink);color:#f0c96a;font:800 10.5px var(--disp);display:grid;place-items:center;flex:none;letter-spacing:0}
+.ccst7 button:disabled .k b{background:#e6e9f0;color:#9aa1b2}
+.ccst7 .v{font:800 30px/1.05 var(--disp);letter-spacing:-.02em;margin:6px 0 8px}
+.ccst7 button:disabled .v{color:var(--cc-faint)}
+.ccbar{display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden;background:#eef0f4;margin-bottom:8px}
+.ccbar span{display:block;height:100%}
+.ccbar .us{background:var(--cc-us)}.ccbar .stu{background:var(--cc-stu)}.ccbar .ext{background:var(--cc-ext)}
+.ccst7 .w{display:flex;flex-wrap:wrap;gap:3px 9px;font-size:12px;font-weight:700;min-height:34px;align-content:flex-start}
+.ccst7 .w span{white-space:nowrap}
+.ccst7 .w .us{color:var(--cc-us)}.ccst7 .w .stu{color:var(--cc-stu)}.ccst7 .w .ext{color:var(--cc-ext)}
+
+/* the team, and writing and reviews */
+#ovView table.cct{min-width:0;width:100%;border-collapse:collapse}
+#ovView .cct th{font:800 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:11px 12px;border-bottom:1px solid var(--cc-line);background:#fafbfd;text-align:center;white-space:nowrap}
+#ovView .cct th:first-child{text-align:left;padding-left:18px}
+#ovView .cct td{padding:9px 12px;border-bottom:1px solid var(--cc-line2);text-align:center;vertical-align:middle}
+#ovView .cct td:first-child{text-align:left;padding-left:18px}
+#ovView .cct tr:last-child td{border-bottom:0}
+.cct th i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+i.hd.us{background:var(--cc-us)}i.hd.stu{background:var(--cc-stu)}i.hd.ext{background:var(--cc-ext)}i.hd.done{background:var(--cc-done)}
+.cct tbody tr:not(.tot):hover{background:#f7f9fd}
+.cct tbody tr:not(.tot):hover td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+.cct tr.tot td{border-top:2px solid var(--cc-line);background:linear-gradient(180deg,#fafbfc,#f4f6f9)}
+.cct tr.tot td:first-child{font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+#ovView .cct td.sep,#ovView .cct th.sep{border-left:1px solid var(--cc-line)}
+.ccpn{display:flex;align-items:center;gap:10px;font:800 14px var(--disp);min-width:0}
+.ccpn .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:linear-gradient(180deg,#eef1f6,#e2e7ef);color:var(--ink-2);font:800 11px var(--sans);box-shadow:inset 0 0 0 1px #dde3ec}
+.ccpn .av.no{background:var(--cc-red-bg);color:var(--cc-red);box-shadow:none}
+.ccpn span:last-child{min-width:0;overflow-wrap:anywhere}
+.ccty{display:inline-block;font:800 10.5px var(--sans);letter-spacing:.04em;border:1px solid #d5dbe6;border-radius:6px;padding:2px 7px;margin-right:8px;color:var(--ink);background:#fff}
+.cclk{border:0;background:none;border-radius:9px;min-width:42px;min-height:38px;padding:4px 10px;font:800 15.5px var(--disp);color:var(--ink);cursor:pointer;transition:.12s}
+.cclk:hover{background:var(--ink);color:#fff}
+.cczz{display:inline-block;min-width:42px;font:700 15px var(--disp);color:var(--cc-faint)}
+.ccnum{font:800 15.5px var(--disp)}
+.ccnum.z{color:var(--cc-faint);font-weight:700}
+
+/* dates coming up */
+.ccdl{display:grid;grid-template-columns:54px minmax(0,1fr) auto 16px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--cc-line2);cursor:pointer;color:inherit;text-decoration:none}
+.ccdl:last-child{border-bottom:0}
+.ccdl:hover{background:#f7f9fd}
+.ccdl .d{text-align:center;border:1px solid #dde3ec;border-radius:10px;overflow:hidden;background:#fff;font:800 17px/1 var(--disp);box-shadow:0 1px 2px rgba(11,30,49,.06)}
+.ccdl .d small{display:block;background:var(--ink);color:#f0c96a;font:800 9px var(--sans);letter-spacing:.1em;padding:3px 0 2px;margin-bottom:4px}
+.ccdl .d span{display:block;padding-bottom:5px}
+.ccdl b{font:800 14px var(--disp)}
+.ccdl .x{font-size:12.5px;color:var(--mute)}
+.ccdl .ch{color:#c3cbd8}
+.cctag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font:700 12px var(--sans);white-space:nowrap}
+.cctag:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.c-us{background:var(--cc-us-bg);color:var(--cc-us)}.c-stu{background:var(--cc-stu-bg);color:var(--cc-stu)}.c-ext{background:var(--cc-ext-bg);color:var(--cc-ext)}
+.c-done{background:var(--cc-done-bg);color:var(--cc-done)}.c-red{background:var(--cc-red-bg);color:var(--cc-red)}
+
+/* booked calls and call slots: unchanged, folded closed */
+details.ccacc{background:#fff;border:1px solid #e1e7ef;border-radius:16px;margin-bottom:12px;overflow:hidden}
+details.ccacc>summary{list-style:none;cursor:pointer;padding:14px 18px;display:flex;align-items:center;gap:10px;font:800 15px var(--disp);min-height:48px}
+details.ccacc>summary::-webkit-details-marker{display:none}
+details.ccacc>summary:before{content:'\203A';display:inline-block;transition:transform .15s;color:var(--mute);font-size:18px;width:10px}
+details.ccacc[open]>summary:before{transform:rotate(90deg)}
+details.ccacc .ccaccb{border-top:1px solid var(--cc-line2);padding:12px 14px 14px}
+details.ccacc .ccaccb .callbar{margin:0 0 10px}
+details.ccacc .crew{border-radius:12px}
+
+/* the list behind a number */
+.ccscrim{position:fixed;inset:0;background:rgba(11,30,49,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:1000}
+.ccscrim.on{opacity:1;pointer-events:auto}
+.ccdr{position:fixed;top:0;right:0;bottom:0;width:min(760px,97vw);background:#fff;z-index:1001;transform:translateX(102%);visibility:hidden;transition:transform .24s,visibility 0s .24s;display:flex;flex-direction:column;border-radius:18px 0 0 18px;overflow:hidden;height:100%;height:100dvh}
+.ccdr.on{transform:none;visibility:visible;transition:transform .24s;box-shadow:-24px 0 60px -20px rgba(11,30,49,.4)}
+.ccdh{background:radial-gradient(420px 180px at 92% -30%,rgba(201,162,75,.3),transparent 62%),linear-gradient(135deg,#132b45,#0b1e31);color:#fff;padding:18px 22px;padding-top:calc(18px + env(safe-area-inset-top));display:flex;gap:12px;align-items:flex-start;flex:none}
+.ccdh h2{margin:0;color:#fff;font:800 19px/1.25 var(--disp);overflow-wrap:anywhere}
+.ccdh .x{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:10px;width:40px;height:40px;font-size:17px;flex:none;cursor:pointer}
+.ccdbar{display:flex;gap:10px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--cc-line2);font-size:13px;color:var(--ink-2);background:#fafbfd;flex:none;flex-wrap:wrap}
+.ccdb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+.ccdr table{min-width:0;width:100%;border-collapse:collapse}
+.ccdr th{font:800 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--cc-line);background:#fafbfd;text-align:left;white-space:nowrap;position:sticky;top:0;z-index:1}
+.ccdr td{padding:11px 12px;border-bottom:1px solid var(--cc-line2);font-size:13.5px;vertical-align:middle;overflow-wrap:anywhere}
+.ccdr td:first-child,.ccdr th:first-child{padding-left:22px}.ccdr td:last-child,.ccdr th:last-child{padding-right:22px}
+.ccdr td.r,.ccdr th.r{text-align:right}
+.ccdr td b{font-weight:700}.ccdr td small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.ccdr .cctag+small{margin-top:5px}
+.ccdr select{border:1px solid var(--rule);border-radius:9px;min-height:38px;padding:6px 28px 6px 10px;font:700 12.5px var(--sans);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237889a0' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;appearance:none;-webkit-appearance:none;color:var(--ink);max-width:100%}
+.ccdr .muted{color:var(--mute)}
+.ccload{padding:18px 22px}
+.ccload .ccbar0{margin-bottom:14px}
+
+.cctoast{position:fixed;left:24px;bottom:24px;background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transform:translateY(14px);transition:.2s;z-index:1100;display:flex;gap:12px;align-items:center;pointer-events:none;box-shadow:0 16px 36px -10px rgba(11,30,49,.5);max-width:min(560px,calc(100vw - 24px))}
+.cctoast.on{opacity:1;transform:none;pointer-events:auto}
+.cctoast button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;min-height:38px;padding:6px 14px;font:700 13px var(--sans);cursor:pointer;flex:none}
+body.cclock{overflow:hidden}
+
+/* ---------------------------------------------------- tablets and phones */
+@media (max-width:1000px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .main{padding:16px 14px calc(80px + env(safe-area-inset-bottom))}
+}
+@media (max-width:1180px){
+  .cckpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ccst7{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ccst7 button{border-bottom:1px solid var(--cc-line2);border-radius:0!important}
+  /* the team and writing and reviews: one card a row — never sideways */
+  #ovView .cct thead{display:none}
+  #ovView .cct,#ovView .cct tbody{display:block;width:100%}
+  #ovView .cct tr{display:grid;grid-template-columns:minmax(130px,1.25fr) repeat(6,minmax(0,1fr));gap:6px;padding:12px 14px 13px;border-bottom:1px solid var(--cc-line2);align-items:center}
+  #ovView .cct tr:last-child{border-bottom:0}
+  #ovView .cct td{display:block;border:0!important;padding:0!important;text-align:left;box-shadow:none!important;background:none}
+  #ovView .cct td[data-l]{position:relative;display:flex;flex-direction:column;justify-content:space-between;background:#f5f7fa;border-radius:11px;padding:7px 10px 6px!important;min-height:52px}
+  #ovView .cct td[data-l]:before{content:attr(data-l);display:block;font:800 9.5px/1.25 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+  #ovView .cct td[data-l].u:before{color:var(--cc-us)}#ovView .cct td[data-l].e:before{color:var(--cc-ext)}#ovView .cct td[data-l].s:before{color:var(--cc-stu)}#ovView .cct td[data-l].d:before{color:var(--cc-done)}
+  #ovView .cct .cclk,#ovView .cct .cczz,#ovView .cct .ccnum{display:block;min-width:0;min-height:0;padding:1px 0 0;text-align:left;font-size:19px;background:none!important;border-radius:0;color:var(--ink)}
+  #ovView .cct .cczz,#ovView .cct .ccnum.z{color:var(--cc-faint)}
+  #ovView .cct .cclk:after{content:'';position:absolute;inset:0;border-radius:11px}
+  #ovView .cct .cclk:active:after{background:rgba(11,30,49,.08)}
+  #ovView .cct .cclk:focus-visible{outline:none}
+  #ovView .cct .cclk:focus-visible:after{outline:3px solid var(--gold);outline-offset:1px}
+  #ovView .cct tr.tot{background:linear-gradient(180deg,#fafbfc,#f3f5f9);border-radius:0 0 18px 18px}
+  #ovView .cct tr.tot td[data-l]{background:#fff}
+  #ovView .cct tbody tr:not(.tot):hover{background:none}
+  #ovView .cct tbody tr:not(.tot):hover td:first-child{box-shadow:none}
+}
+@media (max-width:900px){
+  #ovView .cct tr{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #ovView .cct td:first-child{grid-column:1/-1;padding:0 0 4px!important}
+}
+@media (max-width:760px){
+  .ccdr{width:100vw;border-radius:0}
+  .ccdh{padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));align-items:center}
+  .ccdh h2{font-size:17px}
+  .ccdbar{padding:9px 16px}
+  .ccdr thead{display:none}
+  .ccdr table,.ccdr tbody{display:block;width:100%}
+  .ccdr tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:13px 16px;border-bottom:1px solid var(--cc-line2)}
+  .ccdr td{display:block;border:0;padding:0!important;text-align:left}
+  .ccdr td:first-child{grid-column:1;grid-row:1}
+  .ccdr td.act{grid-column:2;grid-row:1;align-self:start;text-align:right}
+  .ccdr td:not(:first-child):not(.act){grid-column:1/-1;font-size:13.5px;color:var(--ink-2)}
+  .ccdr td:only-child{grid-column:1/-1;text-align:center}
+  .ccdr td[data-l]:before{content:attr(data-l) ': ';color:var(--mute)}
+  .ccdr td[data-l] small{display:inline;margin:0}
+  .ccdr td[data-l] .cctag+small{display:block;margin-top:5px}
+  .ccdr td.sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ccdr td.sel:before{flex:none}
+}
+@media (max-width:620px){
+  .eyebrow{font-size:10px}
+  .top{gap:10px;margin-bottom:12px}
+  .ccsum{font-size:13.5px!important;line-height:1.5}
+  .ccctl{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px}
+  .ccctl.solo{grid-template-columns:minmax(0,1fr) 44px}
+  .ccctl.solo .ccref{grid-column:2}
+  .ccctl .refresh{width:100%;max-width:none;min-height:42px}
+  .ccctl #ccView[hidden]+#nounSel{grid-column:1/3}
+  .ccref{justify-content:center;padding:0!important}
+  .ccref .t{display:none}
+  .ccupd{grid-column:1/-1}
+  .ccupd:empty{display:none}
+  .optabs{display:flex;width:100%}
+  .optabs [data-optab]{flex:1;min-height:40px}
+  .cckpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .cckpi{padding:13px 13px 11px}
+  .cckpi .n{font-size:29px;margin:5px 0 2px}
+  .cckpi .s{min-height:32px;font-size:12px}
+  .cckpi:hover{transform:none}
+  .ccsec{margin-bottom:14px}
+  .ccsh{padding:12px 14px}
+  .ccsh .ra.hint{display:none}
+  .ccsh .cclgd{margin-left:0;width:100%;gap:4px 14px}
+  .ccst7{grid-template-columns:minmax(0,1fr)!important}
+  .ccst7 button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;align-items:center;padding:12px 14px;border-right:0;min-height:0}
+  .ccst7 button:last-child{border-bottom:0;border-radius:0 0 18px 18px!important}
+  .ccst7 .k{min-height:0;font-size:11px}
+  .ccst7 .v{grid-column:2;grid-row:1;margin:0;font-size:22px}
+  .ccst7 .ccbar{grid-column:1/-1;margin:0}
+  .ccst7 .w{grid-column:1/-1;min-height:0;font-size:12.5px}
+  #ovView .cct tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ccdl{grid-template-columns:50px minmax(0,1fr) 14px;gap:5px 12px;padding:12px 14px;align-items:start}
+  .ccdl>.d{grid-row:1/3;align-self:center}
+  .ccdl>div:nth-child(2){grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+  .ccdl>.cctag{grid-column:2;grid-row:2;justify-self:start;white-space:normal}
+  .ccdl>.ch{grid-column:3;grid-row:1/3;align-self:center}
+  details.ccacc>summary{padding:13px 14px}
+  details.ccacc .ccaccb{padding:10px 8px 12px}
+  .cctoast{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));justify-content:space-between;max-width:none}
+}
+@media (max-width:380px){
+  #ovView .cct tr{gap:5px;padding-left:12px;padding-right:12px}
+  #ovView .cct td[data-l]{padding:7px 8px 6px!important}
+  #ovView .cct td[data-l]:before{font-size:8.5px;letter-spacing:0}
+}
+@media (hover:none),(pointer:coarse){.ccsh .ra.hint{display:none}.cckpi:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.cckpi,.ccdr,.ccscrim,.cctoast,details.ccacc>summary:before{transition:none}.ccbar0{animation:none}}
+
 [hidden]{display:none!important}
 </style>
 <script src="/staff-wording.js?v=302" defer></script>
@@ -667,7 +918,7 @@ body.open{overflow:hidden}
 </head>
 <body>
 <div class="shell">
-  <aside class="rail">
+  <aside class="rail" data-mm="drawer">
     <a class="brand" href="/ops" aria-label="Glovels — command centre"><img src="/assets/glovels-logo.png" alt="Glovels" width="118" height="49"></a>
     <div class="who"><b id="meName">…</b><span id="meRole"></span><br><button type="button" id="out">Sign out</button></div>
     <nav class="nav" aria-label="Staff">
@@ -692,19 +943,18 @@ body.open{overflow:hidden}
   <main class="main" id="main">
     <div class="top">
       <div class="hello">
+        <div class="eyebrow">Glovels operations</div>
         <h1 id="hello">Command centre</h1>
-        <p id="summary">Reading the board…</p>
+        <p id="summary" class="ccsum" aria-live="polite">&nbsp;</p>
       </div>
-      <div class="clock">
-        <div class="t"><span id="now">—</span><small id="upd">India time</small></div>
-        <div class="gauge" title="Share of all work done">
-          <svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="fg" id="gfg" cx="32" cy="32" r="27" stroke-dasharray="169.6" stroke-dashoffset="169.6"/></svg>
-          <b id="gnum">—</b>
-        </div>
-        <select class="refresh" id="nounSel" hidden data-own-words aria-label="What the office calls the people on its files" style="appearance:auto;padding-right:8px">
+      <div class="clock ccctl" id="ccCtl">
+        <!-- The Students and Partners tabs keep the India time (patch 355); the Overview has none. -->
+        <div class="t" id="ccClock"><span id="now">—</span><small id="upd">India time</small></div>
+        <select class="refresh ccsel" id="ccView" hidden aria-label="View"></select>
+        <select class="refresh ccsel" id="nounSel" hidden data-own-words aria-label="What the office calls the people on its files">
           <option value="student">Say: Student</option><option value="applicant">Say: Applicant</option></select>
-        <button type="button" class="refresh" id="slaBtn" hidden>Set SLAs</button>
-        <button type="button" class="refresh" id="refresh">Refresh</button>
+        <button type="button" class="refresh ccref" id="refresh" aria-label="Refresh"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg><span class="t">Refresh</span></button>
+        <span class="ccupd" id="ccUpd" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -806,67 +1056,32 @@ body.open{overflow:hidden}
 
     <div id="error" class="err" hidden></div>
 
-    <section class="route" aria-labelledby="routeH">
-      <h2 id="routeH">Where every student is on the journey <span id="routeNote"></span></h2>
-      <p class="route-tip">Tap a stop to see who is there.</p>
-      <div class="track" id="track">
-        <svg class="line" id="line" viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true">
-          <path class="base" id="pBase" d=""/>
-          <path class="flown" id="pFlown" d=""/>
-        </svg>
-        <svg class="plane" id="plane" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg>
-        <div class="stops" id="stops"></div>
+    <!-- Patch 364: the Overview — one page of counts. Every number opens the
+         list behind it. -->
+    <section id="ovView" aria-label="Overview">
+      <div class="ccerr" id="ccErr" hidden><p>Could not load the Command centre.</p><button type="button" class="ccbtn pri" id="ccRetry">Try again</button></div>
+      <div id="ccBody">
+        <div class="cckpis" id="ccTiles"></div>
+        <div class="ccsec"><div class="ccsh"><h2>Students by stage</h2><span class="c" id="ccStSub"></span>
+          <div class="ra cclgd"><span><i style="background:var(--cc-us)"></i>Glovels to act</span><span><i style="background:var(--cc-stu)"></i>Student to act</span><span><i style="background:var(--cc-ext)"></i>University or consulate</span></div></div>
+          <div class="ccst7" id="ccStages"></div></div>
+        <div class="ccsec"><div class="ccsh"><h2>The team</h2><span class="c">What each person has to do now</span><div class="ra hint">Click a number to see the list</div></div>
+          <table class="cct tm" id="ccTeam"><thead><tr><th>Person</th><th data-s="Students">Students</th><th data-s="Waiting" data-c="u"><i class="hd us"></i>Waiting on them</th><th data-s="Documents" data-c="u"><i class="hd us"></i>Documents to check</th><th data-s="Replies" data-c="u"><i class="hd us"></i>Replies to send</th><th data-s="Writing" data-c="u"><i class="hd us"></i>Writing</th><th data-s="To review" data-c="e"><i class="hd ext"></i>To review</th></tr></thead><tbody id="ccTeamB"></tbody></table></div>
+        <div class="ccsec"><div class="ccsh"><h2>Writing and reviews</h2><span class="c" id="ccWSub"></span><div class="ra hint">Click a number to see the items</div></div>
+          <table class="cct wm" id="ccItems"><thead><tr><th>Type</th><th data-s="In writing" data-c="u"><i class="hd us"></i>In writing</th><th class="sep" data-s="In review" data-c="e"><i class="hd ext"></i>In review</th><th data-s="With student" data-c="s"><i class="hd stu"></i>With student</th><th data-s="Recommender" data-c="e"><i class="hd ext"></i>With recommender</th><th class="sep" data-s="Final" data-c="d"><i class="hd done"></i>Final</th><th class="sep" data-s="Open">Open</th></tr></thead><tbody id="ccItemsB"></tbody></table></div>
+        <div class="ccsec"><div class="ccsh"><h2>Dates coming up</h2><span class="c">Application deadlines and visa appointments</span></div><div id="ccDates"></div></div>
       </div>
-      <div class="pfrom" id="pfrom" hidden></div>
+      <details class="ccacc" id="calls"><summary>Booked calls and call slots <span class="cnt-pill" id="callsUn" hidden></span></summary>
+        <div class="ccaccb">
+          <div class="callbar"><div class="seg2" role="group" aria-label="Which calls"><button type="button" data-cw="upcoming" aria-pressed="true">Upcoming</button><button type="button" data-cw="past" aria-pressed="false">Past</button></div>
+            <button type="button" class="refresh" id="slotsBtn" hidden>Call slots</button></div>
+          <div class="crew calls"><table>
+            <thead><tr><th>When</th><th>Customer</th><th>Counsellor</th><th>Meeting</th><th>Outcome</th></tr></thead>
+            <tbody id="callRows"><tr><td colspan="5"><div class="sk" style="height:40px"></div></td></tr></tbody>
+          </table></div>
+        </div>
+      </details>
     </section>
-
-    <!-- Patch 293: all the work in the company, by person and by kind. -->
-    <div class="sec" id="workSec"><h2 id="workH">All work in the company</h2><p>Every piece of work on every open student file: who holds it, how much is done and how much is left. Click any number to see the students behind it.</p></div>
-    <div class="wsum" id="wsum"></div>
-    <div class="wboard"><table>
-      <thead id="wbHead"></thead>
-      <tbody id="wbBody"><tr><td><div class="sk" style="height:40px"></div></td></tr></tbody>
-      <tfoot id="wbFoot"></tfoot>
-    </table></div>
-    <p class="wnote" id="wnote"></p>
-
-    <div class="sec"><h2>Leads waiting</h2><p>New enquiries, chats and booked calls nobody has answered yet.</p></div>
-    <a class="leadw" id="leadW" href="leads-command.html"><span class="big" id="lwN">—</span><span><b id="lwT">Reading the leads…</b><small id="lwS"></small></span><span class="lwgo">Open Leads command →</span></a>
-
-    <!-- Patch 327: moved here from Organisation → Conversations, which the
-         owner removed as a duplicate of the Conversations page. That page is
-         for answering; this is for seeing, across the whole team, who is
-         waiting on us, and for guiding a counsellor. Admins only. -->
-    <div id="cvSec" hidden>
-    <div class="sec"><h2>Conversations waiting on us <span class="cnt-pill" id="cvLate" hidden></span></h2>
-      <label style="display:flex;gap:7px;align-items:center;font-size:13px;font-weight:700"><input type="checkbox" id="cvOnly" checked> Only ones waiting on us</label></div>
-    <div class="cvw" id="cvWho"></div>
-    <div class="crew"><table>
-      <thead><tr><th>Student</th><th>Counsellor</th><th>Last said</th><th>Waiting</th><th>From us / them</th><th></th></tr></thead>
-      <tbody id="cvRows"></tbody>
-    </table></div>
-    <p class="wnote">Waiting is how long since the student wrote and nobody answered. <b>Guide</b> writes a note to the counsellor about this student that the student never sees.</p>
-    </div>
-
-    <div class="sec"><h2 id="queuesH">Queues and SLAs</h2><p>Click a queue to see who is waiting, worst first.</p></div>
-    <div class="lanes" id="lanes">
-      <div><div class="sk"></div><div class="sk"></div></div><div><div class="sk"></div><div class="sk"></div></div>
-      <div><div class="sk"></div><div class="sk"></div></div><div><div class="sk"></div><div class="sk"></div></div>
-    </div>
-
-    <div class="sec" id="calls"><h2>Booked calls <span class="cnt-pill" id="callsUn" hidden></span></h2>
-      <div class="callbar"><div class="seg2" role="group" aria-label="Which calls"><button type="button" data-cw="upcoming" aria-pressed="true">Upcoming</button><button type="button" data-cw="past" aria-pressed="false">Past</button></div>
-        <button type="button" class="refresh" id="slotsBtn" hidden>Call slots</button></div></div>
-    <div class="crew calls"><table>
-      <thead><tr><th>When</th><th>Customer</th><th>Counsellor</th><th>Meeting</th><th>Outcome</th></tr></thead>
-      <tbody id="callRows"><tr><td colspan="5"><div class="sk" style="height:40px"></div></td></tr></tbody>
-    </table></div>
-
-    <div class="sec"><h2 id="crewH">Counsellors</h2><p>Click a person or any number to see the work behind it. Click a heading to sort.</p></div>
-    <div class="crew"><table>
-      <thead><tr><th data-sort="name">Counsellor</th><th data-sort="health" class="slacol">Status</th><th data-sort="students">Students</th><th data-sort="doneAll">Done</th><th data-sort="doneWeek">Done, 7 days</th><th data-sort="open">Remaining</th><th data-sort="late" class="slacol">Late steps</th><th data-sort="oldestLateDays" class="slacol">Oldest late</th><th data-sort="waitingMessages">Replies owed</th><th data-sort="longestWaitHours">Longest wait</th><th data-sort="docs">Docs to check</th><th data-sort="onTime" class="slacol">On time</th></tr></thead>
-      <tbody id="crew"><tr><td colspan="12"><div class="sk" style="height:40px"></div></td></tr></tbody>
-    </table></div>
   </main>
 </div>
 <div class="slotsm" id="slotsM" role="dialog" aria-modal="true" aria-labelledby="slH">
@@ -886,31 +1101,19 @@ body.open{overflow:hidden}
   </form>
 </div>
 
-<div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" tabindex="-1">
-  <div class="dhead">
-    <button type="button" class="x" id="dx" aria-label="Close">×</button>
-    <h2 id="dTitle">Queue</h2>
-    <p id="dSub"></p>
-    <div class="filters" id="dFilters"></div>
-  </div>
-  <div class="dlist" id="dList"></div>
+<div class="ccscrim" id="ccScrim"></div>
+<aside class="ccdr" id="ccDr" role="dialog" aria-modal="true" aria-labelledby="ccDrT" tabindex="-1">
+  <div class="ccdh"><h2 id="ccDrT"></h2><button type="button" class="x" id="ccDrX" aria-label="Close">✕</button></div>
+  <div class="ccdbar" id="ccDrBar"></div>
+  <div class="ccdb" id="ccDrB"></div>
 </aside>
+<div class="cctoast" id="ccToast" role="status" aria-live="polite"><span id="ccToastT"></span><button type="button" id="ccToastU" hidden>Undo</button></div>
 
 <script>
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var DATA = null, OPEN = null, FILTER = 'all';
-  var LANES = [
-    { key: 'start', label: 'First contact' },
-    { key: 'file', label: 'Building the file' },
-    { key: 'apply', label: 'Applications' },
-    { key: 'visa', label: 'Visa and departure' },
-  ];
-  var COLORS = ['#1a4fb4', '#7a3fb0', '#0f8a7a', '#c0582b', '#2e6f9e', '#9c3d64', '#4d7a1f', '#a4741c'];
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function api(path) {
     return fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) {
@@ -919,154 +1122,6 @@ body.open{overflow:hidden}
     });
   }
 
-  /* ------------------------------------------------------------ words */
-  function hours(h) { h = Math.max(0, Math.round(h)); return h < 48 ? h + ' h' : Math.round(h / 24) + ' days'; }
-  function timerOf(r) {
-    /* Patch 336: SLA clocks off — how long, never how late. */
-    if (DATA && DATA.slaOn === false) {
-      if (r.timer) return { big: r.timer.big, small: 'waiting' };
-      if (r.ageHours != null) return { big: hours(r.ageHours) + ' waiting', small: r.since ? 'since ' + nice(r.since) : 'waiting' };
-      return { big: r.status === 'done' ? 'Done' : 'Open', small: r.status === 'doing' ? 'in hand' : r.status === 'done' ? '' : 'to do' };
-    }
-    if (r.timer) return r.timer;                 // a lead: minutes, on the lead watch's clock
-    if (r.overHours != null) {
-      return r.state === 'late'
-        ? { big: hours(r.ageHours) + ' waiting', small: hours(r.overHours) + ' past the ' + r.slaHours + ' h SLA' }
-        : { big: hours(r.ageHours) + ' waiting', small: hours(r.slaHours - r.ageHours) + ' left of ' + r.slaHours + ' h' };
-    }
-    if (r.overDays == null) return { big: 'No date', small: r.status || 'open' };
-    if (r.overDays > 0) return { big: r.overDays + (r.overDays === 1 ? ' day' : ' days') + ' late', small: 'was due ' + nice(r.due) };
-    if (r.overDays === 0) return { big: 'Due today', small: nice(r.due) };
-    return { big: 'In ' + (-r.overDays) + (r.overDays === -1 ? ' day' : ' days'), small: 'due ' + nice(r.due) };
-  }
-  function nice(d) { if (!d) return ''; var t = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
-  function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join(''); }
-  function colour(id) { return COLORS[Math.abs(Number(id) || 0) % COLORS.length]; }
-  function greet(name) {
-    var h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()));
-    var part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-    return part + ', ' + String(name || '').split(' ')[0];
-  }
-
-  /* ------------------------------------------------------------ top */
-  function paintTop(d) {
-    if (document.body.classList.contains('vstu')) STU_GREET = greet(d.me.name);
-    else $('#hello').textContent = greet(d.me.name);
-    /* Patch 336 (owner, 30 Nov: "Late should not be displayed"): the top of
-       the Command centre says how much of the work is done, not how much is
-       late — in both states of the SLA switch. The ring is the share done. */
-    document.body.classList.toggle('sla-off', d.slaOn === false);
-    $('#queuesH').textContent = d.slaOn === false ? 'Queues' : 'Queues and SLAs';
-    var W = d.work || { total: 0, done: 0, remaining: 0, byKind: {}, kinds: [] };
-    var pile = (W.kinds || []).map(function (k) { return { label: k.label, n: (W.byKind[k.key] || {}).remaining || 0 }; })
-      .sort(function (a, b) { return b.n - a.n; })[0];
-    var s;
-    if (!W.total) s = d.headline.open ? d.headline.open + ' open items across the office.' : 'Nothing is waiting on anybody. Every queue is clear.';
-    else if (!W.remaining) s = '<b>All ' + W.total + ' pieces of work are done.</b>';
-    else s = '<b>' + W.done + ' of ' + W.total + ' pieces of work are done.</b> ' + W.remaining + ' remaining'
-      + (pile && pile.n ? ' \u2014 ' + esc(pile.label.toLowerCase()) + ' ' + (/s$/i.test(pile.label) ? 'are' : 'is') + ' the biggest pile.' : '.');
-    $('#summary').innerHTML = s;
-    var pct = W.total ? Math.round(100 * W.done / W.total) : 0, C = 169.6;
-    var g = $('#gfg'); g.style.strokeDashoffset = String(C - C * pct / 100);
-    g.style.stroke = 'var(--ok)';
-    $('#gnum').textContent = pct + '%';
-    $('.gauge').title = 'Share of all work done';
-    $('#upd').textContent = 'Updated ' + new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
-    if (!d.admin) { $('#crewH').textContent = 'Your numbers'; }
-  }
-
-  /* ------------------------------------------------------------ route */
-  var flewOnce = false;
-  function paintRoute(d) {
-    var J = d.journey || [];
-    var n = J.length || 1;
-    $('#stops').style.setProperty('--n', n);
-    var total = J.reduce(function (a, p) { return a + p.students; }, 0);
-    $('#routeNote').textContent = total ? total + (total === 1 ? ' student' : ' students') + ' on the way' : 'No students on a journey yet';
-    $('#stops').innerHTML = J.map(function (p) {
-      return '<button type="button" class="stop ' + (p.students ? 'has' : 'empty') + '" data-phase="' + esc(p.key) + '" aria-label="' + esc(p.label + ': ' + p.students + ' students, ' + p.late + ' late') + '">'
-        + '<div class="dot">' + p.students + (p.late ? '<em class="late">' + p.late + '</em><i class="pulse"></i>' : '') + '</div>'
-        + '<span>' + esc(p.label) + '</span><em class="sgo">' + (p.students ? 'See who \u2192' : '') + '</em></button>';
-    }).join('');
-    /* The line: a gentle wave through the stops, and each stop sits ON it.
-       Flown (gold) up to the furthest stop anybody has reached. */
-    var W = 1000, HH = 110, pts = [];
-    for (var i = 0; i < n; i++) pts.push([W * (i + .5) / n, i % 2 ? 58 : 44]);
-    var dpath = pts.map(function (p, i) {
-      if (!i) return 'M' + p[0] + ' ' + p[1];
-      var a = pts[i - 1], mx = (a[0] + p[0]) / 2;
-      return 'C' + mx + ' ' + a[1] + ' ' + mx + ' ' + p[1] + ' ' + p[0] + ' ' + p[1];
-    }).join(' ');
-    var svg = $('#line'), box = svg.getBoundingClientRect();
-    var stops = document.querySelectorAll('#stops .stop');
-    if (box.width) {
-      [].forEach.call(stops, function (el, i) {
-        el.style.left = (pts[i][0] / W * box.width) + 'px';
-        el.style.top = (pts[i][1] / HH * box.height) + 'px';
-      });
-    }
-    var far = -1; J.forEach(function (p, i) { if (p.students) far = i; });
-    $('#pBase').setAttribute('d', dpath);
-    var flown = $('#pFlown'), plane = $('#plane');
-    flown.setAttribute('d', far >= 0 ? dpath : '');
-    if (far < 0 || !box.width) { plane.style.opacity = 0; return; }
-    plane.style.opacity = 1;
-    var len = flown.getTotalLength();
-    /* The length along the path at which x reaches the furthest stop. */
-    var lo = 0, hi = len, tx = pts[far][0];
-    for (var it = 0; it < 30; it++) { var mid = (lo + hi) / 2; if (flown.getPointAtLength(mid).x < tx) lo = mid; else hi = mid; }
-    var stopAt = hi;
-    flown.style.strokeDasharray = len;
-    function place(at) {
-      var pt = flown.getPointAtLength(at);
-      plane.style.left = (pt.x / W * box.width) + 'px';
-      plane.style.top = (pt.y / HH * box.height - 22) + 'px';
-    }
-    if (flewOnce || reduce) { flown.style.strokeDashoffset = len - stopAt; place(stopAt); return; }
-    flewOnce = true;
-    var t0 = null, DUR = 1800;
-    function step(ts) {
-      if (!t0) t0 = ts;
-      var k = Math.min(1, (ts - t0) / DUR), e = 1 - Math.pow(1 - k, 3), at = stopAt * e;
-      flown.style.strokeDashoffset = len - at; place(at);
-      if (k < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-
-  /* ----------------------------------------------------------- queues */
-  function paintQueues(d) {
-    $('#lanes').innerHTML = LANES.map(function (L) {
-      var qs = d.queues.filter(function (q) { return q.group === L.key; });
-      return '<div class="lane"><h3><i></i>' + esc(L.label) + '</h3>' + qs.map(function (q) {
-        var ok = q.total - q.late - q.soon;
-        /* Patch 336: SLA clocks off — a queue is a count of what is waiting. */
-        if (DATA && DATA.slaOn === false) {
-          return '<button type="button" class="q' + (q.total ? '' : ' zero') + '" data-q="' + esc(q.key) + '">'
-            + '<div class="row1"><div><div class="name">' + esc(q.label) + '</div></div><div class="n">' + q.total + '</div></div>'
-            + '<div class="foot">' + (q.total ? '<span class="tag">' + q.total + ' waiting</span>' : '<span class="tag o">Clear</span>') + '</div>'
-            + '<span class="qgo">' + (q.total ? 'See ' + q.total + (q.total === 1 ? ' item' : ' items') : 'Open') + ' <i aria-hidden="true">\u2192</i></span></button>';
-        }
-        return '<button type="button" class="q' + (q.late ? ' is-late' : '') + (q.total ? '' : ' zero') + '" data-q="' + esc(q.key) + '">'
-          + '<div class="row1"><div><div class="name">' + esc(q.label) + '</div><div class="sla">SLA ' + esc(q.sla) + '</div></div><div class="n">' + q.total + '</div></div>'
-          + '<div class="bar" aria-hidden="true"><i class="l" style="flex-grow:' + q.late + '"></i><i class="s" style="flex-grow:' + q.soon + '"></i><i class="o" style="flex-grow:' + (q.total ? ok : 1) + '"></i></div>'
-          + '<div class="foot">' + (q.total
-              ? (q.late ? '<span class="tag l">' + q.late + ' late</span>' : '')
-                + (q.soon ? '<span class="tag s">' + q.soon + ' close</span>' : '')
-                + (ok ? '<span class="tag o">' + ok + ' on time</span>' : '')
-                + (q.worst ? '<span class="worst">worst ' + esc(q.worst) + '</span>' : '')
-              : '<span class="tag o">Clear</span>') + '</div>'
-          + '<span class="qgo">' + (q.total ? 'See ' + q.total + (q.total === 1 ? ' item' : ' items') : 'Open') + ' <i aria-hidden="true">\u2192</i></span></button>';
-      }).join('') + '</div>';
-    }).join('');
-  }
-
-  /* ------------------------------------------------------- counsellors */
-  function ring(p) {
-    if (p == null) return '<span class="muted" title="No steps closed yet">—</span>';
-    var C = 113.1, col = p >= 90 ? 'var(--ok)' : p >= 70 ? 'var(--soon)' : 'var(--late)';
-    return '<span class="ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" stroke="#eef2f7"/><circle cx="21" cy="21" r="18" stroke="' + col + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C - C * p / 100) + '"/></svg><b>' + p + '%</b></span>';
-  }
   /* Patch 298: the Students tab — every open file on one line. */
   var STU = null;
   function stuDay(at) {
@@ -1732,7 +1787,7 @@ body.open{overflow:hidden}
     }).then(function () { stuToast(said); return afterChange(); })
       .catch(function (er) { stuToast(er.message || 'Undo did not save.'); return afterChange(); });
   }
-  function afterChange() { STUSEL = {}; return Promise.all([loadStudents(), typeof load === 'function' ? load() : null]); }
+  function afterChange() { STUSEL = {}; return Promise.all([loadStudents(), CC.loaded ? ccLoad(false) : null]); }
   var label = function (rows) { return rows.length > 1 ? rows.length + ' files' : rows[0].name + '’s file'; };
   var STUBACK = null;          // the control to give focus back to when a dialog closes
   function askClose(ids, from) {
@@ -1897,441 +1952,383 @@ body.open{overflow:hidden}
   $('#stuStage').addEventListener('input', stuStatOptions);
   ['stuQ', 'stuStage', 'stuCoun', 'stuUpd', 'stuSrc', 'stuPartner', 'stuStat', 'stuFill'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('input', paintStudents); });
 
-  /* Patch 293: the work board. One row a person, one column a kind of work;
-     each cell says done of total, and what is left. */
-  function wCell(owner, kind, t, cls) {
-    if (!t || !t.total) return '<td class="wc none' + (cls ? ' ' + cls : '') + '">\u2013</td>';
-    return '<td class="wc' + (cls ? ' ' + cls : '') + '" data-wk="' + owner + '|' + kind + '" title="' + t.done + ' done, ' + t.remaining + ' remaining">'
-      + '<b>' + t.done + '</b><span class="of"> / ' + t.total + '</span>'
-      + '<small>' + (t.remaining ? t.remaining + ' left' : 'all done') + '</small></td>';
+  /* ================================================================
+     Patch 364: the Command centre, simplified. Six numbers, students by
+     stage, the team, writing and reviews, dates coming up. Every number
+     opens the list behind it, from the same server code (one summary read,
+     one list read), so a number and its list always agree. The page does
+     not refresh by itself: Refresh, the View filter and the two actions do.
+     ================================================================ */
+  var CC = { me: null, admin: false, view: 0, data: null, open: null, opener: null, loaded: false, seq: 0, lseq: 0, wantQueue: '' };
+  var CCWHO = { glovels: ['c-us', 'Glovels'], student: ['c-stu', 'Student'], other: ['c-ext', 'University or consulate'] };
+  var CCSTEP = { writing: ['c-us', 'In writing'], review: ['c-ext', 'In review'], student: ['c-stu', 'With student'], recommender: ['c-ext', 'With recommender'], final: ['c-done', 'Final'] };
+  var CCST_TAG = { tostart: 'c-us', drafting: 'c-us', revising: 'c-us', review: 'c-ext', student: 'c-stu', recommender: 'c-ext', final: 'c-done' };
+  var CCTYPE = { sop: 'SOP', lor: 'LOR', ml: 'Motivation letter', cv: 'Academic CV' };
+  function ccPl(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  function ccIni(n) { return String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
+  function ccQs(o) {
+    var p = []; Object.keys(o).forEach(function (k) { if (o[k] !== undefined && o[k] !== null && o[k] !== '') p.push(k + '=' + encodeURIComponent(o[k])); });
+    if (CC.view) p.push('view=' + CC.view);
+    return p.length ? '?' + p.join('&') : '';
   }
-  function paintWork(d) {
-    var W = d.work; if (!W) { $('#workSec').hidden = true; return; }
-    var pct = W.total ? Math.round(100 * W.done / W.total) : 0;
-    $('#wsum').innerHTML = [['all', W.total, 'Pieces of work in all', ''], ['done', W.done, 'Done (' + pct + '%)', 'ok'],
-      ['open', W.remaining, 'Remaining', ''],
-      ['today', W.doneToday, 'Completed today', 'day'], ['yesterday', W.doneYesterday, 'Completed yesterday', 'day'], ['week', W.doneWeek, 'Completed, last 7 days', '']].map(function (k) {
-      return '<button type="button" class="' + k[3] + '" data-wk="all|all|' + k[0] + '"><b>' + k[1] + '</b><span>' + k[2] + '</span></button>';
+  /* A number above zero is a button that opens its list; a zero is a grey 0. */
+  function ccArg(a) { return esc(JSON.stringify(a)); }
+  function ccLk(n, a, label) {
+    return n ? '<button type="button" class="cclk" data-cc="' + ccArg(a) + '" aria-label="' + esc(label + ': ' + n) + '">' + n + '</button>' : '<span class="cczz">0</span>';
+  }
+  var CCDASH = '<span class="cczz" aria-label="Not counted">–</span>';
+
+  /* ---------------------------------------------------------- loading */
+  function ccSkeleton() {
+    $('#ccTiles').innerHTML = [0, 1, 2, 3, 4, 5].map(function () {
+      return '<div class="cckpi sk0" aria-hidden="true"><div class="l"><span class="ccbar0 w"></span></div><span class="ccbar0 big"></span><span class="ccbar0"></span></div>';
     }).join('');
-    $('#wbHead').innerHTML = '<tr><th>Who holds it</th>' + W.kinds.map(function (k) { return '<th>' + esc(k.label) + '</th>'; }).join('')
-      + '<th>All work</th><th>Remaining</th><th>Done today</th><th>Done yesterday</th><th>Done, 7 days</th></tr>';
-    $('#wbBody').innerHTML = (W.people || []).map(function (p) {
-      var note = [];
-      if (p.forOthers) note.push(p.forOthers + ' for other counsellors\u2019 students');
-      if (p.withOthers) note.push(p.withOthers + ' of their students\u2019 pieces are with somebody else');
-      var bar = p.total ? Math.round(100 * p.done / p.total) : 0;
-      return '<tr data-wp="' + p.id + '"><td><b>' + esc(p.name) + '</b><small>' + p.students + (p.students === 1 ? ' student' : ' students')
-        + (note.length ? ' \u00b7 ' + esc(note.join(' \u00b7 ')) : '') + '</small><span class="wbar"><i style="width:' + bar + '%"></i></span></td>'
-        + W.kinds.map(function (k) { return wCell(p.id, k.key, p.kinds[k.key]); }).join('')
-        + wCell(p.id, 'all', p, 'all')
-        + '<td class="wc' + (p.remaining ? '' : ' none') + '"' + (p.remaining ? ' data-wk="' + p.id + '|all|open"' : '') + '><b>' + p.remaining + '</b></td>'
-        + ['today', 'yesterday', 'week'].map(function (k) { var n = k === 'today' ? p.doneToday : k === 'yesterday' ? p.doneYesterday : p.doneWeek;
-            return '<td class="wc' + (n ? '' : ' none') + '"' + (n ? ' data-wk="' + p.id + '|all|' + k + '"' : '') + '><b>' + n + '</b></td>'; }).join('') + '</tr>';
-    }).join('') || '<tr><td>No work is open on any file yet.</td></tr>';
-    $('#wbFoot').innerHTML = '<tr><td>Whole company \u00b7 ' + W.students + (W.students === 1 ? ' student' : ' students') + '</td>'
-      + W.kinds.map(function (k) { return wCell('all', k.key, W.byKind[k.key]); }).join('') + wCell('all', 'all', W, 'all')
-      + '<td>' + W.remaining + '</td><td>' + W.doneToday + '</td><td>' + W.doneYesterday + '</td><td>' + W.doneWeek + '</td></tr>';
-    $('#wnote').textContent = 'Each cell reads done / total. An application is counted once per university on the shortlist and is done when it is submitted. '
-      + 'A CV, SOP or LOR is counted once per student who has reached applications. Work sits under whoever the step was given to, otherwise the student\u2019s counsellor.';
+    $('#ccStages').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(function () { return '<button type="button" disabled aria-hidden="true"><span class="ccbar0 w"></span><span class="ccbar0 big"></span><span class="ccbar0"></span></button>'; }).join('');
+    var row = function (n) { var h = '<tr aria-hidden="true"><td><span class="ccbar0 w" style="width:120px"></span></td>'; for (var i = 0; i < n; i++) h += '<td data-l=" "><span class="ccbar0" style="width:26px;margin:auto"></span></td>'; return h + '</tr>'; };
+    $('#ccTeamB').innerHTML = row(6) + row(6) + row(6);
+    $('#ccItemsB').innerHTML = row(6) + row(6) + row(6) + row(6);
+    $('#ccDates').innerHTML = '<div class="ccload" aria-hidden="true"><span class="ccbar0 w"></span><span class="ccbar0"></span></div>';
+    $('#ccStSub').textContent = ''; $('#ccWSub').textContent = '';
+    $('#summary').innerHTML = '<span class="ccbar0" style="display:inline-block;width:320px;max-width:80%;vertical-align:middle" aria-hidden="true"></span>';
   }
-  var WSTATE = { all: 'All', open: 'Remaining', done: 'Done', late: 'Late', week: 'Completed, last 7 days', today: 'Completed today', yesterday: 'Completed yesterday' };
-  function istDayOf(at) { return new Date(new Date(at).getTime() + 330 * 60000).toISOString().slice(0, 10); }
-  function openWork(owner, kind, state) {
-    state = state || 'all';
-    return api('/api/staff/command/work?owner=' + encodeURIComponent(owner) + '&kind=' + encodeURIComponent(kind) + '&state=all').then(function (all) {
-      var pick = function (r) { return state === 'all' || (state === 'open' && r.status !== 'done') || (state === 'done' && r.status === 'done')
-        || (state === 'late' && r.state === 'late') || (state === 'week' && r.status === 'done' && r.doneAt && new Date(r.doneAt).getTime() >= Date.now() - 7 * 864e5 && !r.derived)
-        || ((state === 'today' || state === 'yesterday') && r.status === 'done' && r.doneAt && !r.derived && DATA.work && istDayOf(r.doneAt) === DATA.work[state]); };
-      var rows = (all.rows || []).filter(pick);
-      OPEN = { kind: 'work', owner: owner, wkind: kind, state: state, rows: rows }; FILTER = 'all';
-      $('#dTitle').textContent = all.who + ' \u00b7 ' + all.kind + (state === 'today' || state === 'yesterday' || state === 'week' ? ' \u00b7 ' + WSTATE[state].toLowerCase() : '');
-      var c = all.counts;
-      $('#dSub').innerHTML = '<span class="worksum" style="display:block;font:600 13px/1.55 var(--sans);color:var(--ink)"><b>' + c.total + '</b> in all: <b style="color:var(--ok)">'
-        + c.done + ' done</b>, <b>' + c.remaining + ' remaining</b></span>'
-        + (all.total > (all.rows || []).length ? 'Showing the first ' + all.rows.length + '.' : '');
-      drawRows(rows, rows.length);
-      var n = { all: c.total, open: c.remaining, done: c.done };
-      $('#dFilters').insertAdjacentHTML('afterbegin', '<div class="kpis">' + ['all', 'open', 'done'].map(function (k) {
-        return '<button type="button" class="kpi" data-wstate="' + k + '" aria-pressed="' + (state === k) + '"><b>' + n[k] + '</b><span>' + WSTATE[k] + '</span></button>';
-      }).join('') + '</div>');
-      if (!document.body.classList.contains('open')) { document.body.classList.add('open'); drawerPush(); $('#drawer').focus(); }
-    }).catch(function (e) { if (e.message !== 'signed out') flash(e.message); });
-  }
-
-  function paintCrew(d) {
-    var words = { behind: 'Behind', watch: 'Close', good: 'On track' };
-    var list = d.counsellors.slice();
-    list.forEach(function (c) { c.doneAll = c.work ? c.work.done : c.done; c.doneWeek = c.work ? c.work.doneWeek : 0; });
-    if (SORT.key) list.sort(function (a, b) {
-      var x = a[SORT.key], y = b[SORT.key];
-      if (SORT.key === 'health') { var o = { behind: 0, watch: 1, good: 2 }; x = o[x]; y = o[y]; }
-      if (x == null) x = -1; if (y == null) y = -1;
-      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (SORT.dir === 'ascending' ? 1 : -1);
-    });
-    [].forEach.call(document.querySelectorAll('.crew th[data-sort]'), function (th) {
-      if (th.dataset.sort === SORT.key) th.setAttribute('aria-sort', SORT.dir); else th.removeAttribute('aria-sort');
-    });
-    var cell = function (c, view, html, n) {
-      return '<button type="button" class="cell" data-cv="' + c.id + '" data-view="' + view + '"' + (n ? '' : ' disabled') + '>' + html + '</button>';
-    };
-    $('#crew').innerHTML = list.length ? list.map(function (c) {
-      return '<tr data-cid="' + c.id + '" title="Open ' + esc(c.name) + '\u2019s work"><td><div class="person"><span class="av" style="background:' + colour(c.id) + '">' + esc(initials(c.name)) + '</span><div><b>' + esc(c.name) + '</b><small>' + esc(c.email || '') + '</small></div></div></td>'
-        + '<td class="slacol"><span class="pill ' + c.health + '">' + words[c.health] + '</span></td>'
-        + '<td class="num">' + cell(c, 'students', c.students, c.students) + '</td>'
-        /* Patch 293: done in all, done in the last seven days, and what is left. */
-        + '<td class="num">' + (c.work ? c.work.done : c.done) + '</td>'
-        + '<td class="num">' + cell(c, 'week', c.work ? c.work.doneWeek : 0, c.work && c.work.doneWeek) + '</td>'
-        + '<td class="num">' + cell(c, 'open', c.work ? c.work.remaining : c.open, c.work ? c.work.remaining : c.open) + '</td>'
-        + '<td class="num slacol' + (c.late ? ' bad' : '') + '">' + cell(c, 'late', c.late, c.late) + '</td>'
-        + '<td class="slacol">' + (c.oldestLateDays ? cell(c, 'late', '<b style="color:var(--late)">' + c.oldestLateDays + (c.oldestLateDays === 1 ? ' day' : ' days') + '</b>', 1) : '<span class="muted">—</span>') + '</td>'
-        + '<td class="num' + (c.lateMessages ? ' bad' : '') + '">' + cell(c, 'messages', c.waitingMessages, c.waitingMessages) + '</td>'
-        + '<td>' + (c.longestWaitHours ? cell(c, 'messages', '<b' + (c.lateMessages ? ' style="color:var(--late)"' : '') + '>' + hours(c.longestWaitHours) + '</b>', 1) : c.waitingMessages ? cell(c, 'messages', '<b>&lt; 1 h</b>', 1) : '<span class="muted">—</span>') + '</td>'
-        + '<td class="num">' + cell(c, 'docs', c.docs, c.docs) + '</td>'
-        + '<td><span class="slacol">' + ring(c.onTime) + '</span> <span class="rowgo" aria-hidden="true">\u2192</span></td></tr>';
-    }).join('') : '<tr><td colspan="12" class="none">No counsellors yet. Add one on Organisation.</td></tr>';
-  }
-
-  /* Patch 287: whose move each file is. The strip under the journey counts
-     them; a chip opens those students; every student row says it. */
-  var PEND = [['student', 'Students', 'the student'], ['counsellor', 'Counsellors', 'the counsellor'],
-    ['university', 'Universities', 'a university'], ['consulate', 'Consulate', 'the consulate'], ['office', 'Office', 'the office']];
-  function paintPending(d) {
-    var F = d.pendingFrom, el = $('#pfrom');
-    if (!F) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = '<span>Pending from</span>' + PEND.filter(function (k) { return k[0] !== 'office' || F.office; }).map(function (k) {
-      return '<button type="button" data-pend="' + k[0] + '"' + (F[k[0]] ? '' : ' class="zero" disabled') + '><b>' + (F[k[0]] || 0) + '</b>' + k[1] + '</button>';
-    }).join('');
-  }
-  function pendRows(who) {
-    var J = {};
-    (DATA.journey || []).forEach(function (p) { (p.rows || []).forEach(function (r) { J[r.studentId] = r; }); });
-    var P = DATA.pending || {};
-    return Object.keys(P).filter(function (id) { return P[id].with === who; }).map(function (id) {
-      var j = J[id] || {};
-      return { studentId: Number(id), student: P[id].student, counsellor: P[id].counsellor,
-        what: 'At ' + (P[id].stage || 'the start'), due: j.due || '', status: j.status || '', overDays: j.overDays == null ? null : j.overDays,
-        state: j.state || 'ok' };
-    }).sort(function (a, b) { var R = { late: 0, soon: 1, ok: 2 }; return R[a.state] - R[b.state] || ((b.overDays || -1e9) - (a.overDays || -1e9)); });
-  }
-  function openPending(who) {
-    var k = PEND.filter(function (x) { return x[0] === who; })[0];
-    if (!k) return;
-    var rows = pendRows(who);
-    OPEN = { kind: 'pending', key: who }; FILTER = 'all';
-    $('#dTitle').textContent = 'Pending from ' + k[2];
-    $('#dSub').textContent = rows.length + (rows.length === 1 ? ' student' : ' students') + ' — what each file is waiting for is on its row';
-    drawRows(rows, rows.length);
-    document.body.classList.add('open'); drawerPush(); $('#drawer').focus();
-  }
-  function pendLine(r) {
-    var P = r.studentId && DATA.pending ? DATA.pending[r.studentId] : null;
-    if (!P) return '';
-    return '<span class="pend"><span class="pw ' + esc(P.with) + '">Pending from ' + esc(P.withLabel) + '</span>' + esc(P.what) + '</span>';
-  }
-
-  /* ------------------------------------------------------------ drawer */
-  function openQueue(key) {
-    var q = (DATA.queues || []).find(function (x) { return x.key === key; });
-    if (!q) return;
-    OPEN = { kind: 'queue', key: key }; FILTER = q.late ? 'late' : 'all';
-    $('#dTitle').textContent = q.label;
-    $('#dSub').textContent = q.total + ' waiting' + (DATA.slaOn === false ? '' : ' · SLA ' + q.sla + (q.late ? ' · ' + q.late + ' past it' : ''))
-      /* Patch 285: an open "offer" step with nothing sent is not in this queue. */
-      + (q.notYet ? ' · ' + q.notYet + ' more ' + (key === 'decisions'
-          ? (q.notYet === 1 ? 'student has' : 'students have') + ' nothing submitted yet'
-          : (q.notYet === 1 ? 'step is' : 'steps are') + ' for students not at this stage yet') : '');
-    drawRows(q.rows, q.total);
-    document.body.classList.add('open'); drawerPush(); $('#drawer').focus();
-  }
-  /* -------------------------------------------------- one counsellor */
-  var SORT = { key: 'late', dir: 'descending' };
-  function rowsFor(cid, view) {
-    var mine = function (r) { return r.counsellor && Number(r.counsellor.id) === Number(cid); };
-    var Q = DATA.queues || [];
-    var from = function (keys) { return Q.filter(function (q) { return keys.indexOf(q.key) >= 0; })
-      .reduce(function (a, q) { return a.concat(q.rows.filter(mine)); }, []); };
-    var steps = ['welcome', 'profile', 'shortlist', 'writing', 'private', 'public', 'decisions', 'visa', 'departure', 'services'];
-    /* Patch 293: the week's closed steps and every step still to do come from
-       the counsellor's own work list, not from the queues (which only hold
-       what is due at each stage). */
-    var me = (DATA.counsellors || []).find(function (x) { return Number(x.id) === Number(cid); });
-    if (view === 'week') return (me && me.work && me.work.week) || [];
-    if (view === 'open') return (me && me.work && me.work.open) || from(steps);
-    if (view === 'late') return from(steps).filter(function (r) { return r.state === 'late'; });
-    if (view === 'messages') return from(['messages']);
-    if (view === 'docs') return from(['docs']);
-    /* students: who they hold, from the journey */
-    return (DATA.journey || []).reduce(function (a, p) {
-      return a.concat((p.rows || []).filter(mine).map(function (r) { return Object.assign({}, r, { what: p.label + ' \u00b7 ' + r.what }); }));
-    }, []);
-  }
-  function openCounsellor(cid, view) {
-    var c = (DATA.counsellors || []).find(function (x) { return Number(x.id) === Number(cid); });
-    if (!c) return;
-    view = view || (c.late ? 'late' : c.waitingMessages ? 'messages' : 'students');
-    OPEN = { kind: 'counsellor', key: cid, view: view }; FILTER = 'all';
-    $('#dTitle').textContent = c.name;
-    var W = c.work || null;
-    $('#dSub').innerHTML = esc(c.email || '') + ' \u00b7 ' + c.students + (c.students === 1 ? ' student' : ' students')
-      + (c.onTime != null ? ' \u00b7 ' + c.onTime + '% of steps closed on time' : '')
-      /* Patch 293: done, remaining, and the last seven days, in words. */
-      + (W ? '<span class="worksum" style="display:block;margin-top:8px;font:600 13px/1.55 var(--sans);color:var(--ink)">'
-          + '<b>' + W.total + '</b> steps in all: <b style="color:var(--ok)">' + W.done + ' done</b>, <b>' + W.remaining + ' remaining</b>'
-          + (W.late ? ' (<b style="color:var(--late)">' + W.late + ' late</b>)' : '')
-          + '<br>Today: <b>' + (W.doneToday || 0) + '</b> completed \u00b7 Yesterday: <b>' + (W.doneYesterday || 0) + '</b> completed'
-          + '<br>Last 7 days: <b>' + W.doneWeek + '</b> ' + (W.doneWeek === 1 ? 'step' : 'steps') + ' closed'
-          + (W.doneWeek ? ' (' + W.onTimeWeek + ' on time)' : '') + ' \u00b7 <b>' + W.messagesWeek + '</b> '
-          + (W.messagesWeek === 1 ? 'message' : 'messages') + ' sent to students</span>' : '');
-    var K = [['week', W ? W.doneWeek : 0, 'Done, last 7 days', 0], ['open', W ? W.remaining : c.open, 'Remaining', 0],
-      ['late', c.late, 'Late steps', c.late], ['messages', c.waitingMessages, 'Replies owed', c.lateMessages],
-      ['docs', c.docs, 'Docs to check', 0], ['students', c.students, 'Students', 0]];
-    if (view === 'week' && W && !W.doneWeek) { view = c.late ? 'late' : 'open'; OPEN.view = view; }
-    var rows = rowsFor(cid, view);
-    drawRows(rows, rows.length);
-    $('#dFilters').insertAdjacentHTML('afterbegin', '<div class="kpis">' + K.map(function (k) {
-      return '<button type="button" class="kpi' + (k[3] ? ' bad' : '') + '" data-cview="' + k[0] + '" aria-pressed="' + (view === k[0]) + '"><b>' + k[1] + '</b><span>' + k[2] + '</span></button>';
-    }).join('') + '</div>');
-    document.body.classList.add('open'); drawerPush(); $('#drawer').focus();
-  }
-
-  /* A stop on the route opens the students at that stage, worst first. */
-  function openPhase(key) {
-    var p = (DATA.journey || []).find(function (x) { return x.key === key; });
-    if (!p) return;
-    OPEN = { kind: 'phase', key: key }; FILTER = p.late ? 'late' : 'all';
-    $('#dTitle').textContent = p.label;
-    $('#dSub').textContent = p.students + (p.students === 1 ? ' student' : ' students') + ' at this stage'
-      + (p.late ? ' · ' + p.late + ' with steps past their date' : '');
-    drawRows(p.rows || [], p.students);
-    document.body.classList.add('open'); drawerPush(); $('#drawer').focus();
-  }
-  function rowsOpen() {
-    if (!OPEN) return null;
-    if (OPEN.kind === 'pending') { var pr = pendRows(OPEN.key); return { rows: pr, total: pr.length }; }
-    var src = OPEN.kind === 'phase' ? DATA.journey : DATA.queues;
-    return (src || []).find(function (x) { return x.key === OPEN.key; });
-  }
-  /* Patch 285: how many of a student's shortlist have been applied to, and
-     which — the applied ones with where each stands, then what is still to
-     send. Shown wherever the student has a shortlist, and always in the four
-     queues that are about the shortlist and the applications. */
-  var APP_QUEUES = ['shortlist', 'private', 'public', 'decisions'];
-  /* Which students' lists are open, so the minute's refresh does not shut them. */
-  var APP_OPEN = {};
-  document.addEventListener('toggle', function (e) {
-    var d = e.target; if (d && d.matches && d.matches('.apps details')) APP_OPEN[d.getAttribute('data-sid')] = d.open;
-  }, true);
-  function appsBlock(r) {
-    var A = r.studentId && DATA.applications ? DATA.applications[r.studentId] : null;
-    if (!A) return '';
-    var inApps = OPEN && OPEN.kind === 'queue' && APP_QUEUES.indexOf(OPEN.key) >= 0;
-    if (!A.listed) return inApps ? '<div class="apps"><span class="cnt zero">No shortlist yet</span></div>' : '';
-    var bits = [];
-    if (A.pending) bits.push(A.pending + ' pending');
-    if (A.waiting) bits.push(A.waiting + ' waiting to hear');
-    if (A.offers) bits.push(A.offers + (A.offers === 1 ? ' offer' : ' offers'));
-    var li = function (x) {
-      var cls = !x.applied ? '' : x.tone === 'ok' ? 'ok' : x.tone === 'bad' ? 'bad' : x.tone === 'wait' ? 'wait' : 'sent';
-      var said = !x.applied ? x.stage : (x.outcome ? x.outcomeName : x.stage + ' \u00b7 waiting to hear');
-      return '<li><i class="mark ' + cls + '"></i><div><span class="apu">' + esc(x.university || 'University') + '</span>'
-        + (x.program ? '<span class="app">' + esc(x.program) + '</span>' : '') + '<div class="aps">' + esc(said) + '</div></div></li>';
-    };
-    var done = A.items.filter(function (x) { return x.applied; });
-    var todo = A.items.filter(function (x) { return !x.applied; });
-    return '<div class="apps"><details data-sid="' + r.studentId + '"' + (APP_OPEN[r.studentId] ? ' open' : '') + '><summary><span class="cnt' + (A.applied === A.listed ? ' full' : A.applied ? '' : ' zero') + '">'
-      + A.applied + ' / ' + A.listed + ' applied</span>' + (bits.length ? '<span>' + esc(bits.join(' \u00b7 ')) + '</span>' : '') + '</summary>'
-      + '<ul class="aplist">'
-      + (done.length ? '<li class="aphead">Applied (' + A.applied + ')</li>' + done.map(li).join('') : '')
-      + (todo.length ? '<li class="aphead">Pending \u2014 still to apply (' + A.pending + ')</li>' + todo.map(li).join('') : '')
-      + (A.items.length < A.listed ? '<li class="aphead">And ' + (A.listed - A.items.length) + ' more in the file</li>' : '')
-      + '</ul></details></div>';
-  }
-  function drawRows(rows, total) {
-    var counts = { all: rows.length, late: 0, soon: 0, ok: 0 };
-    rows.forEach(function (r) { counts[r.state]++; });
-    var names = { all: 'All', late: 'Late', soon: 'Close', ok: 'On time' };
-    if (DATA && DATA.slaOn === false) FILTER = 'all';
-    $('#dFilters').innerHTML = (DATA && DATA.slaOn === false) ? '' : ['all', 'late', 'soon', 'ok'].map(function (k) {
-      return '<button type="button" data-f="' + k + '" aria-pressed="' + (FILTER === k) + '">' + names[k] + ' ' + counts[k] + '</button>';
-    }).join('');
-    var shown = rows.filter(function (r) { return FILTER === 'all' || r.state === FILTER; });
-    $('#dList').innerHTML = shown.length ? shown.map(function (r) {
-      var t = timerOf(r);
-      var link = r.leadId ? '<a class="go" href="leads.html?lead=' + r.leadId + '">Open lead</a>'
-        : r.studentId ? '<a class="go" href="counsellor.html?student=' + r.studentId + (r.docKey ? '&doc=' + encodeURIComponent(r.docKey) : '&tab=file') + '">'
-          + (r.docKey ? 'Open the document' : 'Open file') + '</a>' : '';
-      var who = r.counsellor && r.counsellor.name ? r.counsellor.name : 'Nobody assigned';
-      return '<div class="item"><span class="av" style="background:' + colour(r.studentId || r.leadId) + '">' + esc(initials(r.student)) + '</span>'
-        + '<div class="who2"><b>' + esc(r.student || 'Unknown') + '</b><span>' + esc(r.what) + '</span>'
-        /* Patch 266: a lead's profile line, when the account has one. */
-        + (r.wants ? '<span>Looking for: ' + esc(r.wants) + '</span>' : '')
-        + '<small>' + esc(who) + (r.source ? ' · ' + esc(r.source) : '') + (r.how === 'signup' ? ' · signed up on the website' : '') + '</small>'
-        + pendLine(r) + appsBlock(r) + '</div>'
-        + '<div class="timer ' + r.state + '"><b>' + esc(t.big) + '</b><small>' + esc(t.small) + '</small><br>' + link + '</div></div>';
-    }).join('') + (total > rows.length ? '<p class="none">Showing the first ' + rows.length + ' of ' + total + '.</p>' : '')
-      : '<div class="none"><b>Nothing here</b>No student in this queue is ' + (FILTER === 'all' ? 'waiting.' : names[FILTER].toLowerCase() + '.') + '</div>';
-  }
-  /* Patch 241: the drawer closes only with its X or the browser's Back. */
-  function drawerPush() { if (!(history.state && history.state.drawer)) history.pushState({ drawer: 1 }, ''); }
-  function shutDrawer() { document.body.classList.remove('open'); OPEN = null; }
-  function closeDrawer() { if (history.state && history.state.drawer) history.back(); else shutDrawer(); }
-  window.addEventListener('popstate', function () { if (document.body.classList.contains('open')) shutDrawer(); });
-  document.addEventListener('click', function (e) {
-    var q = e.target.closest('[data-q]'); if (q) return openQueue(q.dataset.q);
-    var st = e.target.closest('[data-phase]');
-    if (st) return openPhase(st.dataset.phase);
-    var pf = e.target.closest('[data-pend]');
-    if (pf) return openPending(pf.dataset.pend);
-    var wk = e.target.closest('[data-wk]');
-    if (wk) { var wp = wk.dataset.wk.split('|'); return openWork(wp[0], wp[1], wp[2]); }
-    var ws = e.target.closest('[data-wstate]');
-    if (ws && OPEN && OPEN.kind === 'work') return openWork(OPEN.owner, OPEN.wkind, ws.dataset.wstate);
-    var cv = e.target.closest('[data-cview]');
-    if (cv && OPEN && OPEN.kind === 'counsellor') return openCounsellor(OPEN.key, cv.dataset.cview);
-    var cl = e.target.closest('[data-cv]');
-    if (cl) { e.stopPropagation(); return openCounsellor(cl.dataset.cv, cl.dataset.view); }
-    var th = e.target.closest('.crew th[data-sort]');
-    if (th) { SORT = { key: th.dataset.sort, dir: SORT.key === th.dataset.sort && SORT.dir === 'descending' ? 'ascending' : 'descending' }; paintCrew(DATA); return; }
-    var tr = e.target.closest('tr[data-cid]');
-    if (tr) return openCounsellor(tr.dataset.cid);
-    var f = e.target.closest('[data-f]');
-    if (f && OPEN) {
-      FILTER = f.dataset.f;
-      if (OPEN.kind === 'work') { var wr = OPEN.rows || []; var wkp = $('#dFilters .kpis'); drawRows(wr, wr.length); if (wkp) $('#dFilters').insertBefore(wkp, $('#dFilters').firstChild); return; }
-      if (OPEN.kind === 'counsellor') { var rr = rowsFor(OPEN.key, OPEN.view); var kp = $('#dFilters .kpis'); drawRows(rr, rr.length); if (kp) $('#dFilters').insertBefore(kp, $('#dFilters').firstChild); return; }
-      var qq = rowsOpen(); if (qq) drawRows(qq.rows || [], qq.total != null ? qq.total : qq.students);
-    }
-  });
-  $('#dx').onclick = closeDrawer;
-
-  /* -------------------------------------------------------- SLA editor */
-  var RULES = null;
-  function openSla() {
-    OPEN = { kind: 'sla' };
-    $('#dTitle').textContent = 'SLAs';
-    $('#dSub').textContent = 'How long each thing may take before it shows as late. Changes apply to open work at once.';
-    $('#dFilters').innerHTML = '';
-    $('#dList').innerHTML = '<div class="none">Loading…</div>';
-    document.body.classList.add('open'); drawerPush();
-    Promise.all([api('/api/staff/command/sla'), api('/api/staff/task-rules')]).then(function (r) {
-      var c = r[0].clocks; RULES = r[1];
-      var on = r[0].on !== false;
-      var CL = [['counsellor', 'A paying student gets a counsellor'], ['messages', 'A student\u2019s message gets a reply'],
-        ['leads', 'A new lead gets a first call'], ['docs', 'An uploaded document gets checked']];
-      /* Patch 336: one switch for the whole office. */
-      var html = '<form class="slaf' + (on ? '' : ' clocks-off') + '" id="slaForm">'
-        + '<div class="slaw"><div><b id="slaWT">SLA clocks</b><small id="slaWS">' + slaSaid(on) + '</small></div>'
-        + '<button type="button" class="sw" role="switch" id="slaOnSw" aria-labelledby="slaWT" aria-describedby="slaWS" aria-checked="' + on + '"></button></div>'
-        + '<p class="offnote" id="slaOffNote"' + (on ? ' hidden' : '') + '>The limits below are kept, and come back into force when the clocks are switched on.</p>'
-        + '<h3>Response times</h3><p>In hours. 48 = two days.</p>'
-        + CL.map(function (x) {
-          return '<label class="slar"><span><b>' + x[1] + '</b></span><span class="in"><input type="number" min="1" max="1440" name="c_' + x[0] + '" value="' + c[x[0]] + '"> hours</span></label>';
-        }).join('')
-        + '<h3>Every step</h3><p>Once a step starts — the step before it is done — it is due this many hours later. 24 = a day, 120 = five days. 0 uses the per-step days below instead. The university\u2019s offer and the visa decision are not ours to time, so they keep their own dates.</p>'
-        + '<label class="slar"><span><b>Time for each step</b><small>hours from when it starts</small></span><span class="in"><input type="number" min="0" max="1440" step="0.5" name="stepHours" value="' + (RULES.stepHours != null ? RULES.stepHours : 24) + '"> hours</span></label>'
-        + '<h3>Steps of the journey</h3><p>Used when the step time above is 0: each step is due a number of days after the student starts, or before (minus: after) their application deadline. Switch off a step the office does not do.</p>'
-        + (RULES.rules || []).map(function (t) {
-          var isSla = t.due && Object.prototype.hasOwnProperty.call(t.due, 'sla');
-          var n = isSla ? t.due.sla : t.due.before;
-          return '<div class="slar' + (t.off ? ' off' : '') + '" data-rule="' + esc(t.key) + '"><span><b>' + esc(t.title) + '</b><small>'
-            + (isSla ? 'days after they start' : 'days before the deadline') + '</small></span>'
-            + '<span class="in"><input type="number" min="-365" max="365" name="r_' + esc(t.key) + '" data-kind="' + (isSla ? 'sla' : 'before') + '" value="' + n + '"> days '
-            + '<button type="button" class="sw" role="switch" aria-label="Step on" aria-checked="' + (!t.off) + '" data-sw="' + esc(t.key) + '"></button></span></div>';
-        }).join('')
-        + '<label class="slar"><span><b>Any bought service</b><small>days after it is bought</small></span><span class="in"><input type="number" min="0" max="365" name="svc" value="' + (RULES.serviceSla != null ? RULES.serviceSla : 14) + '"> days</span></label>'
-        + '<div class="slasave"><button type="submit">Save SLAs</button><span id="slaMsg"></span></div></form>';
-      $('#dList').innerHTML = html;
-    }).catch(function (e) { $('#dList').innerHTML = '<div class="none">' + esc(e.message) + '</div>'; });
-  }
-  function slaSaid(on) {
-    return on ? 'On \u2014 queues show time limits and overdue work is flagged.'
-      : 'Off \u2014 nothing is shown as late anywhere, and no SLA reminders or escalations are sent.';
-  }
-  document.addEventListener('click', function (e) {
-    var m = e.target.closest('#slaOnSw');
-    if (m) {
-      var now = m.getAttribute('aria-checked') !== 'true';
-      m.setAttribute('aria-checked', String(now));
-      $('#slaWS').textContent = slaSaid(now);
-      $('#slaOffNote').hidden = now;
-      $('#slaForm').classList.toggle('clocks-off', !now);
-      return;
-    }
-    var sw = e.target.closest('[data-sw]');
-    if (sw) { var on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); sw.closest('.slar').classList.toggle('off', !on); }
-  });
-  document.addEventListener('submit', function (e) {
-    if (e.target.id !== 'slaForm') return;
-    e.preventDefault();
-    var f = e.target, clocks = {}, rules = {};
-    ['counsellor', 'messages', 'leads', 'docs'].forEach(function (k) { clocks[k] = f['c_' + k].value; });
-    /* Patch 336: the office's switch travels with the clocks. */
-    clocks.on = $('#slaOnSw').getAttribute('aria-checked') === 'true';
-    [].forEach.call(f.querySelectorAll('[data-rule]'), function (row) {
-      var k = row.dataset.rule, inp = row.querySelector('input'), one = {};
-      one[inp.dataset.kind] = inp.value;
-      if (row.querySelector('[data-sw]').getAttribute('aria-checked') !== 'true') one.off = true;
-      rules[k] = one;
-    });
-    $('#slaMsg').textContent = 'Saving…';
-    fetch('/api/staff/command/sla', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(clocks) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); }); })
-      .then(function () {
-        return fetch('/api/staff/task-rules', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rules: rules, serviceSla: f.svc.value, stepHours: f.stepHours.value }) })
-          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); }); });
-      })
-      .then(function () { $('#slaMsg').textContent = clocks.on ? 'Saved. Every queue now counts with these.' : 'Saved. The SLA clocks are off for the whole office.'; load(); })
-      .catch(function (err) { $('#slaMsg').textContent = err.message; });
-  });
-  $('#slaBtn').onclick = openSla;
-
-  /* Patch 221: leads waiting for a first call, against their SLA. */
-  function paintLeadW(w) {
-    var el = $('#leadW');
-    if (!w) { el.hidden = true; return; }
-    el.hidden = false;
-    el.classList.toggle('bad', !!w.overdue);
-    $('#lwN').textContent = w.waiting;
-    /* Patch 336: SLA clocks off — how many are waiting, and nothing more. */
-    if (w.slaOn === false) {
-      $('#lwT').textContent = !w.waiting ? 'Nobody is waiting for a first call'
-        : w.waiting + (w.waiting === 1 ? ' lead is' : ' leads are') + ' waiting for a first call';
-      $('#lwS').textContent = w.worst ? 'longest: ' + w.worst.name + ' \u00b7 ' + (w.worst.ageMins < 60 ? w.worst.ageMins + ' min' : Math.round(w.worst.ageMins / 60) + ' h')
-        : 'New leads appear the moment they arrive.';
-      return;
-    }
-    $('#lwT').textContent = !w.waiting ? 'Nobody is waiting for a first call' : w.overdue
-      ? w.overdue + (w.overdue === 1 ? ' lead is' : ' leads are') + ' past the ' + w.firstMins + '-minute SLA'
-      : 'All inside the ' + w.firstMins + '-minute SLA';
-    var bits = [];
-    if (w.escalated) bits.push(w.escalated + ' escalated');
-    if (w.overdueFollowups) bits.push(w.overdueFollowups + (w.overdueFollowups === 1 ? ' follow-up' : ' follow-ups') + ' overdue');
-    if (w.worst) bits.push('longest: ' + w.worst.name + ' · ' + (w.worst.ageMins < 60 ? w.worst.ageMins + ' min' : Math.round(w.worst.ageMins / 60) + ' h'));
-    $('#lwS').textContent = bits.join(' · ') || 'New leads appear the moment they arrive.';
-  }
-
-  /* ------------------------------------------------------------- load */
-  function load() {
-    return api('/api/staff/command').then(function (d) {
-      DATA = d; $('#error').hidden = true;
-      paintTop(d); paintRoute(d); paintPending(d); paintQueues(d); paintWork(d); paintCrew(d); paintLeadW(d.leadWatch);
-      /* Patch 340: ops.html?queue=docs (Organisation → Docs to review) opens that queue once. */
-      if (!OPEN) { try { var wq = new URLSearchParams(location.search).get('queue'); if (wq) { history.replaceState(null, '', location.pathname + location.hash); if ((d.queues || []).some(function (x) { return x.key === wq; })) { openQueue(wq); return; } } } catch (e) { /* none */ } }
-      if (OPEN && OPEN.kind === 'counsellor') openCounsellor(OPEN.key, OPEN.view);
-      else if (OPEN && OPEN.kind === 'work') { /* fetched on demand; left as it is */ }
-      else if (OPEN && OPEN.kind !== 'sla') { var q = rowsOpen(); if (q) drawRows(q.rows || [], q.total != null ? q.total : q.students); }
+  function ccLoad(fromRefresh) {
+    var my = ++CC.seq;
+    if (!CC.loaded) ccSkeleton();
+    return api('/api/staff/command/summary' + ccQs({})).then(function (d) {
+      if (my !== CC.seq) return;
+      CC.data = d; CC.loaded = true;
+      $('#ccErr').hidden = true; $('#ccBody').hidden = false;
+      ccPaint(d);
+      if (fromRefresh) { $('#ccUpd').textContent = 'Updated just now'; clearTimeout(CC.updT); CC.updT = setTimeout(function () { $('#ccUpd').textContent = ''; }, 6000); }
+      if (CC.open) ccList(CC.open, true);
+      if (CC.wantQueue) { var w = CC.wantQueue; CC.wantQueue = ''; if (w === 'docs') ccList({ kind: 'docs' }); }
     }).catch(function (e) {
-      if (e.message === 'signed out') return;
-      $('#error').textContent = e.message + ' Press Refresh to try again.'; $('#error').hidden = false;
+      if (my !== CC.seq || e.message === 'signed out') return;
+      /* No old numbers shown as current. */
+      CC.loaded = false; CC.data = null;
+      $('#ccBody').hidden = true; $('#ccErr').hidden = false;
+      $('#summary').innerHTML = '&nbsp;';
+      if (CC.open) ccClose(true);
     });
   }
+
+  /* ------------------------------------------------------------ paint */
+  function ccPaint(d) {
+    var T = d.tiles;
+    /* The View filter: an admin's, filled once from the first read. */
+    var sel = $('#ccView');
+    if (d.admin && !sel.options.length) {
+      sel.innerHTML = '<option value="">Whole company</option>' + (d.staff || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
+      sel.value = ''; sel.hidden = false;
+    }
+    $('#summary').innerHTML = '<b>' + T.students + '</b> open ' + (T.students === 1 ? 'student' : 'students') + ' <em>·</em> <b>' + T.waitingOnUs + '</b> waiting on Glovels <em>·</em> <b>'
+      + T.openItems + '</b> ' + (T.openItems === 1 ? 'letter or CV' : 'letters and CVs') + ' in progress';
+    var who = d.view ? d.view.id : null;
+    var tiles = [
+      ['', 'Open students', T.students, T.noCounsellor ? ccPl(T.noCounsellor, 'student') + ' with no counsellor' : 'all have a counsellor', { kind: 'students' }],
+      ['us', 'Waiting on Glovels', T.waitingOnUs, 'students whose next step is ours', { kind: 'students', who: 'glovels' }],
+      ['us', 'Leads to contact', T.leads, T.leadsNoOwner ? ccPl(T.leadsNoOwner, 'lead') + ' with no owner' : 'all have an owner', { kind: 'leads' }],
+      ['us', 'Replies to send', T.replies, 'students waiting for an answer', { kind: 'replies' }],
+      ['us', 'Documents to check', T.docs, 'for ' + ccPl(T.docStudents, 'student'), { kind: 'docs' }],
+      ['ext', 'Letters and CVs to review', T.toReview, T.openItems + ' open in all', who ? { kind: 'items', step: 'review', reviewer: who } : { kind: 'items', step: 'review' }],
+    ];
+    $('#ccTiles').innerHTML = tiles.map(function (t, i) {
+      return '<button type="button" class="cckpi ' + t[0] + '" data-cc="' + ccArg(Object.assign({ tile: i + 1 }, t[4])) + '" data-cck="tile' + (i + 1) + '">'
+        + '<span class="l"><i></i><span>' + esc(t[1]) + '</span></span><span class="n">' + t[2] + '</span><span class="s">' + esc(t[2] ? t[3] : 'nothing waiting') + '</span></button>';
+    }).join('');
+    /* Students by stage */
+    $('#ccStSub').textContent = ccPl(T.students, 'open student');
+    $('#ccStages').innerHTML = d.stages.map(function (s) {
+      var parts = [['us', s.glovels, 'Glovels'], ['stu', s.student, 'student'], ['ext', s.other, 'other']].filter(function (p) { return p[1]; });
+      var rest = s.students - s.glovels - s.student - s.other;
+      return '<button type="button" data-cck="stage' + s.n + '"' + (s.students ? ' data-cc="' + ccArg({ kind: 'students', stage: s.n, stageName: s.name }) + '"' : ' disabled') + ' aria-label="' + esc('Stage ' + s.n + ', ' + s.name + ': ' + s.students) + '">'
+        + '<span class="k"><b>' + s.n + '</b><span>' + esc(s.name) + '</span></span><span class="v">' + s.students + '</span>'
+        + '<span class="ccbar">' + parts.map(function (p) { return '<span class="' + p[0] + '" style="flex:' + p[1] + '"></span>'; }).join('') + (rest > 0 ? '<span style="flex:' + rest + '"></span>' : '') + '</span>'
+        + '<span class="w">' + parts.map(function (p) { return '<span class="' + p[0] + '">' + p[1] + ' ' + p[2] + '</span>'; }).join('') + '</span></button>';
+    }).join('');
+    /* The team */
+    var row = function (key, name, r, av, dashLast) {
+      var k = key, nm = name;
+      var cells = [
+        ccLk(r.students, { kind: 'students', counsellor: k, by: nm }, 'Students'),
+        ccLk(r.waiting, { kind: 'students', counsellor: k, who: 'glovels', by: nm }, 'Waiting on them'),
+        ccLk(r.docs, { kind: 'docs', counsellor: k, by: nm }, 'Documents to check'),
+        dashLast && !r.replies ? CCDASH : ccLk(r.replies, { kind: 'replies', counsellor: k, by: nm }, 'Replies to send'),
+        dashLast ? CCDASH : ccLk(r.writing, { kind: 'items', writer: k, step: 'writing', by: nm }, 'Writing'),
+        dashLast ? CCDASH : ccLk(r.toReview, { kind: 'items', reviewer: k, step: 'review', by: nm }, 'To review'),
+      ];
+      return '<tr><td><span class="ccpn"><span class="av' + (av ? '' : ' no') + '" aria-hidden="true">' + (av ? esc(ccIni(name)) : '?') + '</span><span data-own-words>' + esc(name) + '</span></span></td>'
+        + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+    };
+    var h = d.team.map(function (p) { return row(p.id, p.name, p, true, false); }).join('');
+    if (d.noCounsellor) h += row('none', 'No counsellor yet', d.noCounsellor, false, true);
+    if (d.unheld) {
+      h += '<tr><td><span class="ccpn"><span class="av no" aria-hidden="true">?</span><span>No writer or reviewer yet</span></span></td><td>' + CCDASH + '</td><td>' + CCDASH + '</td><td>' + CCDASH + '</td><td>' + CCDASH + '</td>'
+        + '<td>' + ccLk(d.unheld.writing, { kind: 'items', writer: 'none', step: 'writing', by: 'No writer yet' }, 'Writing') + '</td>'
+        + '<td>' + ccLk(d.unheld.toReview, { kind: 'items', reviewer: 'none', step: 'review', by: 'No reviewer yet' }, 'To review') + '</td></tr>';
+    }
+    if (d.totals) {
+      var t = d.totals;
+      h += '<tr class="tot"><td>Whole company</td>' + [t.students, t.waiting, t.docs, t.replies, t.writing, t.toReview].map(function (n) { return '<td><span class="ccnum' + (n ? '' : ' z') + '">' + n + '</span></td>'; }).join('') + '</tr>';
+    }
+    $('#ccTeamB').innerHTML = h || '<tr><td colspan="7" class="ccall">Nobody has open work.</td></tr>';
+    ccLabel($('#ccTeam'));
+    /* Writing and reviews */
+    var I = d.items;
+    $('#ccWSub').textContent = ccPl(I.openItems, 'open item') + ' for ' + ccPl(I.openStudents, 'student');
+    var cols = [['writing', ''], ['review', 'sep'], ['student', ''], ['recommender', ''], ['final', 'sep'], ['open', 'sep']];
+    var SAY = { writing: 'In writing', review: 'In review', student: 'With student', recommender: 'With recommender', final: 'Final', open: 'Open' };
+    var irow = function (r, type, cls, label) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' + cols.map(function (c) {
+        return '<td class="' + c[1] + '">' + ccLk(r[c[0]], { kind: 'items', type: type, step: c[0] }, (type ? CCTYPE[type] : 'All types') + ', ' + SAY[c[0]]) + '</td>';
+      }).join('') + '</tr>';
+    };
+    $('#ccItemsB').innerHTML = I.types.map(function (r) { return irow(r, r.type, '', '<span class="ccty">' + esc(r.tag) + '</span><b style="font-weight:700">' + esc(r.name) + '</b>'); }).join('')
+      + irow(I.all, '', 'tot', 'All types');
+    ccLabel($('#ccItems'));
+    /* Dates coming up */
+    var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    $('#ccDates').innerHTML = d.dates.length ? d.dates.map(function (x) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x.date) || [0, 0, 1, 1];
+      return '<a class="ccdl" href="counsellor.html?student=' + Number(x.studentId) + '&tab=file">'
+        + '<span class="d"><small>' + MON[Number(m[2]) - 1] + '</small><span>' + Number(m[3]) + '</span></span>'
+        + '<div><b data-own-words>' + esc(x.student) + '</b> · <span data-own-words>' + esc(x.what) + '</span><div class="x">' + esc(x.counsellor || 'No counsellor yet') + '</div></div>'
+        + '<span class="cctag ' + (x.level === 'red' ? 'c-red' : x.level === 'amber' ? 'c-us' : 'c-done') + '">' + esc(x.state) + '</span>'
+        + '<span class="ch" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>';
+    }).join('') : '<div class="ccall">No fixed dates coming up.</div>';
+  }
+  /* Every count carries its column name, so a row can be a card on a phone. */
+  function ccLabel(t) {
+    var hs = [].slice.call(t.querySelectorAll('thead th'));
+    [].forEach.call(t.querySelectorAll('tbody tr'), function (tr) {
+      [].forEach.call(tr.children, function (td, i) {
+        if (!i || !hs[i] || td.colSpan > 1) return;
+        td.setAttribute('data-l', hs[i].getAttribute('data-s') || hs[i].textContent.trim());
+        var c = hs[i].getAttribute('data-c'); if (c) td.classList.add(c);
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------ lists */
+  var CCLOCKY = 0;
+  function ccLock(on) {
+    var b = document.body;
+    if (on && !b.classList.contains('cclock')) {
+      CCLOCKY = window.scrollY || 0;
+      b.classList.add('cclock'); b.style.position = 'fixed'; b.style.top = -CCLOCKY + 'px'; b.style.left = '0'; b.style.right = '0';
+    } else if (!on && b.classList.contains('cclock')) {
+      b.classList.remove('cclock'); b.style.position = ''; b.style.top = ''; b.style.left = ''; b.style.right = '';
+      window.scrollTo(0, CCLOCKY);
+    }
+  }
+  function ccTitle(a) {
+    var by = a.by ? a.by + ' · ' : '';
+    if (a.kind === 'students') {
+      if (a.stage) return 'Stage ' + a.stage + ' · ' + (a.stageName || '');
+      return by + (a.who === 'glovels' ? 'Waiting on Glovels' : a.by ? 'Students' : 'Open students');
+    }
+    if (a.kind === 'docs') return by + 'Documents to check';
+    if (a.kind === 'replies') return by + 'Replies to send';
+    if (a.kind === 'leads') return 'Leads to contact';
+    if (a.kind === 'items') {
+      if (a.tile) return 'Letters and CVs · In review';
+      var s = { writing: 'In writing', review: 'In review', student: 'With student', recommender: 'With recommender', final: 'Final', open: 'Open' }[a.step] || '';
+      if (a.by) return a.by + ' · ' + (a.writer ? 'Writing' : 'To review');
+      return (a.type ? CCTYPE[a.type] : 'All types') + (s ? ' · ' + s : '');
+    }
+    return 'List';
+  }
+  function ccQuery(a) {
+    var q = { kind: a.kind };
+    ['stage', 'who', 'counsellor', 'type', 'step', 'writer', 'reviewer'].forEach(function (k) { if (a[k] !== undefined && a[k] !== '') q[k] = a[k]; });
+    return q;
+  }
+  function ccList(a, keep) {
+    var my = ++CC.lseq;
+    CC.open = a;
+    $('#ccDrT').textContent = ccTitle(a);
+    if (!keep) {
+      $('#ccDrBar').textContent = 'Loading…';
+      $('#ccDrB').innerHTML = '<div class="ccload" aria-hidden="true"><span class="ccbar0"></span><span class="ccbar0 w"></span><span class="ccbar0"></span><span class="ccbar0 w"></span></div>';
+      if (!$('#ccDr').classList.contains('on')) {
+        /* The phone's Back step first, while the page is still where it is. */
+        if (window.glvScreen) window.glvScreen(function () { ccClose(true); });
+        /* On a laptop the browser's Back closes the list too, as the old drawer did. */
+        if (!(history.state && (history.state.glvScreen || history.state.ccdr))) { try { history.pushState({ ccdr: 1 }, ''); } catch (e) { /* fine */ } }
+        $('#ccDr').classList.add('on'); $('#ccScrim').classList.add('on'); ccLock(true);
+        setTimeout(function () { try { $('#ccDr').focus({ preventScroll: true }); } catch (e) { $('#ccDr').focus(); } }, 30);
+      }
+    }
+    return api('/api/staff/command/list' + ccQs(ccQuery(a))).then(function (r) {
+      if (my !== CC.lseq || CC.open !== a) return;
+      ccDrawList(a, r);
+    }).catch(function (e) {
+      if (my !== CC.lseq || e.message === 'signed out') return;
+      $('#ccDrBar').textContent = '';
+      $('#ccDrB').innerHTML = '<div class="ccall"><b>Could not load this list.</b>' + esc(e.message) + '</div>';
+    });
+  }
+  function ccClose(fromBack) {
+    if (!$('#ccDr').classList.contains('on')) { CC.open = null; return; }
+    CC.open = null; CC.lseq++;
+    var y = CCLOCKY;
+    $('#ccDr').classList.remove('on'); $('#ccScrim').classList.remove('on'); ccLock(false);
+    if (!fromBack && window.glvScreenDone) window.glvScreenDone();
+    if (!fromBack && history.state && history.state.ccdr) { try { history.back(); } catch (e) { /* fine */ } }
+    /* Going back a history step can move the page; put it where it was. */
+    setTimeout(function () { if (!CC.open) window.scrollTo(0, y); }, 80);
+    var k = CC.opener, el = k && !/^num:/.test(k) ? document.querySelector('[data-cck="' + k + '"]') : null;
+    if (!el && k && /^num:/.test(k)) el = [].slice.call(document.querySelectorAll('[data-cc]')).filter(function (b) { return 'num:' + b.getAttribute('data-cc') === k; })[0] || null;
+    if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  }
+  function ccTable(head, rows) {
+    return '<table><thead><tr>' + head.map(function (h) { return '<th' + (h[1] ? ' class="' + h[1] + '"' : '') + '>' + esc(h[0]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + (rows || '<tr><td colspan="' + head.length + '" class="ccall"><b>All clear.</b>Nothing left here.</td></tr>') + '</tbody></table>';
+  }
+  function ccCell(label, html, cls) { return '<td data-l="' + esc(label) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
+  function ccPick(attr, id, list, v, who) {
+    return '<select ' + attr + '="' + id + '"' + (v != null ? ' data-v="' + esc(v) + '"' : '') + ' aria-label="' + esc('Assign ' + who + ' to') + '"><option value="">Assign to…</option>'
+      + list.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select>';
+  }
+  function ccStuCell(r) { return '<td><b data-own-words>' + esc(r.name) + '</b><small>' + r.stage + ' · ' + esc(r.stageLabel) + '</small></td>'; }
+  function ccCouCell(r) {
+    if (r.counsellor) return ccCell('Counsellor', '<span data-own-words>' + esc(r.counsellor.name) + '</span>');
+    if (CC.data && CC.data.canCounsel && CC.data.choices.counsellors.length) return ccCell('Counsellor', ccPick('data-cccou', r.id, CC.data.choices.counsellors, r.heldBy == null ? '' : r.heldBy, r.name), 'sel');
+    return ccCell('Counsellor', '<span class="muted">No counsellor yet</span>');
+  }
+  function ccDrawList(a, r) {
+    var rows = r.rows || [], h = '', bar = '';
+    var open = function (href, label) { return '<td class="act r"><a class="ccbtn" href="' + href + '">' + label + '</a></td>'; };
+    if (a.kind === 'students') {
+      bar = ccPl(r.count, 'student');
+      h = ccTable([['Student'], ['Next step'], ['Counsellor'], ['', 'r']], rows.map(function (x) {
+        var w = CCWHO[x.group] || CCWHO.glovels;
+        return '<tr>' + ccStuCell(x) + ccCell('Next step', '<span class="cctag ' + w[0] + '">' + w[1] + '</span><small>' + esc(x.next) + '</small>')
+          + ccCouCell(x) + open('counsellor.html?student=' + x.id + '&tab=file', 'Open') + '</tr>';
+      }).join(''));
+    } else if (a.kind === 'docs') {
+      bar = ccPl(r.count, 'document') + ' for ' + ccPl(r.students || 0, 'student');
+      h = ccTable([['Student'], ['To check'], ['Counsellor'], ['', 'r']], rows.map(function (x) {
+        return '<tr>' + ccStuCell(x) + ccCell('To check', '<span class="ccnum">' + x.docs + '</span>') + ccCouCell(x)
+          + open('counsellor.html?student=' + x.id + (x.docKey ? '&doc=' + encodeURIComponent(x.docKey) : '&tab=file&go=docs'), 'Check') + '</tr>';
+      }).join(''));
+    } else if (a.kind === 'replies') {
+      bar = ccPl(r.count, 'student') + ' waiting for an answer';
+      h = ccTable([['Student'], ['They said'], ['Counsellor'], ['', 'r']], rows.map(function (x) {
+        /* Admins keep "Guide" (Patch 327's note to the counsellor, which the
+           student never sees) — it lived on the Conversations table this page
+           no longer has. */
+        var guide = CC.admin && x.counsellor ? '<button type="button" class="ccbtn" data-ccguide="' + x.id + '">Guide</button> ' : '';
+        return '<tr>' + ccStuCell(x) + ccCell('They said', '<span data-own-words>' + esc(x.said) + '</span>') + ccCouCell(x)
+          + '<td class="act r" style="white-space:nowrap">' + guide + '<a class="ccbtn" href="counsellor.html?student=' + x.id + '">Reply</a></td></tr>';
+      }).join(''));
+    } else if (a.kind === 'items') {
+      bar = ccPl(r.count, 'item');
+      h = ccTable([['Item'], ['Writer → reviewer'], ['Status'], ['', 'r']], rows.map(function (x) {
+        return '<tr><td><b><span class="ccty">' + esc(x.tag) + '</span><span data-own-words>' + esc(x.student) + '</span></b><small>' + esc(x.typeName) + '</small></td>'
+          + ccCell('Writer → reviewer', esc(x.writer || 'No writer') + ' → ' + esc(x.reviewer || 'No reviewer'))
+          + ccCell('Status', '<span class="cctag ' + (CCST_TAG[x.status] || 'c-us') + '">' + esc(x.statusLabel) + '</span>')
+          + open('counsellor.html?student=' + x.studentId + '&tab=file&go=letters', 'Open') + '</tr>';
+      }).join(''));
+    } else if (a.kind === 'leads') {
+      bar = ccPl(r.count, 'lead') + ' not contacted yet' + (r.noOwner ? ' · ' + r.noOwner + ' with no owner' : '');
+      var owners = (CC.data && CC.data.choices.owners) || [];
+      h = ccTable([['Lead'], ['Came from'], ['Wants'], ['Owner']], rows.map(function (x) {
+        var own = x.ownerId ? '<span data-own-words>' + esc(x.owner) + '</span>'
+          : x.canAssign && owners.length ? ccPick('data-cclead', x.id, owners, x.v, x.name) : '<span class="muted">No owner</span>';
+        return '<tr><td><b data-own-words>' + esc(x.name) + '</b><small>' + esc(x.ref) + '</small></td>' + ccCell('Came from', esc(x.came || '–'))
+          + ccCell('Wants', '<span data-own-words>' + esc(x.wants || '–') + '</span>') + ccCell('Owner', own, x.ownerId ? '' : 'sel') + '</tr>';
+      }).join(''));
+    }
+    $('#ccDrBar').textContent = bar;
+    $('#ccDrB').innerHTML = h;
+  }
+
+  /* ------------------------------------------------- the two actions */
+  var CCT = null, CCUNDO = null;
+  function ccToast(html, undo) {
+    $('#ccToastT').innerHTML = html; CCUNDO = undo || null; $('#ccToastU').hidden = !undo;
+    $('#ccToast').classList.add('on'); clearTimeout(CCT);
+    CCT = setTimeout(function () { $('#ccToast').classList.remove('on'); CCUNDO = null; }, undo ? 8000 : 3500);
+  }
+  $('#ccToastU').onclick = function () { var u = CCUNDO; CCUNDO = null; $('#ccToast').classList.remove('on'); if (u) u(); };
+  function ccAfter() { return ccLoad(false); }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('#ccDr') || !t.value) return;
+    var name = t.options[t.selectedIndex].text, to = Number(t.value);
+    var rowName = (t.closest('tr') && t.closest('tr').querySelector('b')) ? t.closest('tr').querySelector('b').textContent : '';
+    if (t.hasAttribute('data-cclead')) {
+      var lid = t.getAttribute('data-cclead');
+      t.disabled = true;
+      return send('PUT', '/api/staff/lead/' + lid + '/owner', { owner: to, v: t.getAttribute('data-v') }).then(function (r) {
+        ccToast('<b>' + esc(rowName) + '</b> is now with <b>' + esc(name) + '</b>', r && r.changeId ? function () {
+          send('POST', '/api/staff/leads/undo', { changeId: r.changeId }).then(function () { ccToast('Undone — ' + esc(rowName) + ' has no owner again.'); ccAfter(); })
+            .catch(function (er) { ccToast(esc(er.message || 'Undo did not save.')); ccAfter(); });
+        } : null);
+        return ccAfter();
+      }).catch(function (er) { ccToast(esc(er.message || 'That did not save.')); return ccAfter(); });
+    }
+    if (t.hasAttribute('data-cccou')) {
+      var sid = t.getAttribute('data-cccou'), was = t.getAttribute('data-v') ? Number(t.getAttribute('data-v')) : null;
+      t.disabled = true;
+      return send('PUT', '/api/staff/student/' + sid + '/counsellor', { counsellorId: to }).then(function () {
+        ccToast('<b>' + esc(rowName) + '</b> is now with <b>' + esc(name) + '</b>', function () {
+          /* Back to whoever held the file before (a closed account reads as "no counsellor"). */
+          send('PUT', '/api/staff/student/' + sid + '/counsellor', { counsellorId: was }).then(function () { ccToast('Undone — ' + esc(rowName) + ' has no counsellor again.'); ccAfter(); })
+            .catch(function (er) { ccToast(esc(er.message || 'Undo did not save.')); ccAfter(); });
+        });
+        return ccAfter();
+      }).catch(function (er) { ccToast(esc(er.message || 'That did not save.')); return ccAfter(); });
+    }
+  });
+
+  /* ------------------------------------------------------------ wiring */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cc]');
+    if (b && !b.disabled && b.closest('#ovView')) {
+      var a; try { a = JSON.parse(b.getAttribute('data-cc')); } catch (er) { return; }
+      CC.opener = b.getAttribute('data-cck') || ('num:' + b.getAttribute('data-cc'));
+      return ccList(a);
+    }
+    if (e.target.closest && (e.target.closest('#ccDrX') || e.target.id === 'ccScrim')) return ccClose();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && CC.open && $('#ccDr').classList.contains('on')) { e.preventDefault(); ccClose(); }
+  });
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-ccguide]');
+    if (!g) return;
+    var tr = g.closest('tr'), who = tr.querySelector('b').textContent, cou = (tr.querySelector('td[data-l="Counsellor"]') || {}).textContent || 'the counsellor';
+    var body = window.prompt('A note to ' + cou + ' about ' + who + '.\nThe student never sees this.');
+    if (!body || !body.trim()) return;
+    send('POST', '/api/staff/student/' + g.getAttribute('data-ccguide') + '/guide', { body: body.trim() })
+      .then(function () { ccToast('Sent to ' + esc(cou) + '.'); }).catch(function (er) { ccToast(esc(er.message || 'That did not save.')); });
+  });
+  $('#ccRetry').onclick = function () { ccLoad(false); };
+  window.addEventListener('popstate', function () {
+    if ($('#ccDr').classList.contains('on') && !(history.state && (history.state.ccdr || history.state.glvScreen))) ccClose(true);
+  });
+  $('#ccView').onchange = function () { CC.view = Number(this.value) || 0; ccClose(); CC.loaded = false; ccLoad(false); };
+  $('#refresh').onclick = function () {
+    if (document.body.classList.contains('vstu')) return loadStudents();
+    if (document.body.classList.contains('vpar')) return parOpen(true);
+    return ccLoad(true);
+  };
   function tick() {
     $('#now').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   }
-  $('#refresh').onclick = function () { if (document.body.classList.contains('vstu')) loadStudents(); if (document.body.classList.contains('vpar')) parOpen(true); return load(); };
-  window.addEventListener('resize', function () { if (DATA) paintRoute(DATA); });
+  function ccStart(u) {
+    try { history.scrollRestoration = 'manual'; } catch (e) { /* older browsers */ }
+    CC.me = u; CC.admin = u.role === 'admin';
+    try { var wq = new URLSearchParams(location.search).get('queue'); if (wq) { CC.wantQueue = wq; history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* none */ }
+    if (CC.admin) CC.view = 0;
+    else {
+      CC.view = Number(u.id);
+      $('#ccCtl').classList.add('solo');
+    }
+    ccLoad(false);
+  }
 
   /* ------------------------------------------------ partners (341) */
   var PAR = { admin: false, sum: null, board: null, q: '', noAm: false, sort: { k: 'open', d: -1 }, at: 0 };
@@ -2617,45 +2614,6 @@ body.open{overflow:hidden}
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var er = new Error(j.error || 'That did not save.'); er.fields = j.fields || null; er.status = r.status; throw er; } return j; }); });
   }
   function flash(t) { var el = document.getElementById('opsToast'); if (!el) { el = document.createElement('div'); el.id = 'opsToast'; el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b1e31;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:70'; document.body.appendChild(el); } el.textContent = t; el.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(function () { el.style.display = 'none'; }, 2600); }
-  /* Patch 327: conversations across the team (was Organisation → Conversations). */
-  var CV = { rows: [], sum: {}, who: null, only: true };
-  function cvAgo(iso) { if (!iso) return ''; var m = Math.floor((Date.now() - new Date(iso)) / 60000); if (m < 2) return 'just now'; if (m < 60) return m + ' min'; var h = Math.floor(m / 60); return h < 24 ? h + 'h' : Math.floor(h / 24) + 'd'; }
-  function paintCv() {
-    var rows = CV.rows.filter(function (c) { return !CV.only || c.waitingSince || c.messages === 0; })
-      .filter(function (c) { return CV.who === null || (CV.who === 'none' ? !c.counsellor : c.counsellor && String(c.counsellor.id) === CV.who); });
-    var parts = [];
-    if (CV.sum.silent) parts.push(CV.sum.silent + ' not started');
-    if (CV.sum.late) parts.push(CV.sum.late + ' waiting over a day');
-    $('#cvLate').hidden = !parts.length; $('#cvLate').textContent = parts.join(' \u00b7 ');
-    $('#cvWho').innerHTML = (CV.sum.byCounsellor || []).map(function (p) {
-      var key = p.id == null ? 'none' : String(p.id);
-      return '<button type="button" data-cvw="' + key + '" aria-pressed="' + (CV.who === key) + '"' + (p.late ? ' class="hot"' : '') + '><b>' + esc(p.name) + '</b><span>' + p.threads + ' thread' + (p.threads === 1 ? '' : 's') + (p.late ? ' \u00b7 ' + p.late + ' waiting over a day' : '') + '</span><i>' + p.fromUs + ' from us \u00b7 ' + p.fromThem + ' from them</i></button>';
-    }).join('');
-    $('#cvRows').innerHTML = rows.slice(0, 60).map(function (c) {
-      return '<tr><td><a class="cvopen" href="counsellor.html?student=' + c.id + '"><b>' + esc(c.name) + '</b></a><small style="display:block;color:var(--mute)">' + esc(c.email) + '</small></td>'
-        + '<td data-lb="Counsellor">' + (c.counsellor ? esc(c.counsellor.name) : '<span style="color:var(--late)">Nobody</span>') + '</td>'
-        + '<td data-lb="Last said">' + (c.messages === 0 ? '<b style="color:var(--late)">Nothing said yet</b>' : '<span class="muted">' + (c.lastFrom === 'student' ? 'They: ' : 'Us: ') + '</span>' + esc(String(c.lastBody || '').slice(0, 90)) + '<small style="display:block;color:var(--mute)">' + cvAgo(c.lastAt) + '</small>') + '</td>'
-        + '<td data-lb="Waiting">' + (c.messages === 0 ? '<span class="cvst bad">not started</span>' : c.waitingSince ? '<span class="cvst ' + (c.waitingHours >= 24 ? 'bad' : 'wait') + '">' + cvAgo(c.waitingSince) + '</span>' : '<span class="cvst ok">answered</span>') + '</td>'
-        + '<td data-lb="From us / them">' + c.fromUs + ' / ' + c.fromThem + (c.guidance ? '<small style="display:block;color:var(--mute)">' + c.guidance + ' note' + (c.guidance === 1 ? '' : 's') + (c.guidanceUnread ? ' \u00b7 ' + c.guidanceUnread + ' unread' : '') + '</small>' : '') + '</td>'
-        + '<td style="white-space:nowrap"><a class="refresh" href="counsellor.html?student=' + c.id + '">' + (c.messages === 0 ? 'Open' : 'Read it') + '</a> <button type="button" class="refresh" data-cvguide="' + c.id + '">Guide</button></td></tr>';
-    }).join('') || '<tr><td colspan="6" class="muted">' + (CV.who !== null ? 'Nothing here for that counsellor.' : 'Nothing is waiting on us.') + '</td></tr>';
-  }
-  function loadCv() {
-    return api('/api/staff/conversations').then(function (r) { CV.rows = r.conversations || []; CV.sum = r.summary || {}; $('#cvSec').hidden = false; paintCv(); }).catch(function () { /* not an admin: stays hidden */ });
-  }
-  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'cvOnly') { CV.only = e.target.checked; paintCv(); } });
-  document.addEventListener('click', function (e) {
-    var card = e.target.closest('[data-cvw]');
-    if (card) { CV.who = CV.who === card.dataset.cvw ? null : card.dataset.cvw; return paintCv(); }
-    var g = e.target.closest('[data-cvguide]');
-    if (!g) return;
-    var c = CV.rows.find(function (x) { return String(x.id) === g.dataset.cvguide; });
-    if (!c) return;
-    if (!c.counsellor) return flash('Nobody is looking after ' + c.name + ' yet, so there is nobody to tell.');
-    var body = window.prompt('A note to ' + c.counsellor.name + ' about ' + c.name + '.\nThe student never sees this.');
-    if (!body || !body.trim()) return;
-    send('POST', '/api/staff/student/' + c.id + '/guide', { body: body.trim() }).then(function () { flash('Sent to ' + c.counsellor.name + '.'); loadCv(); }).catch(function (er) { flash(er.message); });
-  });
   function loadCalls() {
     return api('/api/staff/calls?when=' + CALLS.when).then(function (d) {
       CALLS.data = d; CALLS.admin = d.admin;
@@ -2743,7 +2701,7 @@ body.open{overflow:hidden}
     if (pm.indexOf('content') < 0) { $('#navHome').hidden = true; $('#navBlog').hidden = true; $('#navLanguages').hidden = true; }
     if (pm.indexOf('catalogue') < 0 && pm.indexOf('catalogue-view') < 0) $('#navCat').hidden = true;
     if (u.role === 'editor') { document.querySelectorAll('.nav a[href="ops.html"],.nav a[href="counsellor.html"],.nav a[href="chat.html"],.nav a[href="leads.html"],.nav a[href="leads-command.html"]').forEach(function (a) { a.hidden = true; }); }
-    else if (u.role === 'admin') { $('#slaBtn').hidden = false; $('#slotsBtn').hidden = false; }
+    else if (u.role === 'admin') { $('#slotsBtn').hidden = false; }
     /* Patch 302: the administrator chooses "Student" or "Applicant" for every staff screen. */
     if (u.role === 'admin') {
       var ns = $('#nounSel'); ns.hidden = false;
@@ -2756,10 +2714,11 @@ body.open{overflow:hidden}
       };
     }
     loadCalls(); setInterval(function () { if (!document.hidden) loadCalls(); }, 60000);
-    loadCv(); setInterval(function () { if (!document.hidden) loadCv(); }, 60000);
-    if (location.hash === '#calls') setTimeout(function () { $('#calls').scrollIntoView({ behavior: 'smooth' }); }, 600);
+    /* Patch 364: booked calls are folded closed; a link to #calls opens them. */
+    if (location.hash === '#calls') { $('#calls').open = true; setTimeout(function () { $('#calls').scrollIntoView({ behavior: 'smooth' }); }, 600); }
+    window.addEventListener('hashchange', function () { if (location.hash === '#calls') { $('#calls').open = true; $('#calls').scrollIntoView({ behavior: 'smooth' }); } });
+    ccStart(u);
     tick(); setInterval(tick, 15000);
-    load(); setInterval(function () { if (!document.hidden) load(); }, 60000);
     tabFromHash();
   }).catch(function (e) {
     if (e.message !== 'signed out') { $('#error').textContent = 'This screen is for the Glovels team.'; $('#error').hidden = false; }
@@ -2769,7 +2728,7 @@ body.open{overflow:hidden}
   };
 })();
 </script>
-<script src="/staff-menu.js?v=358" defer></script>
+<script src="/staff-menu.js?v=364" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
 </body>
 </html>

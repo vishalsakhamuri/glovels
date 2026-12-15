@@ -944,6 +944,11 @@ module.exports = function leadbook(x) {
 
   return {
     STAGES, REASONS, ARCH,
+    /* Patch 364: the Command centre's "Leads to contact" — exactly "To
+       contact now" on this page for the same person, shaped the same way
+       (with `v` and `can`), and who a lead can be given to. */
+    toContact: s => book(s, false).filter(COUNTS.contact),
+    owners: () => staffList(),
     /* Mentions on leads for the bell. */
     mentionAlerts(s) {
       const out = [];

@@ -98,37 +98,24 @@ const login = async (email) => {
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1500);
     check('/ops draws with no script errors', errs.length === 0, errs.join(' | '));
-    check('it greets the admin by name', /Good (morning|afternoon|evening), \w+/.test(await p.textContent('#hello')));
-    check('fourteen queue cards', (await p.$$('[data-q]')).length === 14);
-    /* Patch 201: a stop on the route opens its students. */
-    const stop = await p.$('.stop.has');
-    if (stop) { await stop.click(); await p.waitForTimeout(500); }
-    check('a stop on the route opens the students at that stage', !!stop && /Prasad Kumar|Open file/.test(await p.textContent('#dList')),
-      (await p.textContent('#dTitle')) + ': ' + (await p.textContent('#dList')).slice(0, 80));
-    await p.click('#dx'); await p.waitForTimeout(300);
-    await p.click('[data-q="messages"]'); await p.waitForTimeout(500);
-    check('a queue opens with the student in it', /SOP/.test(await p.textContent('#dList')));
-    check('with a way into the file', !!(await p.$('#dList a[href^="counsellor.html?student="]')));
-    /* Patch 241: only the X or Back closes it. */
-    await p.mouse.click(10, 300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    check('clicking beside the drawer or Escape leaves it open', await p.evaluate(() => document.body.classList.contains('open')));
+    /* Patch 364: the Overview is the simplified Command centre — six
+       numbers, students by stage, the team; every number opens its list.
+       (The greeting, queues, route and counsellor board were removed by spec.) */
+    await p.waitForSelector('#ccTiles .cckpi:not(.sk0)');
+    check('it is titled Command centre', /Command centre/.test(await p.textContent('#hello')));
+    check('six numbers', (await p.$$('#ccTiles .cckpi')).length === 6);
+    const stop = await p.$('#ccStages button:not(:disabled)');
+    if (stop) { await stop.click(); await p.waitForSelector('#ccDr.on #ccDrB tbody tr').catch(() => {}); }
+    check('a stage opens the students at that stage', !!stop && /Prasad Kumar/.test(await p.textContent('#ccDrB')),
+      (await p.textContent('#ccDrT')) + ': ' + (await p.textContent('#ccDrB')).slice(0, 80));
+    check('with a way into the file', !!(await p.$('#ccDrB a[href^="counsellor.html?student="]')));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    check('Escape closes the list', !(await p.$('#ccDr.on')));
+    const row = await p.$('#ccTeamB tr:has-text("Kavya") .cclk');
+    if (row) { await row.click(); await p.waitForSelector('#ccDr.on #ccDrB tbody tr').catch(() => {}); }
+    check('a number in the team row opens that person\'s list', !!row && /Kavya/.test(await p.textContent('#ccDrT')), row ? await p.textContent('#ccDrT') : 'no row');
     await p.goBack(); await p.waitForTimeout(400);
-    check('Back closes it and stays on the page', !(await p.evaluate(() => document.body.classList.contains('open'))) && /\/ops/.test(p.url()), p.url());
-    /* Patch 203: the counsellor board drills down, like any KPI table. */
-    const row = await p.$('#crew tr[data-cid]');
-    if (row) { await row.click(); await p.waitForTimeout(500); }
-    check('a counsellor row opens their work', !!row && /Kavya/.test(await p.textContent('#dTitle'))
-      && (await p.$$('#dFilters .kpi')).length === 6, row ? await p.textContent('#dTitle') : 'no row');
-    await p.click('#dFilters .kpi[data-cview="messages"]'); await p.waitForTimeout(400);
-    await p.screenshot({ path: '/tmp/ops-kavya.png' });
-    check('and its "Replies owed" tile lists the message waiting', /Open file/.test(await p.textContent('#dList'))
-      && (await p.getAttribute('#dFilters .kpi[data-cview="messages"]', 'aria-pressed')) === 'true');
-    await p.click('#dx'); await p.waitForTimeout(300);
-    await p.click('.crew th[data-sort="name"]'); await p.waitForTimeout(200);
-    check('a column heading sorts the board', (await p.getAttribute('.crew th[data-sort="name"]', 'aria-sort')) === 'descending');
-    const wraps = await p.$$eval('#crew td:not(:first-child)', tds => tds.filter(td => {
-      const r = document.createRange(); r.selectNodeContents(td); return r.getClientRects().length > 0 && r.getBoundingClientRect().height > 40; }).map(td => td.textContent));
-    check('no number or pill in the board wraps onto several lines', wraps.length === 0, wraps.join(' | '));
+    check('Back closes it and stays on the page', !(await p.$('#ccDr.on')) && /\/ops/.test(p.url()), p.url());
     await p.screenshot({ path: '/tmp/ops-crew.png', fullPage: true });
     /* Out of search: not crawlable here (the whole dev site is), and named
        among the private pages the live robots.txt lists. */

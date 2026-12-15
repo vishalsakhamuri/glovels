@@ -177,8 +177,7 @@ async function req(who, method, p, body, hdrs) {
     check('SL-01: the header is Students with the switch, the time and Refresh — no greeting, ring, Say or SLAs',
       (await pg.$eval('#hello', e => e.textContent)) === 'Students'
       && await pg.$eval('#summary', e => getComputedStyle(e).display === 'none')
-      && await pg.$eval('.gauge', e => getComputedStyle(e).display === 'none')
-      && await pg.$eval('#slaBtn', e => getComputedStyle(e).display === 'none')
+      && !(await pg.$('.gauge')) && !(await pg.$('#slaBtn'))   /* Patch 364: gone from the page */
       && await pg.isVisible('#refresh') && await pg.isVisible('#now')
       && (await pg.$$eval('#optabs [data-optab]', b => b.map(x => x.dataset.optab).join(','))) === 'overview,students,partners');
     check('SL-02: the headings are Student · Stage · Status · next step · Comments · Counsellor',

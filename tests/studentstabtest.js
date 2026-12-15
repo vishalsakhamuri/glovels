@@ -83,10 +83,10 @@ const login = async (email) => {
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto('http://localhost:' + PORT + '/ops'); await p.waitForTimeout(1600);
-    check('the Command centre opens on the overview, with a Students tab', !!(await p.$('#optabs [data-optab="students"]')) && await p.$eval('#stuView', el => el.hidden) && await p.isVisible('#wsum'));
+    check('the Command centre opens on the overview, with a Students tab', !!(await p.$('#optabs [data-optab="students"]')) && await p.$eval('#stuView', el => el.hidden) && await p.isVisible('#ccTiles'));
     check('and Students in the side menu', /Students/.test(await p.textContent('#navStudents')));
     await p.click('#optabs [data-optab="students"]'); await p.waitForTimeout(1200);
-    check('the tab shows the students and puts the overview away', await p.isVisible('#stuView') && !(await p.isVisible('#wsum')) && /#students$/.test(p.url()));
+    check('the tab shows the students and puts the overview away', await p.isVisible('#stuView') && !(await p.isVisible('#ccTiles')) && /#students$/.test(p.url()));
     const rows = await p.$$('#stuRows tr[data-stu]');
     check('one row a student', rows.length === b0.total, rows.length + ' vs ' + b0.total);
     const txt = await p.textContent('#stuRows tr[data-stu="' + r0.id + '"]');
@@ -112,7 +112,7 @@ const login = async (email) => {
     await p.goBack(); await p.waitForTimeout(1200);
     if (await p.isVisible('#stuPanel')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     await p.click('#optabs [data-optab="overview"]'); await p.waitForTimeout(500);
-    check('Overview brings the board back', await p.isVisible('#wsum') && !(await p.isVisible('#stuView')));
+    check('Overview brings the board back', await p.isVisible('#ccTiles') && !(await p.isVisible('#stuView')));
     check('the page has no script errors', errs.length === 0, errs.join(' | '));
     await br.close();
   } catch (e) { bad.push('the suite ran to the end — ' + String(e && e.message || e).slice(0, 300)); }

@@ -72,7 +72,7 @@ const login = async (email) => {
     await p.selectOption('#nounSel', 'applicant'); await p.waitForTimeout(1200);
     check('choosing Applicant saves it', (await get(H)).noun === 'applicant');
     const t1 = await vis();
-    check('and the Command centre says Applicants at once', /Applicants/.test(await p.textContent('#optabs')) && /Where every applicant is/i.test(t1) && !/\bstudents?\b/i.test(t1.replace(/Say: Student/g, '')), (t1.match(/.{0,30}\bstudents?\b.{0,30}/i) || [''])[0]);
+    check('and the Command centre says Applicants at once', /Applicants/.test(await p.textContent('#optabs')) && /Open applicants/.test(t1) /* Patch 364: the first number */ && !/\bstudents?\b/i.test(t1.replace(/Say: Student/g, '')), (t1.match(/.{0,30}\bstudents?\b.{0,30}/i) || [''])[0]);
     await p.screenshot({ path: '/tmp/wording-ops.png' });
     await p.click('#optabs [data-optab="students"]'); await p.waitForTimeout(1300);
     const t2 = await p.evaluate(() => document.querySelector('#stuView').innerText);
