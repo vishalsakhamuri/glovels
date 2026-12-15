@@ -337,8 +337,13 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toI
       const meera = cs.find(c => c.name === 'Meera Real');
       let puts = 0; lp.on('request', q => { if (q.method() === 'PUT' && /\/api\/staff\/lead\/\d+\/owner/.test(q.url())) puts++; });
       await sel.selectOption(String(meera.id));
+      /* Patch 362: choosing an owner asks first ("Transfer … to Meera Real?"); nothing is sent until Transfer. */
+      await lp.waitForSelector('.lbxfer', { timeout: 5000 });
+      await lp.waitForTimeout(300);
+      ok('CNS-03 (Patch 362): choosing an owner asks first; nothing is saved yet', puts === 0 && /Transfer .* to Meera Real\?/.test(await lp.textContent('.lbpop')), 'puts=' + puts);
+      await lp.click('.lbxfer [type=submit]');
       await lp.waitForTimeout(900);
-      ok('CNS-03: choosing an owner saves at once and offers Undo', puts === 1 && /Undo/.test(await lp.textContent('#lbToast')), 'puts=' + puts);
+      ok('CNS-03: Transfer saves it and offers Undo', puts === 1 && /Undo/.test(await lp.textContent('#lbToast')), 'puts=' + puts);
       await lp.click('#lbToast button');
       await lp.waitForTimeout(900);
       const sel2 = await lp.$('#lbRows tr[data-row]:has-text("Dest Word ' + st + '") select[data-owner]');

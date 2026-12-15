@@ -162,8 +162,9 @@ const daysAgoIso = n => new Date(Date.now() - n * 864e5).toISOString();
     check('PM-09: stage contacted with no contact → 400', r.status === 400 && r.body.needContact === true);
     r = await post('/api/staff/leads/archive', { ids: [L.L10], reason: 'dup' });
     check('PM-10: archive dup without duplicateOf → 400', r.status === 400);
-    r = await put('/api/staff/lead/' + L.L01 + '/owner', { owner: kavyaId }, K);
-    check('PM-12: owner change as a counsellor → 403', r.status === 403);
+    /* Patch 362: a counsellor transfers their own and unassigned leads; not a colleague's. */
+    r = await put('/api/staff/lead/' + L.L08 + '/owner', { owner: kavyaId }, K);
+    check('PM-12: owner change on a colleague’s lead as a counsellor → 403', r.status === 403 && /Only Ravi QA or an admin/.test(r.body.error), r.status + ' ' + r.body.error);
     r = await put('/api/staff/lead/' + L.L05 + '/stage', { to: 'contacted' }, R);
     check('PM-04: Counsellor B cannot change stage on Counsellor A’s lead', r.status === 403 && /Kavya/.test(r.body.error), r.body.error);
     r = await post('/api/staff/lead/' + L.L05 + '/contact', { how: 'call', outcome: 'spoke', next: { date: plus(TODAY, 1) } }, R);
@@ -409,7 +410,9 @@ const daysAgoIso = n => new Date(Date.now() - n * 864e5).toISOString();
     await sleep(400); const prect = await page.$eval('#lbPanel', e => { const r = e.getBoundingClientRect(); return [r.top, r.height, r.right]; });
     check('the panel opens on the screen, from the top, full height', prect[0] <= 1 && prect[1] > 600 && prect[2] <= 1367, prect.join(','));
     const pn = await txt('#lbPanel');
-    check('CM-05: header, enquiry, composer with the rule line, timeline newest first with labels', /Lead Five-QA/.test(pn) && /GLV-E-/.test(pn) && /Owner Kavya/.test(pn) && /Came in/.test(pn)
+    /* Patch 362: the owner in the panel is the transfer box. */
+    const pOwner = await page.$eval('#lbPanel [data-owner]', e => e.options[e.selectedIndex].text).catch(() => '');
+    check('CM-05: header, enquiry, composer with the rule line, timeline newest first with labels', /Lead Five-QA/.test(pn) && /GLV-E-/.test(pn) && /Owner/.test(pn) && /Kavya/.test(pOwner) && /Came in/.test(pn)
       && /Wants a master/.test(pn) && /Comments are for colleagues/.test(pn) && /CALL · SPOKE/.test(pn) && /Archive/.test(pn), pn.slice(0, 400));
     const whens = (await call('/api/staff/lead/' + L.L05 + '/history?peek=1', A)).body.entries.map(x => x.at);
     check('CM-05: newest first', whens.every((w, i) => i === 0 || String(whens[i - 1]) >= String(w)) && /Admin note|Counsellor B can comment|Stage:/.test(await txt('#lbPanel .lbtl li:first-child')));
@@ -613,8 +616,10 @@ const daysAgoIso = n => new Date(Date.now() - n * 864e5).toISOString();
     await kp.click('.lbdlg input[value=test]'); await kp.click('.lbdlg [data-go]');
     await until(async () => (await book('view=archived')).total === 3);
     check('PM-02: only L-03 archived', (await book('view=archived')).leads.some(l => l.id === L.L03) && (await book('q=Lead Eight')).total === 1);
-    const ownSel = await kp.$eval('#lbRows tr[data-row="' + L.L05 + '"] [data-owner]', e => [e.disabled, e.title]);
-    check('PM-05: the Owner dropdown is disabled for a counsellor, "Only an admin can reassign"', ownSel[0] === true && ownSel[1] === 'Only an admin can reassign');
+    const ownSel = await kp.$eval('#lbRows tr[data-row="' + L.L08 + '"] [data-owner]', e => [e.disabled, e.title]);
+    check('PM-05 (Patch 362): the Owner dropdown on a colleague’s lead is disabled, "Only Ravi QA or an admin can transfer this lead"', ownSel[0] === true && ownSel[1] === 'Only Ravi QA or an admin can transfer this lead', JSON.stringify(ownSel));
+    const ownMine = await kp.$eval('#lbRows tr[data-row="' + L.L05 + '"] [data-owner]', e => e.disabled);
+    check('Patch 362: …and enabled on Kavya’s own lead', ownMine === false);
     const st08 = await kp.$eval('#lbRows tr[data-row="' + L.L08 + '"] [data-stagebtn]', e => e.disabled);
     check('PM-04: the stage of Counsellor B’s lead is read-only for Counsellor A', st08 === true);
     await kctx.close();

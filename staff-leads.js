@@ -434,12 +434,15 @@
   function commentCell(l) {
     return '<div class="lbcm">' + latestHtml(l, true) + '<br><button type="button" class="lblink" data-quick="' + l.id + '">+ Add comment</button></div>';
   }
-  function ownerCell(l) {
-    var d = S.data, can = l.can && l.can.assign && !l.archived;
-    var people = d.people.slice();
+  function ownerCell(l, inPanel) {
+    var can = l.can && l.can.assign && !l.archived;
+    var people = ((S.data && S.data.people) || PANEL.people || []).slice();
     if (l.ownerId && !people.some(function (p) { return p.id === l.ownerId; })) people.push({ id: l.ownerId, name: l.owner || 'Somebody who has left' });
-    return '<select class="lbown' + (l.ownerId ? '' : ' empty') + '" data-owner="' + l.id + '" aria-label="Owner of ' + esc(titleOf(l)) + '"'
-      + (can ? '' : ' disabled title="Only an admin can reassign"') + '>'
+    /* Patch 362: who may transfer is the server's call, per lead; the hover
+       says who can when this person cannot. */
+    var why = (l.can && l.can.assignWhy) || 'Only its owner or an admin can transfer this lead';
+    return '<select class="lbown' + (l.ownerId ? '' : ' empty') + '" data-owner="' + l.id + '"' + (inPanel ? ' data-ownpanel="1" style="width:auto;min-width:150px"' : '') + ' aria-label="Owner of ' + esc(titleOf(l)) + '"'
+      + (can ? '' : ' disabled title="' + esc(why) + '"') + '>'
       + opt('', 'Assign…', !l.ownerId) + people.map(function (p) { return opt(p.id, p.name, p.id === l.ownerId); }).join('') + '</select>';
   }
   function lastLine(l) {
@@ -574,7 +577,7 @@
   /* A row is redrawn after every write, so the button that opened a form is
      often a new element by the time focus goes back: find it again by what
      it is (its data-* attribute and the lead id). */
-  var KEYS = ['data-log', 'data-stagebtn', 'data-quick', 'data-owner', 'data-open', 'data-addname', 'data-plog', 'data-parch', 'data-plogc', 'data-pick'];
+  var KEYS = ['data-log', 'data-stagebtn', 'data-quick', 'data-ownpanel', 'data-owner', 'data-open', 'data-addname', 'data-plog', 'data-parch', 'data-plogc', 'data-pick'];
   function keyOf(el) {
     if (!el || !el.getAttribute) return null;
     for (var i = 0; i < KEYS.length; i++) if (el.hasAttribute(KEYS[i])) return '[' + KEYS[i] + '="' + el.getAttribute(KEYS[i]) + '"]';
@@ -947,15 +950,86 @@
   }
 
   /* ------------------------------------------------------------- owner */
-  async function setOwner(sel) {
+  /* Patch 362: picking a new owner asks first — "Transfer <lead> to <name>?"
+     with an optional note for them (it becomes a "Handover:" comment), or
+     "Unassign <lead>?". Cancel puts the box back as it was. */
+  function personName(id) {
+    var list = (S.data && S.data.people) || PANEL.people || [];
+    return (list.find(function (x) { return String(x.id) === String(id); }) || {}).name || '';
+  }
+  var NOTE_MAX = 300;
+  function transferPop(opener, title, who, onGo, onCancel) {
+    var el = openPop(opener, '<form class="lbxfer"><b style="display:block;font-size:14px;margin-bottom:8px" data-xt></b>'
+      + (who ? '<label style="display:block;font-weight:700;font-size:12.2px;margin:0 0 4px" for="lbXNote" data-xl></label>'
+        + '<textarea id="lbXNote" maxlength="' + NOTE_MAX + '" rows="3" placeholder="Optional — what they should know"></textarea>'
+        + '<div style="text-align:right;font-size:11.5px;color:#5b6b7e" data-xn>0 / ' + NOTE_MAX + '</div>' : '')
+      + '<p class="lberr" data-err hidden></p><div class="lbbtns"><button type="button" class="btn btn-ghost btn-sm" data-x>Cancel</button>'
+      + '<button type="submit" class="btn btn-primary btn-sm" autofocus>' + (who ? 'Transfer' : 'Unassign') + '</button></div></form>');
+    el.querySelector('[data-xt]').textContent = title;
+    if (who) {
+      el.querySelector('[data-xl]').textContent = 'Note for ' + who;
+      var ta = el.querySelector('textarea'), n = el.querySelector('[data-xn]');
+      ta.addEventListener('input', function () { n.textContent = ta.value.length + ' / ' + NOTE_MAX; });
+    }
+    var done = false;
+    POP.onClose = function () { if (!done) onCancel(); };
+    el.querySelector('[data-x]').onclick = function () { closePop(true); };
+    var busy = false;
+    el.querySelector('form').onsubmit = async function (ev) {
+      ev.preventDefault();
+      if (busy) return; busy = true;
+      var note = who ? el.querySelector('textarea').value.trim() : '';
+      try { await onGo(note); done = true; if (POP && POP.el === el) closePop(true); }
+      catch (e2) { busy = false; var er = el.querySelector('[data-err]'); er.hidden = false; er.textContent = errMsg(e2); if (e2.status === 409 || e2.status === 403) { done = true; if (POP && POP.el === el) closePop(); refresh(); } }
+    };
+    return el;
+  }
+  function setOwner(sel) {
     var l = lead(sel.dataset.owner); if (!l) return;
+    /* Already asking about this lead (a late change event after the box was
+       left with the keyboard): one question, not two. */
+    if (POP && POP.el.classList.contains('lbxferpop') && POP.leadId === l.id) return;
     var want = sel.value;
-    try {
-      var r = await api('PUT', '/api/staff/lead/' + l.id + '/owner', { owner: want || null, v: l.v });
-      afterWrite(r);
-      var p = (S.data.people.find(function (x) { return String(x.id) === want; }) || {}).name;
-      toast(p ? titleOf(l) + ' is ' + p + '’s now' : titleOf(l) + ' is unassigned', { changeId: r.changeId });
-    } catch (e) { toast(errMsg(e), { bad: true }); sel.value = l.ownerId ? String(l.ownerId) : ''; if (e.status === 409) refresh(); }
+    var back = function () { sel.value = l.ownerId ? String(l.ownerId) : ''; };
+    var who = want ? personName(want) : '';
+    transferPop(sel, want ? 'Transfer ' + titleOf(l) + ' to ' + who + '?' : 'Unassign ' + titleOf(l) + '?', who, async function (note) {
+      try {
+        var r = await api('PUT', '/api/staff/lead/' + l.id + '/owner', { owner: want || null, v: l.v, note: note });
+        afterWrite(r);
+        toast(who ? titleOf(l) + ' is ' + who + '’s now' : titleOf(l) + ' is unassigned', { changeId: r.changeId });
+      } catch (e) {
+        back();
+        if (e.status === 409 || e.status === 403) toast(errMsg(e), { bad: true });
+        throw e;
+      }
+    }, back);
+    if (POP) { POP.el.classList.add('lbxferpop'); POP.leadId = l.id; }
+  }
+  /* Transfer to… on the ticked leads. */
+  function bulkTransfer(btn) {
+    var people = (S.data && S.data.people) || [];
+    var el = openPop(btn, '<button type="button" data-bown=""><b>Unassigned</b><small>Nobody owns them</small></button>'
+      + people.map(function (p) { return '<button type="button" data-bown="' + p.id + '"><b>' + esc(p.name) + '</b></button>'; }).join(''), 'lbmenu');
+    el.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-bown]'); if (!b) return;
+      var want = b.dataset.bown, who = want ? personName(want) : '';
+      var leads = Array.from(S.sel.values());
+      closePop();
+      transferPop(btn, want ? 'Transfer ' + leads.length + ' lead' + (leads.length === 1 ? '' : 's') + ' to ' + who + '?' : 'Unassign ' + leads.length + ' lead' + (leads.length === 1 ? '' : 's') + '?', who, async function (note) {
+        try {
+          var vs = {}; leads.forEach(function (x) { vs[x.id] = x.v; });
+          var r = await api('PUT', '/api/staff/leads/owner', { ids: leads.map(function (x) { return x.id; }), owner: want || null, note: note, v: vs });
+          if (r.counts) paintCounts(r.counts);
+          var n = (r.leads || []).length, sk = r.skipped || [];
+          var why = {}; sk.forEach(function (x) { why[x.why] = (why[x.why] || 0) + 1; });
+          toast(n + ' transferred to ' + (who || 'Unassigned') + (sk.length ? ' · ' + sk.length + ' skipped: ' + Object.keys(why).join(', ') : ''), { changeId: r.changeId });
+          S.sel.clear(); refresh();
+        } catch (e) {
+          if (e.status === 403 || e.status === 422) { toast(errMsg(e), { bad: true }); return; }
+          throw e;
+        }
+      }, function () {});
+    });
   }
 
   /* ------------------------------------------------------------- archive */
@@ -1109,7 +1183,7 @@
       + '<div class="lbmeta"><span><b>' + esc(l.ref) + '</b></span>' + (l.phone ? '<span>' + esc(l.phone) + '</span>' : '') + (l.email ? '<span>' + esc(l.email) + '</span>' : '')
       + '<span>' + srcTag(l) + '</span>'
       + '<span><span class="lbstage ' + m.color + '" style="cursor:default">' + esc(m.label) + '</span>' + (l.close ? ' ' + esc(l.close.label) : '') + '</span>'
-      + '<span>Owner <b>' + esc(l.owner || 'Unassigned') + '</b></span><span>Came in <b>' + esc(fmtDay(l.at)) + '</b></span>'
+      + '<span style="display:inline-flex;align-items:center;gap:6px">Owner ' + (l.archived || l.stage === 'converted' ? '<b>' + esc(l.owner || 'Unassigned') + '</b>' : ownerCell(l, true)) + '</span><span>Came in <b>' + esc(fmtDay(l.at)) + '</b></span>'
       + (l.archived ? '<span><b>Archived</b> · ' + esc(l.archived.label) + '</span>' : '') + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
       + (l.phone ? '<a class="btn btn-ghost btn-sm" href="' + esc(telLink(l.phone)) + '">Call</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(l.phone)) + '">WhatsApp</a>' : '')
@@ -1262,6 +1336,7 @@
     if (rs) return restore(rs.dataset.restore, rs);
     if (e.target.closest('#lbSelClear')) { S.sel.clear(); paint(); return; }
     if (e.target.closest('#lbSelArch')) return archiveDialog(Array.from(S.sel.values()), e.target.closest('#lbSelArch'));
+    if (e.target.closest('#lbSelOwner')) return bulkTransfer(e.target.closest('#lbSelOwner'));
     var sst = e.target.closest('#lbSelStage');
     if (sst) {
       var el = openPop(sst, STAGES.filter(function (x) { return x.key !== 'converted'; }).map(function (x) {

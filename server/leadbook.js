@@ -108,6 +108,18 @@ module.exports = function leadbook(x) {
   /* Handing a lead to somebody: an administrator — and the marketing level,
      whose job is handing leads to counsellors (3 Nov, owner). */
   const canAssign = s => isAdmin(s) || (s.role === 'editor' && canMarket(s));
+  /* Patch 362 (owner, 15 Dec): the team transfers leads too. An admin (and
+     the marketing level) any lead; the owner their own; anybody an
+     unassigned one. Never an archived lead or one that became a student. */
+  const canTransfer = (s, e) => !e.archived_at && stageOf(e) !== 'converted' && (canAssign(s) || owns(s, e) || !e.owner_id);
+  const transferWhy = (s, e, people) => {
+    if (canTransfer(s, e)) return '';
+    if (e.archived_at) return 'An archived lead keeps its owner — restore it first';
+    if (stageOf(e) === 'converted') return 'This lead became a student — change the counsellor on their student file';
+    const o = people.get(Number(e.owner_id));
+    return 'Only ' + (o ? o.name : 'its owner') + ' or an admin can transfer this lead';
+  };
+  const NOTE_MAX = 300;
   const canArchive = (s, e) => isAdmin(s) || owns(s, e);
   const canRestore = (s, e) => isAdmin(s) || owns(s, e) || (e.archive_by_id && Number(e.archive_by_id) === Number(s.id));
   /* A country admin's writes stay inside their countries, like their reads. */
@@ -212,7 +224,7 @@ module.exports = function leadbook(x) {
       internal: !!(internal && internal(e)),
       v: String(e.updated_at || e.created_at || ''),
       can: s ? {
-        work: canWork(s, e), assign: canAssign(s), archive: canArchive(s, e), restore: !!archived && canRestore(s, e),
+        work: canWork(s, e), assign: canTransfer(s, e), assignWhy: transferWhy(s, e, people), archive: canArchive(s, e), restore: !!archived && canRestore(s, e),
       } : null,
     };
   }
@@ -573,26 +585,92 @@ module.exports = function leadbook(x) {
   }));
 
   /* -------------------------------------------------------------- owner */
+  /* Patch 362: a transfer. The owner changes; the follow-up, stage, comments
+     and contact log stay. A note becomes a comment "Handover: …" by the
+     person handing over; History says "Transferred from <old> to <new> by
+     <who>"; the new owner's bell says "<who> gave you <lead>" (the history
+     line names them, as a mention does). Undo takes all of it back. */
+  function transferOne(s, e, want, note, all, people) {
+    const was = e.owner_id ? ((all.get(Number(e.owner_id)) || {}).name || 'somebody who has left') : 'Unassigned';
+    const now = want ? people.find(p => p.id === want).name : 'Unassigned';
+    const added = [];
+    db.lbWrite(e.id, Object.assign({ owner_id: want }, stamp(s)));
+    if (note) {
+      const c = db.lbAddNote({ leadId: e.id, who: s.name || 'Staff', byId: s.id, kind: 'comment', body: 'Handover: ' + note });
+      if (c) added.push(Number(c.id));
+    }
+    const tell = want && want !== Number(s.id) ? [want] : [];
+    const h = db.lbAddNote({ leadId: e.id, who: s.name || 'Staff', byId: s.id, kind: 'change',
+      body: 'Transferred from ' + was + ' to ' + now + ' by ' + (s.name || 'Staff') + (note ? ' · ' + note : ''), mentions: tell });
+    if (h) added.push(Number(h.id));
+    return { added, tell };
+  }
+  function transferInput(b) {
+    const want = b.owner == null || b.owner === '' ? null : Number(b.owner);
+    const note = typeof b.note === 'string' ? b.note.replace(/\r\n?/g, '\n').replace(/^\s+|\s+$/g, '') : '';
+    return { want, note };
+  }
   route('PUT', /^\/api\/staff\/lead\/(\d+)\/owner$/, leadsOnly(async (req, res, s, m) => {
     const e = db.enquiryById(Number(m[1]));
-    if (!e || e.archived_at) return json(res, 404, { error: 'No such lead in the book.' });
-    if (!canAssign(s)) return json(res, 403, { error: 'Only an admin can reassign a lead.' });
+    if (!e) return json(res, 404, { error: 'No such lead in the book.' });
     if (!inScope(s, e)) return json(res, 403, { error: SCOPE_NO });
+    const all = allStaffMap();
     const b = (await readJson(req)) || {};
-    const want = b.owner == null || b.owner === '' ? null : Number(b.owner);
+    /* A screen that loaded the lead before somebody else changed it hears
+       that first (LT-15), not "only <new owner> can transfer this". */
+    if (conflict(res, e, b)) return true;
+    if (!canTransfer(s, e)) return json(res, 403, { error: transferWhy(s, e, all) + '.' });
+    const { want, note } = transferInput(b);
     const people = staffList();
-    if (want != null && !people.some(p => p.id === want)) return json(res, 400, { error: 'Pick a counsellor from the list.' });
+    if (want != null && !people.some(p => p.id === want)) return json(res, 400, { error: 'Pick somebody from the list.' });
+    if (note.length > NOTE_MAX) return json(res, 422, { error: 'The note can be at most ' + NOTE_MAX + ' characters — this one is ' + note.length + '.', field: 'note' });
     if (conflict(res, e, b)) return true;
     if (Number(e.owner_id || 0) === Number(want || 0)) return json(res, 200, { lead: one(s, e.id), counts: countsNow(s), changeId: null });
-    const all = allStaffMap();
-    const was = e.owner_id ? ((all.get(Number(e.owner_id)) || {}).name || 'somebody who has left') : 'nobody';
-    const now = want ? people.find(p => p.id === want).name : 'nobody';
-    const r = record(s, 'owner', [e.id], () => {
-      db.lbWrite(e.id, Object.assign({ owner_id: want }, stamp(s)));
-      const h = histLine(e, s, 'Owner: ' + was + ' → ' + now);
-      return { added: h ? [Number(h.id)] : [] };
-    });
+    let tell = [];
+    const r = record(s, 'owner', [e.id], () => { const o = transferOne(s, e, want, note, all, people); tell = o.tell; return { added: o.added }; });
+    tell.forEach(id => { try { live.toStaff(id, 'mention', { leadId: e.id, leadName: nameOf(e) }); } catch (err) { /* the bell shows it */ } });
     return json(res, 200, { lead: one(s, e.id), counts: countsNow(s), changeId: r.changeId });
+  }));
+  /* Transfer to… on the ticked leads: the ones this person may transfer
+     move; the rest are skipped and counted. */
+  route('PUT', '/api/staff/leads/owner', leadsOnly(async (req, res, s) => {
+    const b = (await readJson(req)) || {};
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0))].slice(0, 500);
+    if (!ids.length) return json(res, 400, { error: 'Tick the leads first.' });
+    const { want, note } = transferInput(b);
+    const people = staffList();
+    if (want != null && !people.some(p => p.id === want)) return json(res, 400, { error: 'Pick somebody from the list.' });
+    if (note.length > NOTE_MAX) return json(res, 422, { error: 'The note can be at most ' + NOTE_MAX + ' characters — this one is ' + note.length + '.', field: 'note' });
+    const all = allStaffMap();
+    const skipped = [];
+    const ok = [];
+    /* The version each lead had on the screen, when sent: a lead somebody
+       changed since is skipped, not overwritten. */
+    const vs = b.v && typeof b.v === 'object' ? b.v : {};
+    ids.map(id => db.enquiryById(id)).forEach(e => {
+      if (!e) return;
+      let why = '';
+      const sv = vs[String(e.id)];
+      if (sv != null && String(sv) !== String(e.updated_at || e.created_at || '')) why = 'changed since';
+      else if (!inScope(s, e)) why = 'outside your countries';
+      else if (e.archived_at) why = 'archived';
+      else if (stageOf(e) === 'converted') why = 'already a student';
+      else if (!canTransfer(s, e)) why = 'not yours';
+      else if (Number(e.owner_id || 0) === Number(want || 0)) why = 'already ' + (want ? 'theirs' : 'unassigned');
+      if (why) skipped.push({ id: Number(e.id), name: nameOf(e), why }); else ok.push(e);
+    });
+    if (!ok.length && !skipped.length) return json(res, 422, { error: 'Nothing to change.', skipped });
+    if (!ok.length) return json(res, skipped.some(x => x.why === 'not yours') ? 403 : 422,
+      { error: 'None of those can be transferred: ' + skipped.slice(0, 3).map(x => x.name + ' (' + x.why + ')').join('; '), skipped });
+    const tells = new Map();
+    const r = record(s, 'owner-many', ok.map(e => Number(e.id)), () => {
+      const added = [];
+      ok.forEach(e => { const o = transferOne(s, e, want, note, all, people); added.push(...o.added); o.tell.forEach(id => tells.set(id, e)); });
+      return { added };
+    });
+    tells.forEach((e, id) => { try { live.toStaff(id, 'mention', { leadId: e.id, leadName: nameOf(e) }); } catch (err) { /* the bell shows it */ } });
+    return json(res, 200, { leads: ok.map(e => one(s, e.id)), skipped, counts: countsNow(s), changeId: r.changeId,
+      to: want ? people.find(p => p.id === want).name : 'Unassigned' });
   }));
 
   /* "+ Add name" on a lead that arrived as a number. */
@@ -860,9 +938,26 @@ module.exports = function leadbook(x) {
     /* Mentions on leads for the bell. */
     mentionAlerts(s) {
       const out = [];
+      const gave = new Map();
       (db.lbUnseenMentions(s.id) || []).forEach(n => {
         const e = db.enquiryById(Number(n.lead_id));
         if (!e || e.archived_at) return;
+        /* Patch 362: a transfer names the new owner the same way — while the
+           lead is still theirs and still a lead. Leads given together (Transfer
+           to… on many) are one line: "<who> gave you <lead> and N more". */
+        if (n.kind === 'change' && /^Transferred from /.test(String(n.body || ''))) {
+          if (Number(e.owner_id || 0) !== Number(s.id) || stageOf(e) === 'converted') return;
+          const k = (n.who || '') + '|' + String(n.created_at || '').slice(0, 19);
+          const g = gave.get(k);
+          if (g) { g.n++; g.a.title = (n.who || 'Staff') + ' gave you ' + g.first + ' and ' + (g.n - 1) + ' more'; return; }
+          const a = { kind: 'mention', urgency: 'soon', who: s.id,
+            title: (n.who || 'Staff') + ' gave you ' + nameOf(e),
+            detail: String(n.body || '').replace(/\s+/g, ' ').slice(0, 140) + ' — open the lead',
+            subject: { leadId: Number(e.id) }, at: n.created_at };
+          gave.set(k, { n: 1, a, first: nameOf(e) });
+          out.push(a);
+          return;
+        }
         out.push({ kind: 'mention', urgency: 'soon', who: s.id,
           title: (n.who || 'Staff') + ' mentioned you on ' + nameOf(e),
           detail: String(n.body || '').replace(/\s+/g, ' ').slice(0, 140) + ' — open the lead',
