@@ -122,7 +122,7 @@
   }
   document.addEventListener('mousedown', function (e) { if (MENU && !e.target.closest('.s7menu') && !e.target.closest('[data-s7stage],[data-s7status]')) closeMenu(false); }, true);
 
-  function viewOnly(r) { CFG.toast('View only — ' + (r.holderName ? r.holderName + '’s' : 'somebody else’s') + ' student. Ask an admin or the counsellor.'); }
+  function viewOnly(r) { CFG.toast(r.closed ? 'View only — the file is closed. Set it back to “File open” to change the stage.' : 'View only — ' + (r.holderName ? r.holderName + '’s' : 'somebody else’s') + ' student. Ask an admin or the counsellor.'); }
 
   function stageMenu(btn, s) {
     var r = s.stage7;

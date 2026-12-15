@@ -239,7 +239,8 @@
   function syncUrl() {
     if (!window.history || !history.replaceState) return;
     var u = new URLSearchParams(location.search);
-    ['time', 'from', 'to', 'tab'].forEach(function (k) { u.delete(k); });
+    ['time', 'from', 'to', 'tab', 'seen'].forEach(function (k) { u.delete(k); });
+    if (S.ids) u.set('ids', S.ids); else u.delete('ids');
     if (S.time) { u.set('time', S.time); if (S.time === 'custom') { u.set('from', S.tfrom); u.set('to', S.tto); } }
     var tab = S.pane === 'where' ? 'where' : S.view === 'archived' ? 'archived' : '';
     if (tab) u.set('tab', tab);
@@ -256,6 +257,9 @@
       var f = u.get('from') || '', to = u.get('to') || '';
       if (!okRange(f, to)) { S.time = 'custom'; S.tfrom = f; S.tto = to; }
     } else if (WHEN.some(function (x) { return x[0] && x[0] === t; })) S.time = t;
+    var ids = (u.get('ids') || '').split(',').map(Number).filter(function (n) { return n > 0; });
+    if (ids.length) S.ids = ids.join(',');
+    if (/^\d+$/.test(u.get('seen') || '')) S.seen = u.get('seen');
     var tab = u.get('tab');
     return tab === 'archived' || tab === 'where' ? tab : '';
   }
@@ -336,6 +340,9 @@
       p.push('page=' + S.apage);
     } else {
       ['count', 'stage', 'source', 'owner', 'q'].forEach(function (k) { if (S[k]) p.push(k + '=' + encodeURIComponent(S[k])); });
+      /* Patch 363: the leads a bulk transfer gave this person (from the bell). */
+      if (S.ids) p.push('ids=' + S.ids);
+      if (S.seen) p.push('seen=' + S.seen);
       if (S.time) p.push(timeQs());
       if (S.stage === 'lost' && S.reason) p.push('reason=' + S.reason);
       p.push('sort=' + S.sort, 'page=' + S.page);
@@ -353,7 +360,7 @@
        count clicked on Archived goes back to the book). */
     syncUrl();
     var d;
-    try { d = await api('GET', '/api/staff/leadbook?' + qs()); } catch (e) {
+    try { d = await api('GET', '/api/staff/leadbook?' + qs()); S.seen = ''; } catch (e) {
       if (e.message === 'signed out') return;
       toast(e.message, { bad: true });
       /* A date range the server would not take (an old link, a clock that
@@ -536,7 +543,11 @@
     var d = S.data; if (!d) return;
     if (delta) d.total = Math.max(0, d.total + delta);
     var t = $('#lbShow');
-    var filt = S.count || S.stage || S.source || S.owner || S.time || S.q;
+    var filt = S.count || S.stage || S.source || S.owner || S.time || S.q || S.ids;
+    if (S.ids && S.view === 'book') {
+      t.innerHTML = 'Showing the <b>' + d.total + '</b> lead' + (d.total === 1 ? '' : 's') + ' given to you <button type="button" data-clearall>Show all leads</button>';
+      return;
+    }
     t.innerHTML = '<b>' + d.total + '</b> of ' + d.counts.book + ' lead' + (d.counts.book === 1 ? '' : 's')
       + (S.count ? ' · ' + esc(COUNT_NAME[S.count]) : '')
       + (S.time ? ' · came in ' + esc(S.time === 'custom' ? whenLabel() : whenLabel().toLowerCase()) : '')
@@ -1289,8 +1300,10 @@
   });
   var mq = window.matchMedia('(max-width:699.98px)');
   function applyMode() {
-    document.body.classList.toggle('lbphone', mq.matches);
-    if (mq.matches && S.me) phoneLoad();
+    /* The leads given from the bell show as the book, on a phone too. */
+    var phone = mq.matches && !S.ids;
+    document.body.classList.toggle('lbphone', phone);
+    if (phone && S.me) phoneLoad();
   }
 
   /* ------------------------------------------------------------- events */
@@ -1313,7 +1326,8 @@
       return;
     }
     if (e.target.closest('[data-clearall]')) {
-      S.count = S.stage = S.reason = S.source = S.owner = S.time = S.tfrom = S.tto = S.q = ''; S.page = 1; $('#fQ').value = '';
+      S.count = S.stage = S.reason = S.source = S.owner = S.time = S.tfrom = S.tto = S.q = S.ids = ''; S.page = 1; $('#fQ').value = '';
+      applyMode();
       syncUrl(); paintWhen(); refresh(); return;
     }
     if (e.target.closest('[data-whenclear]')) { setWhen(''); return; }

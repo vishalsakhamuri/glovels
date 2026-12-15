@@ -248,7 +248,12 @@ function all(db, now) {
   const students = db.allStudents();
   const byId = new Map(students.map(s => [Number(s.id), s]));
 
+  /* Patch 363: a CLOSED file (completed or left) is chased for nothing —
+     no documents, deadlines, tasks, silence or unread messages. Reopening
+     brings every one of them back. */
+  const isOpenFile = st => (db.openFile ? db.openFile(st) : String(st.status || 'active') === 'active');
   for (const st of students) {
+    if (!isOpenFile(st)) continue;
     /* Patch 172 (15 Oct, item 10): a file held by a closed or test account is
        nobody's — it raises the unassigned alert rather than going quiet. */
     const live0 = db.liveCounsellorOf ? db.liveCounsellorOf(st) : (st.counsellor_id ? { id: st.counsellor_id } : null);
@@ -508,6 +513,9 @@ function all(db, now) {
     const late = PLANS.overdue(plan, T, o.created_at);
     if (!late.length) continue;
     const st = o.student_id ? byId.get(Number(o.student_id)) : null;
+    /* Patch 363: nor its money: completed keeps what is owed on Finance,
+       left counts it as lost — neither is a reminder. */
+    if (st && !isOpenFile(st)) continue;
     const owner = st && st.counsellor_id ? Number(st.counsellor_id) : null;
     /* An undated first part is late by the grace it was given from the day
        the order was placed. */
@@ -550,7 +558,9 @@ function all(db, now) {
      lead nobody has called. Left in the book (with an "Internal" chip), left
      out of every alert. */
   const internal = typeof db.internalEnquiryTest === 'function' ? db.internalEnquiryTest() : (() => false);
-  const enquiries = db.allEnquiries().filter(e => !internal(e));
+  /* Patch 363: nor the sign-up "lead" of a student whose file is closed. */
+  const closedSignup = e => { const fs = e.student_id ? byId.get(Number(e.student_id)) : null; return !!fs && !isOpenFile(fs); };
+  const enquiries = db.allEnquiries().filter(e => !internal(e) && !closedSignup(e));
   const parent = new Map();
   const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
   const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };

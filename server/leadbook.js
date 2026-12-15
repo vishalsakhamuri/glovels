@@ -330,6 +330,10 @@ module.exports = function leadbook(x) {
       const own = String(q.owner || '');
       if (own === 'none') list = list.filter(l => !l.ownerId);
       else if (/^\d+$/.test(own)) list = list.filter(l => l.ownerId === Number(own));
+      /* Patch 363: "<who> gave you N leads" opens the book on those leads. */
+      const only = String(q.ids || '').split(',').map(Number).filter(n => n > 0).slice(0, 500);
+      if (only.length) list = list.filter(l => only.includes(l.id));
+      if (/^\d+$/.test(String(q.seen || ''))) { try { db.lbSeeNote(Number(q.seen), s.id); } catch (err) { /* the bell stays */ } }
       list = list.filter(l => matchesQ(l, text));
       sortBy(list, SORTS.includes(String(q.sort)) ? String(q.sort) : 'action');
     }
@@ -590,7 +594,10 @@ module.exports = function leadbook(x) {
      person handing over; History says "Transferred from <old> to <new> by
      <who>"; the new owner's bell says "<who> gave you <lead>" (the history
      line names them, as a mention does). Undo takes all of it back. */
-  function transferOne(s, e, want, note, all, people) {
+  /* `bulk`: on a "Transfer to…" of many, only the first lead's history line
+     carries the notification, marked with every lead given ("bulk:1,2,3"):
+     the new owner gets ONE "<who> gave you N leads" (spec, 15 Dec). */
+  function transferOne(s, e, want, note, all, people, bulk) {
     const was = e.owner_id ? ((all.get(Number(e.owner_id)) || {}).name || 'somebody who has left') : 'Unassigned';
     const now = want ? people.find(p => p.id === want).name : 'Unassigned';
     const added = [];
@@ -599,9 +606,10 @@ module.exports = function leadbook(x) {
       const c = db.lbAddNote({ leadId: e.id, who: s.name || 'Staff', byId: s.id, kind: 'comment', body: 'Handover: ' + note });
       if (c) added.push(Number(c.id));
     }
-    const tell = want && want !== Number(s.id) ? [want] : [];
+    const tell = want && want !== Number(s.id) && (!bulk || bulk.first) ? [want] : [];
     const h = db.lbAddNote({ leadId: e.id, who: s.name || 'Staff', byId: s.id, kind: 'change',
-      body: 'Transferred from ' + was + ' to ' + now + ' by ' + (s.name || 'Staff') + (note ? ' · ' + note : ''), mentions: tell });
+      body: 'Transferred from ' + was + ' to ' + now + ' by ' + (s.name || 'Staff') + (note ? ' · ' + note : ''), mentions: tell,
+      outcome: bulk && bulk.first ? 'bulk:' + bulk.ids.join(',') : '' });
     if (h) added.push(Number(h.id));
     return { added, tell };
   }
@@ -665,7 +673,8 @@ module.exports = function leadbook(x) {
     const tells = new Map();
     const r = record(s, 'owner-many', ok.map(e => Number(e.id)), () => {
       const added = [];
-      ok.forEach(e => { const o = transferOne(s, e, want, note, all, people); added.push(...o.added); o.tell.forEach(id => tells.set(id, e)); });
+      const many = ok.length > 1 ? ok.map(e => Number(e.id)) : null;
+      ok.forEach((e, i) => { const o = transferOne(s, e, want, note, all, people, many ? { first: i === 0, ids: many } : null); added.push(...o.added); o.tell.forEach(id => tells.set(id, e)); });
       return { added };
     });
     tells.forEach((e, id) => { try { live.toStaff(id, 'mention', { leadId: e.id, leadName: nameOf(e) }); } catch (err) { /* the bell shows it */ } });
@@ -938,26 +947,33 @@ module.exports = function leadbook(x) {
     /* Mentions on leads for the bell. */
     mentionAlerts(s) {
       const out = [];
-      const gave = new Map();
+      const mineStill = e => e && !e.archived_at && Number(e.owner_id || 0) === Number(s.id) && stageOf(e) !== 'converted';
       (db.lbUnseenMentions(s.id) || []).forEach(n => {
-        const e = db.enquiryById(Number(n.lead_id));
-        if (!e || e.archived_at) return;
-        /* Patch 362: a transfer names the new owner the same way — while the
-           lead is still theirs and still a lead. Leads given together (Transfer
-           to… on many) are one line: "<who> gave you <lead> and N more". */
+        /* Patch 362/363: a transfer — while the lead is still theirs and
+           still a lead. A bulk transfer is one line, "<who> gave you N leads",
+           opening Leads on those leads. */
         if (n.kind === 'change' && /^Transferred from /.test(String(n.body || ''))) {
-          if (Number(e.owner_id || 0) !== Number(s.id) || stageOf(e) === 'converted') return;
-          const k = (n.who || '') + '|' + String(n.created_at || '').slice(0, 19);
-          const g = gave.get(k);
-          if (g) { g.n++; g.a.title = (n.who || 'Staff') + ' gave you ' + g.first + ' and ' + (g.n - 1) + ' more'; return; }
-          const a = { kind: 'mention', urgency: 'soon', who: s.id,
+          const bulk = /^bulk:([\d,]+)$/.exec(String(n.outcome || ''));
+          if (bulk) {
+            const ids = bulk[1].split(',').map(Number).filter(Boolean);
+            const left = ids.map(id => db.enquiryById(id)).filter(mineStill);
+            if (!left.length) return;
+            out.push({ kind: 'mention', urgency: 'soon', who: s.id,
+              title: (n.who || 'Staff') + ' gave you ' + (left.length === 1 ? nameOf(left[0]) : left.length + ' leads'),
+              detail: (left.length === 1 ? '' : left.slice(0, 3).map(nameOf).join(', ') + (left.length > 3 ? ' and ' + (left.length - 3) + ' more' : '') + ' — ') + 'open them on Leads',
+              subject: { href: '/leads.html?ids=' + left.map(e => e.id).join(',') + '&seen=' + Number(n.id) }, at: n.created_at });
+            return;
+          }
+          const e = db.enquiryById(Number(n.lead_id));
+          if (!mineStill(e)) return;
+          out.push({ kind: 'mention', urgency: 'soon', who: s.id,
             title: (n.who || 'Staff') + ' gave you ' + nameOf(e),
             detail: String(n.body || '').replace(/\s+/g, ' ').slice(0, 140) + ' — open the lead',
-            subject: { leadId: Number(e.id) }, at: n.created_at };
-          gave.set(k, { n: 1, a, first: nameOf(e) });
-          out.push(a);
+            subject: { leadId: Number(e.id) }, at: n.created_at });
           return;
         }
+        const e = db.enquiryById(Number(n.lead_id));
+        if (!e || e.archived_at) return;
         out.push({ kind: 'mention', urgency: 'soon', who: s.id,
           title: (n.who || 'Staff') + ' mentioned you on ' + nameOf(e),
           detail: String(n.body || '').replace(/\s+/g, ' ').slice(0, 140) + ' — open the lead',

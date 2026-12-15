@@ -2967,7 +2967,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
        email as well would just be noise. */
     const counsellor = s.counsellor_id ? db.studentById(s.counsellor_id) : null;
     const target = counsellor || db.staffByRole('admin')[0] || null;
-    if (target && !live.isOnline('staff', target.id)) {
+    /* Patch 363: a closed file's message tells nobody — no push, no email,
+       no WhatsApp. It only brings the student back into Conversations,
+       unread (the live update above). */
+    if (target && db.openFile(s) && !live.isOnline('staff', target.id)) {
       /* The phone first. It is the one that arrives in seconds and the one
          somebody is actually looking at; the email is the record and the
          fallback for a device that never registered. Tagged per student so a
@@ -6540,7 +6543,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   }))));
 
   route('GET', '/api/staff/students', caseworkOnly(async (req, res, s) => {
-    const rows = db.staffStudents(s).map(st => {
+    /* Patch 363: a counsellor's closed files too — Conversations hides them
+       by default and shows them on a search or "Show closed". */
+    const rows = db.staffStudents(s, true).map(st => {
       const last = db.lastMessage(st.id);
       const docs = db.getDocuments(st.id);
       const orders = db.ordersFor(st.id);
@@ -6566,6 +6571,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
         agencyClosed: !!Number(st.partner_closed),
         closedAt: st.closed_at || '',
         closeNote: st.close_note || '',
+        /* Patch 363: Conversations lists open files; a closed one comes back
+           only while it holds a message newer than the closing (`wakes`). */
+        open: db.openFile(st),
+        wakes: !db.openFile(st) && (() => {
+          const since = Date.parse(st.closed_at || '') || 0;
+          return db.getMessages(st.id).some(m => m.sender === 'me' && !m.read_by_staff && String(m.kind || 'msg') !== 'notice' && (Date.parse(m.created_at) || 0) > since);
+        })(),
         counsellor: c ? { id: c.id, name: c.name } : null,
         shortlist: db.getShortlist(st.id).length,
         /* Patch 177 (item 4): slots, counted once each (docCounts). */
@@ -6598,7 +6610,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     let out = rows;
     if (['partner', 'direct', 'lead'].includes(srcQ)) out = out.filter(r => r.source === srcQ);
     if (q) out = out.filter(r => studentMatches(r, q));
-    return json(res, 200, { students: out, role: s.role, name: s.name });
+    return json(res, 200, { students: out, role: s.role, name: s.name, meId: s.id });
   }));
   /* Patch 177 (item 14): does a search string find this student? Words match
      the name, the email and the agency; a string with 7+ digits in it is a
@@ -6654,7 +6666,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const c = st.counsellor_id ? db.studentById(st.counsellor_id) : null;
     return json(res, 200, {
       student: { id: st.id, name: st.name, email: st.email, phone: st.phone, joined: st.created_at, status: st.status || 'active',
-        /* Patch 351 */ noEmail: !!Number(st.no_email), staffAdded: st.staff_added_at ? { by: st.staff_added_by || '', at: st.staff_added_at } : null },
+        /* Patch 351 */ noEmail: !!Number(st.no_email), staffAdded: st.staff_added_at ? { by: st.staff_added_by || '', at: st.staff_added_at } : null,
+        /* Patch 363: a closed file says so instead of chasing. */
+        open: db.openFile(st), closedAt: st.closed_at || '', agencyClosed: !!Number(st.partner_closed) },
       /* Patch 177 (item 5): "Referred by <agency>" on the file header. */
       partner: partnerOf(st),
       source: studentSourceOf(st),
@@ -10667,6 +10681,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
       const counts = db.leadNoteCounts();
       const internal = db.internalEnquiryTest();
       leadBook(s).forEach(e => {
+        /* Patch 363: the sign-up of a student whose file is now closed is not
+           a lead to call. */
+        if (e.student_id) { const fs = db.studentById(Number(e.student_id)); if (fs && fs.role === 'student' && !db.openFile(fs)) return; }
         const l = leadShape(e, counts, people, internal);
         if (l.internal || l.followUps || (l.status && l.status !== 'new')) return;
         const row = Object.assign(clockRow(null, (l.name || 'Somebody') + (l.note ? ' — ' + String(l.note).slice(0, 70) : ''),
@@ -11721,7 +11738,10 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   function stgView(s, st, now, phaseKey) {
     const C = STG.current(db, st, now, phaseKey);
     const holder = st.counsellor_id ? db.studentById(Number(st.counsellor_id)) : null;
-    C.canEdit = stgCanEdit(s, st);
+    /* Patch 363: a closed file's stage and status are read-only (as on the
+       Students list's Closed tab); reopening gives them back. */
+    C.canEdit = stgCanEdit(s, st) && db.openFile(st);
+    C.closed = !db.openFile(st);
     C.canMoveBack = s.role === 'admin';
     C.holderName = holder ? holder.name : '';
     /* Patch 355: whose move it is and the one next step, fresh on every
@@ -12170,6 +12190,12 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     else if (who) rows = rows.filter(t => String(TASKS.ownerOf(db, t)) === String(who));
     const student = q.get('student');
     if (student) rows = rows.filter(t => String(t.student_id) === String(student));
+    /* Patch 363: the task lists are open files' work; a closed file's tasks
+       show only when asked for it by name (its own file) or for everything. */
+    if (!student && q.get('state') !== 'all') {
+      const shut = new Set((db.allStudents() || []).filter(st => !db.openFile(st)).map(st => Number(st.id)));
+      rows = rows.filter(t => !shut.has(Number(t.student_id)));
+    }
     const state = q.get('state') || 'live';
     if (state === 'late') rows = rows.filter(t => TASKS.isLate(t, now));
     else if (state === 'live') rows = rows.filter(t => !TASKS.CLOSED.has(String(t.status)));
@@ -12196,7 +12222,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     }
     /* Round 178 (BUG-087/088/089): one row per student — see studentBoard. */
     if (q.get('view') === 'students') {
-      return json(res, 200, Object.assign(studentBoard(s, q, every, now), {
+      /* Patch 363: open files only, unless everything was asked for. */
+      const shutB = q.get('state') === 'all' ? new Set() : new Set((db.allStudents() || []).filter(st => !db.openFile(st)).map(st => Number(st.id)));
+      return json(res, 200, Object.assign(studentBoard(s, q, every.filter(t => !shutB.has(Number(t.student_id))), now), {
         funnel,
         people: scoreboard(s.role === 'admin' ? every
           : every.filter(t => db.canSee(s, Number(t.student_id))), now),
@@ -13603,7 +13631,9 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
     const people = peopleMap();
     const counts = db.leadNoteCounts();
     const internal = db.internalEnquiryTest();
-    const book = leadBook(s).filter(e => !internal(e));
+    /* Patch 363: not the sign-up of a student whose file is closed. */
+    const closedSignup = e => { if (!e.student_id) return false; const fs = db.studentById(Number(e.student_id)); return !!fs && fs.role === 'student' && !db.openFile(fs); };
+    const book = leadBook(s).filter(e => !internal(e) && !closedSignup(e));
     const visible = new Set(book.map(e => Number(e.id)));
     const today = DAYS.istDay(now);
     const firstTouch = new Map(), touchedToday = new Set(), convertedAt = new Map();

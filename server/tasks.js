@@ -474,6 +474,9 @@ function syncTasks(db, student, now) {
   const st = typeof student === 'object' ? student : db.studentById(Number(student));
   if (!st) return [];
   const sid = Number(st.id);
+  /* Patch 363: a closed file gets no new tasks and keeps its old ones as
+     they are, for a reopening. */
+  if (db.openFile && !db.openFile(db.studentById(sid) || st)) return db.tasksFor(sid);
 
   const stages = ALERTS.stagesFor(db, st);
   const bought = servicesBought(db, st);
@@ -669,6 +672,8 @@ function syncTasks(db, student, now) {
 function syncAll(db, now) {
   let n = 0;
   (db.allStudents() || []).forEach(st => {
+    /* Patch 363: a closed file gets no new tasks; its old ones wait, untouched, for a reopening. */
+    if (db.openFile && !db.openFile(st)) return;
     try { syncTasks(db, st, now); n += 1; } catch (e) { /* one bad file is not the sweep */ }
   });
   return n;
@@ -1259,6 +1264,8 @@ function funnel(db, now, only) {
   const counts = new Map(PHASES.map(p => [p.key, { ...p, students: 0, late: 0, waiting: 0 }]));
   (db.allStudents() || []).forEach(st => {
     if (only && !only.has(Number(st.id))) return;
+    /* Patch 363: the funnel is open files. */
+    if (db.openFile && !db.openFile(st)) return;
     /* Somebody who signed up and bought nothing has no journey to be at a
        point in. Counting them inflated Enrolled with people the office has
        no work for, which is the column most likely to be acted on. */

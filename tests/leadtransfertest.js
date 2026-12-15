@@ -240,11 +240,11 @@ const istDay = (n) => new Date(Date.now() + IST + (n || 0) * 864e5).toISOString(
     r = await req('A', 'PUT', '/api/staff/leads/owner', { ids: [L.L2], owner: id('A') });
     check('LT-13: bulk with only other people’s leads → 403', r.status === 403);
     al = (await req('C', 'GET', '/api/staff/alerts')).body;
-    check('review: leads given together are one line in the bell ("… gave you … and 1 more")', /QA Counsellor A gave you QA Lead (One|Three) and 1 more/.test(JSON.stringify(al)), JSON.stringify(al).slice(0, 300));
-    /* a lead moved on before its new owner opened it leaves no "gave you" behind */
+    check('4: the bulk gives C ONE notification, "QA Counsellor A gave you 2 leads"', (al.alerts || []).filter(a => /QA Counsellor A gave you/.test(a.title)).length === 1 && /QA Counsellor A gave you 2 leads/.test(JSON.stringify(al)), JSON.stringify(al).slice(0, 300));
+    /* a lead moved on before its new owner opened it no longer counts */
     await req('ad', 'PUT', '/api/staff/lead/' + L.L3 + '/owner', { owner: id('B') });
     al = (await req('C', 'GET', '/api/staff/alerts')).body;
-    check('review: once the admin moves L-3 on, C’s bell no longer counts it', !/and 1 more/.test(JSON.stringify(al)), JSON.stringify(al).slice(0, 300));
+    check('review: once the admin moves L-3 on, C’s notification names the one lead left', /QA Counsellor A gave you QA Lead One/.test(JSON.stringify(al)) && !/gave you 2 leads/.test(JSON.stringify(al)), JSON.stringify(al).slice(0, 300));
     /* bulk from a stale screen: a lead changed since is skipped, not overwritten */
     {
       const before = (await leadAs('ad', 'L7')).lead.v;
@@ -319,6 +319,53 @@ const istDay = (n) => new Date(Date.now() + IST + (n || 0) * 864e5).toISOString(
     check('LT-17: comments work as before', r.status === 200);
     bk = (await req('C', 'GET', '/api/staff/leadbook?owner=none')).body;
     check('LT-17: the Unassigned filter works', bk.leads.every(l => !l.ownerId));
+
+    /* LT-18: the admin moves 5 of B's leads to C — one notification */
+    {
+      const d = D();
+      const ins = d.prepare(`INSERT INTO enquiries (name, phone, email, destination, consent, source_page, referrer, created_at, note, source, status, owner_id, next_at, next_what, updated_at)
+        VALUES (?, ?, ?, '', 'yes', '', '', ?, 'Masters', 'website', 'contacted', ?, ?, 'Call back', ?)`);
+      const at = new Date().toISOString();
+      for (let i = 1; i <= 5; i++) ins.run('QA Bulk ' + i, '+91700020000' + i, 'bulk' + i + S + '@example.com', at, id('B'), istDay(0), at);
+      L.bulk = d.prepare("SELECT id FROM enquiries WHERE name LIKE 'QA Bulk %' ORDER BY id").all().map(x => Number(x.id));
+      d.close();
+    }
+    const dueB0 = (await req('B', 'GET', '/api/staff/leadbook/phone')).body.due.length;
+    const al0 = (await req('C', 'GET', '/api/staff/alerts')).body;
+    const gave0 = (al0.alerts || []).filter(a => /gave you/.test(a.title)).length;
+    await pad.goto(BASE + '/leads');
+    await until(() => pad.$('#lbRows tr[data-row="' + L.bulk[4] + '"]'), 15000);
+    for (const lid of L.bulk) await pad.check('#lbRows tr[data-row="' + lid + '"] [data-pick]');
+    await pad.click('#lbSelOwner');
+    await until(() => pad.$('.lbpop [data-bown="' + id('C') + '"]'));
+    await pad.click('.lbpop [data-bown="' + id('C') + '"]');
+    await until(() => pad.$('.lbxfer'));
+    await pad.click('.lbxfer [type=submit]');
+    await until(async () => /5 transferred to QA Counsellor C/.test(await text(pad, '#lbToast')), 8000);
+    const owners = await Promise.all(L.bulk.map(async lid => (await req('ad', 'GET', '/api/staff/lead/' + lid + '/history?peek=1')).body.lead.ownerId));
+    const dueB1 = (await req('B', 'GET', '/api/staff/leadbook/phone')).body.due.length;
+    check('LT-18: all 5 move to C; B’s Follow-ups due drop by 5', owners.every(o => o === id('C')) && dueB0 - dueB1 === 5, owners.join(',') + ' ' + dueB0 + '→' + dueB1);
+    al = (await req('C', 'GET', '/api/staff/alerts')).body;
+    const flat = (al.alerts || []).filter(a => /gave you/.test(a.title));
+    const bulkA = flat.find(a => /^Glovels Admin gave you 5 leads$/.test(a.title));
+    check('LT-18: C gets exactly ONE new notification, "<admin> gave you 5 leads"', flat.length === gave0 + 1 && !!bulkA, JSON.stringify(flat.map(a => a.title)));
+    /* it opens Leads filtered to those 5 */
+    const pcl = await pageFor('C');
+    await pcl.goto(BASE + (bulkA ? bulkA.subject.href : '/leads'));
+    await until(async () => (await pcl.$$('#lbRows tr[data-row]')).length === 5, 12000);
+    const shownIds = await pcl.$$eval('#lbRows tr[data-row]', xs => xs.map(x => Number(x.dataset.row)).sort((a, b) => a - b));
+    check('LT-18: it opens Leads showing those 5 leads ("Showing the 5 leads given to you")', JSON.stringify(shownIds) === JSON.stringify(L.bulk.slice().sort((a, b) => a - b)) && /Showing the 5 leads given to you/.test(await text(pcl, '#lbShow')), JSON.stringify(shownIds));
+    al = (await req('C', 'GET', '/api/staff/alerts')).body;
+    check('LT-18: once opened, the notification is gone', !JSON.stringify(al).includes('gave you 5 leads'));
+    await pcl.click('#lbShow [data-clearall]');
+    await until(async () => (await pcl.$$('#lbRows tr[data-row]')).length > 5, 8000);
+    check('LT-18: "Show all leads" goes back to the whole book', (await pcl.$$('#lbRows tr[data-row]')).length > 5 && !/ids=/.test(pcl.url()));
+    await pcl.context().close();
+    /* LT-19: a single transfer names the lead */
+    await setOwner('L6', 'A');
+    r = await req('A', 'PUT', '/api/staff/lead/' + L.L6 + '/owner', { owner: id('C'), v: (await leadAs('A', 'L6')).lead.v });
+    al = (await req('C', 'GET', '/api/staff/alerts')).body;
+    check('LT-19: a single transfer gives C one notification naming the lead, "QA Counsellor A gave you QA Lead Six"', r.status === 200 && (al.alerts || []).filter(a => a.title === 'QA Counsellor A gave you QA Lead Six').length === 1, JSON.stringify(al).slice(0, 300));
 
     /* ---------------------------------------------------- on a phone */
     for (const [dn, dev] of [['Galaxy S8', devices['Galaxy S8']], ['iPhone 13', devices['iPhone 13']]]) {

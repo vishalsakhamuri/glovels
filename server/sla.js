@@ -75,6 +75,8 @@ function plan(db, now) {
     if (over == null || over <= 0) return;
     const st = students.get(Number(row.student_id));
     if (!st) return;
+    /* Patch 363: nobody is chased about a closed file. */
+    if (db.openFile && !db.openFile(st)) return;
     late.push({
       id: row.id, over,
       owner: TASKS.ownerOf(db, row),

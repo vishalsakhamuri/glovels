@@ -985,8 +985,8 @@ select.assign.none:hover{border-color:#a5342b}
 <!-- Patch 345: loaded before the page's own script, so the Stage and Status
      controls are always there when the list first draws (on a slow line the
      end-of-page script arrived after the list, and the cells stayed plain). -->
-<script src="/staff-stage7.js?v=347"></script>
-<script src="/staff-file.js?v=356"></script>
+<script src="/staff-stage7.js?v=363"></script>
+<script src="/staff-file.js?v=363"></script>
 <script src="/staff-letters.js?v=356"></script>
 </head>
 <body>
@@ -1177,6 +1177,8 @@ select.assign.none:hover{border-color:#a5342b}
         </div>
         <div id="caseList" style="max-height:min(620px,66vh);overflow-y:auto"></div>
         <div id="casePager"></div>
+        <!-- Patch 363: closed files stay out of the list unless asked for. -->
+        <div id="caseClosed" style="padding:8px 14px 12px;border-top:1px solid var(--line)" hidden></div>
       </div>
 
       <!-- Money, in the office's hand (F2, 8 Oct). The same sheet the
@@ -2034,7 +2036,8 @@ function row(s) {
     : 'No messages yet';
   /* Patch 347: the open student's row says where they are — "Documents to
      check · Stage 2" — from the same stage row the file shows. */
-  const where = s.id === openId && window.GlvFile ? GlvFile.rowLine(s) : '';
+  const closed = isClosed(s);
+  const where = closed ? closedLine(s) : s.id === openId && window.GlvFile ? GlvFile.rowLine(s) : '';
   return '<button type="button" data-open="' + s.id + '" title="' + esc(s.name) + '"' + (s.id === openId ? ' aria-current="true"' : '') + ' style="' +
     'display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;' +
     'border:0;border-bottom:1px solid var(--line);background:' +
@@ -2043,7 +2046,8 @@ function row(s) {
       'color:#fff;font:700 12px/1 var(--sans);background:linear-gradient(160deg,var(--navy-600),var(--navy-800))">' +
       esc(initials) + '</span>' +
     '<span style="flex:1;min-width:0">' +
-      '<b style="display:block;font:600 13.4px/1.3 var(--sans);color:var(--navy-900)">' + esc(s.name) + '</b>' +
+      '<b style="display:block;font:600 13.4px/1.3 var(--sans);color:var(--navy-900)">' + esc(s.name) +
+        (closed ? ' <span class="cv-closed" style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:#eef0f3;color:#5b6675;font:700 10.5px/1.6 var(--sans);vertical-align:1px">' + esc(closedWord(s)) + '</span>' : '') + '</b>' +
       '<span style="display:block;font:400 12px/1.45 var(--sans);color:var(--muted);' +
         'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(preview) + '</span>' +
       /* F4 (8 Oct): the MAIN package, with the add-ons counted — never the
@@ -2082,13 +2086,33 @@ const SORTS = {
 };
 const waiting = s => (s.lastMessage && s.lastMessage.who === 'me') ? 1 : 0;
 
+/* Patch 363 (owner, 15 Dec): "My students" is the open files. A closed one
+   (completed or left) shows when it holds a message newer than its closing,
+   in a search, or with "Show closed" on — tagged, never with a stage. */
+const isClosed = s => s.open === false || (s.open == null && (s.status || 'active') !== 'active');
+const closedKey = () => 'glv.conv.showClosed.' + (ME_ID || ME_NAME || 'me');
+let SHOW_CLOSED = false;
+function closedWord(s) { return s.status === 'left' ? 'Left' : s.status === 'completed' ? 'Completed' : 'Closed'; }
+function closedLine(s) {
+  const d = s.closedAt ? new Date(s.closedAt) : null;
+  return closedWord(s) + (d && !isNaN(d) ? ' · ' + d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] : '');
+}
 function paintCase() {
   const q = filter.toLowerCase();
-  const list = STUDENTS.filter(s =>
-    !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q))
+  const shown = s => !isClosed(s) || q || SHOW_CLOSED || s.wakes;
+  const list = STUDENTS.filter(s => shown(s) &&
+    (!q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)))
     .sort(SORTS[sortBy] || SORTS.latest);
-  $('#caseCount').textContent = STUDENTS.length +
-    (STUDENTS.reduce((a, s) => a + s.unread, 0) ? ' · ' + STUDENTS.reduce((a, s) => a + s.unread, 0) + ' unread' : '');
+  const open = STUDENTS.filter(s => !isClosed(s));
+  const unreadOpen = open.reduce((a, s) => a + s.unread, 0);
+  $('#caseCount').textContent = open.length + (unreadOpen ? ' · ' + unreadOpen + ' unread' : '');
+  const nClosed = STUDENTS.length - open.length;
+  const foot = $('#caseClosed');
+  if (foot) {
+    foot.hidden = !nClosed;
+    foot.innerHTML = nClosed ? '<button type="button" id="caseClosedBtn" class="lnk" style="background:none;border:0;padding:0;cursor:pointer;font:600 12.4px/1.4 var(--sans);color:var(--blue-deep);text-decoration:underline">'
+      + (SHOW_CLOSED ? 'Hide closed' : 'Show closed (' + nClosed + ')') + '</button>' : '';
+  }
   /* The roster scrolls in its own pane, so a long one was never the wall of
      page the office screens were — but it still built a button for every
      student on every repaint, and a repaint happens on each arriving message.
@@ -2097,19 +2121,29 @@ function paintCase() {
   $('#caseList').innerHTML = paged('case', list).map(row).join('') ||
     '<p style="padding:20px 16px;margin:0;font-size:12.8px;color:var(--muted);line-height:1.6">' +
     (STUDENTS.length
-      ? 'Nobody matches that search.'
+      ? (q ? 'Nobody matches that search.' : 'No open files. Closed ones are under “Show closed”.')
       : 'No students are assigned to you yet. An admin assigns them from the Organisation screen.') +
     '</p>';
   $('#casePager').innerHTML = pagerHtml('case', list.length, 'students', paintCase);
 }
 
+let ME_ID = null;
 async function loadCase() {
   const r = await api('GET', '/api/staff/students');
   STUDENTS = r.students;
   ME = r.role;
   ME_NAME = String(r.name || r.me || '').trim();
+  ME_ID = r.meId || null;
+  try { SHOW_CLOSED = localStorage.getItem(closedKey()) === '1'; } catch (e) { SHOW_CLOSED = false; }
   paintCase();
 }
+document.addEventListener('click', e => {
+  if (!e.target.closest('#caseClosedBtn')) return;
+  SHOW_CLOSED = !SHOW_CLOSED;
+  try { localStorage.setItem(closedKey(), SHOW_CLOSED ? '1' : '0'); } catch (err) { /* this visit only */ }
+  paintCase();
+  const b = $('#caseClosedBtn'); if (b) b.focus();
+});
 
 /* --------------------------------------------------------------- the record */
 
@@ -3248,8 +3282,11 @@ document.addEventListener('change', async e => {
   const note = to === 'active' ? '' : (prompt('A note, for the record. Optional.') || '');
   sel.disabled = true;
   try {
-    await api('PUT', '/api/staff/student/' + openId + '/status', { status: to, note });
+    const done = await api('PUT', '/api/staff/student/' + openId + '/status', { status: to, note });
     sel.dataset.was = to;
+    /* Patch 363: the list follows at once — a closed file leaves it (unless shown). */
+    const me0 = STUDENTS.find(x => x.id === openId);
+    if (me0) { me0.status = to; me0.open = to === 'active' && !me0.agencyClosed; me0.closedAt = (done && done.closedAt) || ''; me0.wakes = false; paintCase(); }
     toast(to === 'active' ? 'Reopened.' : 'Closed.');
     paintRecord(await api('GET', '/api/staff/student/' + openId));
   } catch (err) { toast('That did not save: ' + err.message); sel.value = was; sel.disabled = false; }
@@ -4268,7 +4305,7 @@ function s7Paint() {
        and could disagree with the stage people set; the card replaces it. */
     const old = document.querySelector('#pane .p-card > .phase'); if (old) old.style.display = 'none';
     card.innerHTML = '<div class="s7c-h"><b>Status in ' + esc(r.stageLabel) + '</b><span class="s7c-of">Stage ' + r.stageIndex + ' of ' + r.of + '</span>'
-      + (r.canEdit ? '' : '<span class="s7c-ro">View only — ' + esc(r.holderName || 'another counsellor') + '’s student</span>') + '</div>'
+      + (r.canEdit ? '' : '<span class="s7c-ro">' + (r.closed ? 'View only — the file is closed' : 'View only — ' + esc(r.holderName || 'another counsellor') + '’s student') + '</span>') + '</div>'
       + '<div class="s7c-b">' + GlvS7.statusCell(s) + '</div>';
   }
   if (act) {
@@ -4709,6 +4746,8 @@ staffBoot(async me => {
       if (s) {
         s.lastMessage = { who: d.msg.who, body: d.msg.t, at: d.msg.at };
         if (d.studentId !== openId && d.msg.who === 'me') s.unread = (s.unread || 0) + 1;
+        /* Patch 363: a closed file's new message brings it back, unread. */
+        if (isClosed(s) && d.msg.who === 'me' && d.studentId !== openId) s.wakes = true;
         paintCase();
       } else {
         loadCase();      // a student who was just assigned to us
@@ -4753,7 +4792,8 @@ staffBoot(async me => {
       if (/^(letters|docs|unis|money|drafts|profile)$/.test(go)) setTimeout(() => { const g = document.querySelector('[data-sfgo="' + go + '"]'); if (g) g.click(); }, 150);
     }).catch(() => {});
   }
-  else if (STUDENTS.length === 1) open(STUDENTS[0].id);
+  /* Patch 363: one OPEN file opens itself; closed ones do not count. */
+  else if (STUDENTS.filter(s => !isClosed(s)).length === 1) open(STUDENTS.find(s => !isClosed(s)).id);
 });
 
 

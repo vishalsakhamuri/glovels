@@ -76,6 +76,7 @@
     + '.sf-pend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 0;padding:11px 14px;border-radius:14px;border:1px solid #c9d6f2;background:#eef3fd;font:500 13.4px/1.5 var(--sans,inherit)}'
     + '.sf-pend.gold{border-color:#ecd39a;background:#fdf6e4}'
     + '.sf-pend .tag{display:inline-block;padding:3px 9px;border-radius:999px;background:#d7e3fa;color:#143c8a;font:800 11.2px/1.4 var(--sans,inherit)}'
+    + '.sf-pend.sf-closed{border-color:#dde1e7;background:#f4f5f7}.sf-pend.sf-closed .tag{background:#e3e6eb;color:#3d4756}'
     + '.sf-pend.gold .tag{background:#f4dfa6;color:#5c3b00}.sf-pend p{margin:0;flex:1 1 280px;min-width:0}.sf-pend .sf-ph{display:block;margin-top:2px;font:500 12px/1.45 var(--sans,inherit);color:#5d6877}'
     + '.sfd-exc{margin:-6px 0 12px;padding:8px 11px;border-radius:10px;background:#fdf8ea;border:1px solid #ecd9a8;font:600 12.4px/1.5 var(--sans,inherit);color:#5c3b00;overflow-wrap:anywhere}'
     /* journey */
@@ -653,7 +654,7 @@
       + (ed ? '<button type="button" class="sf-dd" data-s7status="' + esc(id) + '" aria-haspopup="menu" aria-labelledby="sfSsL sfSsB" id="sfSsB">' + stInner + '</button>'
         : '<span class="sf-dd ro" id="sfSsB">' + stInner + '</span>') + '</div>'
       + '</div>' + sourceLine(r7)
-      + (ed ? '' : '<span class="sf-ro">View only — ' + esc(r7.holderName || 'another counsellor') + '’s student</span>');
+      + (ed ? '' : '<span class="sf-ro">' + (r7.closed ? 'View only — the file is closed' : 'View only — ' + esc(r7.holderName || 'another counsellor') + '’s student') + '</span>');
   }
   var namesSaid = function (list) { return list.map(function (d) { return d.name; }).join(', '); };
   function pendingOf() {
@@ -729,8 +730,24 @@
     var x = R && R.docException && R.docException.profile; if (!x) return '';
     return 'Documents moved forward by exceptional approval \u2014 ' + (x.by || 'Staff') + (x.at ? ', ' + day(String(x.at).slice(0, 10)) : '') + ': \u201c' + (x.note || '') + '\u201d';
   }
+  /* Patch 363: a closed file — "File closed · Left on 7 Dec". Nothing is
+     pending from anybody and nothing is chased; reopening (File open) brings
+     the pending line back. */
+  function closedOf() {
+    var s = R && R.student; if (!s || s.open !== false) return null;
+    var w = s.status === 'left' ? 'Left' : s.status === 'completed' ? 'Completed' : 'Closed by the agency';
+    var dt = s.closedAt ? new Date(s.closedAt) : null;
+    var d = dt && !isNaN(dt) ? dt.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][dt.getMonth()] : '';
+    return { w: w, d: d };
+  }
   function paintPend() {
     var el = document.getElementById('sfPend'); if (!el) return;
+    var cl = closedOf();
+    if (cl) {
+      el.innerHTML = '<div class="sf-pend sf-closed" role="status"><span class="tag">File closed · ' + esc(cl.w) + (cl.d ? ' on ' + esc(cl.d) : '') + '</span>'
+        + '<p>Nothing is chased on a closed file. Comments and Conversation still work; setting it back to \u201cFile open\u201d brings everything back.</p></div>';
+      return;
+    }
     var p = pendingOf();
     if (!p) { el.innerHTML = ''; return; }
     var gold = p.who === 'counsellor';
@@ -782,7 +799,8 @@
         (S.visa && S.visa.big && /^(Granted|Refused|More)/.test(S.visa.big)) ? S.visa.small : 'visa documents verified' + (at >= 7 ? '' : ' · not started'), 'docs', [M.visaOk, M.visaOf]],
     ];
     el.innerHTML = C.map(function (c) {
-      var now = c[3].indexOf(at) >= 0, lab = now ? 'Now' : c[3][c[3].length - 1] < at ? 'Earlier' : 'Later';
+      /* Patch 363: a closed file has no "Now" — nothing on it is being worked. */
+      var now = !closedOf() && c[3].indexOf(at) >= 0, lab = now ? 'Now' : c[3][c[3].length - 1] < at ? 'Earlier' : 'Later';
       return '<button type="button" role="listitem" class="sf-card' + (now ? ' now' : '') + (c[8] ? ' done' : '') + '" data-sfa="jr" data-go="' + c[6] + '" data-card="' + c[0] + '" aria-label="' + esc(c[1] + ': ' + c[4] + '. ' + c[5] + '. ' + lab) + '">'
         + '<span class="w"><span class="jic">' + c[2] + '</span><span class="t">' + esc(c[1]) + '</span><span class="l">' + lab + '</span></span>'
         + '<span class="nr"><span class="v' + (c[8] ? ' ok' : '') + '">' + esc(c[4]) + '</span>' + (c[7] ? ring(c[7][0], c[7][1]) : '') + '</span>'
@@ -1443,6 +1461,7 @@
     record: function () { return R; },
     rowLine: function (s) {
       if (!R || !R.stage7 || !s || String(s.id) !== String(ST.sid)) return '';
+      if (closedOf()) return '';
       var r7 = R.stage7;
       return (r7.onHold ? 'On hold' : r7.status.label) + ' · Stage ' + r7.stageIndex;
     },

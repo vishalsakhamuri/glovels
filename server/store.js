@@ -3776,6 +3776,14 @@ function open(dir) {
     setPartnerClosed(studentId, closed) {
       db.run('UPDATE students SET partner_closed = ? WHERE id = ?',
         Number(closed) ? 1 : 0, Number(studentId));
+      /* Patch 363: the agency's closing has a date too (Conversations wakes
+         a closed file only for messages after it). Only for a file the
+         office itself has not closed, whose own date it keeps. */
+      const st = db.one('SELECT * FROM students WHERE id = ?', Number(studentId));
+      if (st && String(st.status || 'active') === 'active') {
+        if (Number(closed) && !st.closed_at) db.run('UPDATE students SET closed_at = ? WHERE id = ?', new Date().toISOString(), Number(studentId));
+        if (!Number(closed)) db.run("UPDATE students SET closed_at = '' WHERE id = ?", Number(studentId));
+      }
     },
 
     /* Only ever reached after the route has checked there is no counsellor and
@@ -4220,8 +4228,18 @@ function open(dir) {
       db.all('SELECT * FROM lead_notes WHERE lead_id = ?', Number(leadId)).forEach(n => {
         let m = [], seen = [];
         try { m = JSON.parse(n.mentions || '[]').map(Number); seen = JSON.parse(n.seen_by || '[]').map(Number); } catch (e) { return; }
+        /* A bulk transfer's note is seen from Leads (lbSeeNote), not by opening one of its leads. */
+        if (/^bulk:/.test(String(n.outcome || ''))) return;
         if (m.includes(me) && !seen.includes(me)) { seen.push(me); db.run('UPDATE lead_notes SET seen_by = ? WHERE id = ?', JSON.stringify(seen), Number(n.id)); }
       });
+    },
+    /* Patch 363: one note seen (a bulk transfer's, opened from the bell). */
+    lbSeeNote(noteId, staffId) {
+      const me = Number(staffId), n = db.one('SELECT * FROM lead_notes WHERE id = ?', Number(noteId));
+      if (!n) return;
+      let m = [], seen = [];
+      try { m = JSON.parse(n.mentions || '[]').map(Number); seen = JSON.parse(n.seen_by || '[]').map(Number); } catch (e) { return; }
+      if (m.includes(me) && !seen.includes(me)) { seen.push(me); db.run('UPDATE lead_notes SET seen_by = ? WHERE id = ?', JSON.stringify(seen), Number(n.id)); }
     },
     lbUnseenMentions(staffId) {
       const me = Number(staffId);
