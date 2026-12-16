@@ -129,6 +129,93 @@ const amt = (v, what) => {
 /* a date the caller typed: the day itself, or a refusal — never silently today */
 const dayOr = (v, what, fallback) => { if (v == null || v === '') return fallback; if (!isDay(v)) throw bad(422, what + ' is not a date. Use the calendar, or YYYY-MM-DD.'); return String(v); };
 
+/* ====================================================================
+ * Patch 365: A TAX INVOICE, AS THE OFFICE ISSUES THEM (owner, 16 Dec:
+ * "we need proper invoicing system … Zoho invoice sample we are currently
+ * using, we need same").
+ *
+ * What the office's own invoice has and this one did not: a line is a
+ * description with its HSN/SAC, a quantity and a rate; the GST is ADDED to
+ * the lines (the older way — GST inside the amount typed — is kept, and
+ * every invoice raised before this stays exactly as it was); the place of
+ * supply decides IGST or CGST + SGST; the total can be rounded to the whole
+ * rupee; the total is written in words.
+ * ==================================================================== */
+const IN_STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan',
+  '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam',
+  '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu', '27': 'Maharashtra',
+  '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh',
+  '38': 'Ladakh', '97': 'Other Territory' };
+/* A place of supply: a state by its GST code, or OUT for a customer outside India. */
+const cleanPlace = v => { const x = String(v == null ? '' : v).trim().toUpperCase(); return x === 'OUT' || IN_STATES[x] ? x : ''; };
+const placeName = code => (code === 'OUT' ? 'Outside India' : IN_STATES[code] ? IN_STATES[code] + ' (' + code + ')' : '');
+const stateOfGstin = v => { const x = String(v || '').toUpperCase().replace(/\s+/g, ''); return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(x) && IN_STATES[x.slice(0, 2)] ? x.slice(0, 2) : ''; };
+/* The lines of an invoice as typed: each a description, and either a rate
+   with a quantity or a plain amount. Every line typed is on the invoice or
+   the invoice is refused: a line quietly dropped is a total nobody agreed to. */
+const qtyOf = (v, n) => {
+  const x = Number(String(v == null || v === '' ? 1 : v).replace(/,/g, ''));
+  if (!Number.isFinite(x) || !(x > 0) || x > 100000) throw bad(422, 'The quantity on line ' + n + ' has to be a number above zero.');
+  return Math.round(x * 100) / 100;
+};
+const filled = v => v != null && v !== '' && v !== 0;
+const readItems = list => {
+  const typed = (Array.isArray(list) ? list : []).filter(i => i && (str(i.text, 200) || filled(i.amount) || filled(i.rate)));
+  if (typed.length > 30) throw bad(422, 'An invoice takes up to 30 lines; this one has ' + typed.length + '.');
+  return typed.map((i, k) => {
+    const n = k + 1, text = str(i.text, 200);
+    if (!text) throw bad(422, 'Line ' + n + ' has an amount and no description.');
+    const byRate = i.rate != null && i.rate !== '';
+    const o = { text, amount: 0 };
+    if (byRate) { o.qty = qtyOf(i.qty, n); o.rate = amt(i.rate, 'The rate on line ' + n); o.amount = Math.round(o.qty * o.rate); if (!(o.amount > 0)) throw bad(422, 'Line ' + n + ' comes to nothing.'); }
+    else o.amount = amt(i.amount, 'The amount on line ' + n);
+    const sac = String(i.sac == null ? '' : i.sac).replace(/[^0-9A-Za-z]/g, '').slice(0, 10);
+    if (sac) o.sac = sac;
+    return o;
+  });
+};
+/* What the lines come to. 'ex': the lines are before tax and the tax is added
+   (and the total may be rounded to the whole unit); otherwise the tax is
+   inside the lines, as on the rest of the site. */
+const totalsOf = (sum, rate, mode, round) => {
+  if (mode === 'ex') {
+    const tax = rate > 0 ? Math.round(sum * rate / 100) : 0;
+    const roundOff = round ? Math.round((sum + tax) / 100) * 100 - (sum + tax) : 0;
+    return { net: sum, tax, roundOff, gross: sum + tax + roundOff };
+  }
+  const tax = taxIn(sum, rate);
+  return { net: sum - tax, tax, roundOff: 0, gross: sum };
+};
+/* The GST on money received against an invoice: that money's share of the
+   invoice's own GST when the GST was added to the lines (so an invoice paid
+   in full gives exactly the GST printed on it), worked out of the money as
+   before for every other invoice. */
+const taxOfReceipt = (amount, inv) => (inv && inv.tax_mode === 'ex' && Number(inv.gross) > 0
+  ? Math.round(Math.abs(amount) * Number(inv.tax) / (Number(inv.gross) + (Number(inv.adjust) || 0) || Number(inv.gross)))
+  : taxIn(amount, inv ? inv.tax_rate : 0));
+/* A whole amount in words, as it is written under the total of an invoice. */
+const WORDS_1 = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const WORDS_10 = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+const under1000 = n => (n >= 100 ? WORDS_1[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 < 20 ? WORDS_1[n % 100] : WORDS_10[Math.floor((n % 100) / 10)] + (n % 10 ? '-' + WORDS_1[n % 10] : ''));
+const numberWords = (n, indian) => {
+  n = Math.floor(Math.abs(n)); if (!n) return 'Zero';
+  const parts = [];
+  if (indian) {
+    const crore = Math.floor(n / 1e7), lakh = Math.floor(n % 1e7 / 1e5), thousand = Math.floor(n % 1e5 / 1e3), rest = n % 1e3;
+    if (crore) parts.push(numberWords(crore, true) + ' Crore'); if (lakh) parts.push(under1000(lakh) + ' Lakh'); if (thousand) parts.push(under1000(thousand) + ' Thousand'); if (rest) parts.push(under1000(rest));
+  } else {
+    [[1e12, 'Trillion'], [1e9, 'Billion'], [1e6, 'Million'], [1e3, 'Thousand']].forEach(u => { const k = Math.floor(n / u[0]); if (k) { parts.push(under1000(k % 1000 || k) + ' ' + u[1]); n %= u[0]; } });
+    if (n) parts.push(under1000(n));
+  }
+  return parts.join(' ');
+};
+const CUR_WORDS = { INR: ['Indian Rupee', 'Paise'], EUR: ['Euro', 'Cents'], GBP: ['British Pound', 'Pence'], USD: ['US Dollar', 'Cents'], AUD: ['Australian Dollar', 'Cents'], CAD: ['Canadian Dollar', 'Cents'],
+  CHF: ['Swiss Franc', 'Rappen'], SGD: ['Singapore Dollar', 'Cents'], AED: ['UAE Dirham', 'Fils'], NZD: ['New Zealand Dollar', 'Cents'] };
+const amountWords = (cur, minor) => {
+  const w = CUR_WORDS[cur] || [cur, 'Cents'], whole = Math.floor(Math.round(minor) / 100), part = Math.round(minor) % 100;
+  return w[0] + ' ' + numberWords(whole, cur === 'INR') + (part ? ' and ' + numberWords(part, false) + ' ' + w[1] : '') + ' Only';
+};
+
 function open({ db, MONEY, takePayment, log = console, fxRate }) {
   const F = db.fin;
   const co = c => { const x = COMPANIES[String(c || '').toUpperCase()]; if (!x) throw bad(422, 'Choose the company: India or Germany.'); return x; };
@@ -156,6 +243,8 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
         next: Math.max(1, Number(x.next) || 1),
         bank: String(x.bank || '').slice(0, 600),
         /* Patch 323: the line under the logo on the invoice — phone, email, site. */
+        /* Patch 365: the HSN/SAC the office usually puts on a line (998500 on its commission invoices) */
+        sac: String(x.sac || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 10),
         contact: str(x.contact, 160) || (k === 'IN' ? [str(legal.phone, 40) || '+91 78393 99999', str(legal.email, 80) || 'info@glovels.com', 'www.glovels.com'].join('  |  ') : ''),
       };
     });
@@ -216,11 +305,31 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     const next = Number(b.next);
     all[c.code] = { name: str(b.name, 120) || cur.name, address: String(b.address == null ? cur.address : b.address).slice(0, 400),
       taxId: str(b.taxId == null ? cur.taxId : b.taxId, 40), series: str(b.series, 40) || cur.series,
-      next: Number.isInteger(next) && next >= cur.next ? next : cur.next, bank: String(b.bank == null ? cur.bank : b.bank).slice(0, 600),
+      next: Number.isInteger(next) && next >= 1 && next <= 99999999 ? next : cur.next, bank: String(b.bank == null ? cur.bank : b.bank).slice(0, 600),
+      sac: String(b.sac == null ? cur.sac : b.sac).replace(/[^0-9A-Za-z]/g, '').slice(0, 10),
       contact: str(b.contact == null ? cur.contact : b.contact, 160) };
     db.setContent('finance', all, who || 'staff');
     return settings()[c.code];
   };
+
+  /* Patch 365, once (owner, 16 Dec: "INV-91260149 — invoice numbering" and
+     "Add IFSC Code: UTIB0001195"). The office has been issuing its invoices
+     from another tool under INV-9126nnnn and is at 0149; this book carries
+     that series on, and the bank details printed on the invoice gain the IFSC
+     line. Only for the company whose bank details are already typed here
+     with that account — a new or a test database is left alone — and never
+     a second time, so what the office types afterwards stands. */
+  try {
+    const all = db.content('finance') || {}, x = all.IN || {};
+    if (!all.p365 && /924020015637546/.test(String(x.bank || ''))) {
+      const nx = Object.assign({}, x);
+      if (String(x.series || '') !== 'INV-9126') { nx.series = 'INV-9126'; nx.next = 149; } else nx.next = Math.max(149, Number(x.next) || 1);
+      if (!/IFSC/i.test(nx.bank)) nx.bank = String(nx.bank).replace(/\s+$/, '') + '\nIFSC Code: UTIB0001195';
+      if (!nx.sac) nx.sac = '998500';
+      all.IN = nx; all.p365 = true;
+      db.setContent('finance', all, 'Patch 365');
+    }
+  } catch (e) { /* the settings stand as they are */ }
 
   /* ---- which company an order was sold by: rupees → India, anything else → Germany ---- */
   const companyOfOrder = o => (!o.currency || String(o.currency).toUpperCase() === 'INR') ? 'IN' : 'DE';
@@ -620,15 +729,33 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
    */
   ['customer_id INTEGER', 'fx_currency TEXT NOT NULL DEFAULT \'\'', 'fx_rate REAL NOT NULL DEFAULT 0', 'fx_gross INTEGER NOT NULL DEFAULT 0', 'adjust INTEGER NOT NULL DEFAULT 0']
     .forEach(col => { try { F.run('ALTER TABLE fin_invoices ADD COLUMN ' + col); } catch (e) { /* there already */ } });
+  /* Patch 365: how the tax stands on the lines ('ex' = added to them), the
+     rounding of the total, the place of supply, and who cancelled or last
+     changed the invoice and why. */
+  ['tax_mode TEXT NOT NULL DEFAULT \'\'', 'round_off INTEGER NOT NULL DEFAULT 0', 'place TEXT NOT NULL DEFAULT \'\'', 'cancel_note TEXT NOT NULL DEFAULT \'\'', 'cancelled_at TEXT NOT NULL DEFAULT \'\'',
+    'cancelled_by TEXT NOT NULL DEFAULT \'\'', 'updated_at TEXT NOT NULL DEFAULT \'\'', 'updated_by TEXT NOT NULL DEFAULT \'\'']
+    .forEach(col => { try { F.run('ALTER TABLE fin_invoices ADD COLUMN ' + col); } catch (e) { /* there already */ } });
+  try { F.run('ALTER TABLE fin_customers ADD COLUMN place TEXT NOT NULL DEFAULT \'\''); } catch (e) { /* there already */ }
   /* What an invoice is to bring in, in the book's currency: its total, moved by any exchange difference it was closed with. */
   const dueOf = inv => Number(inv.gross) + (Number(inv.adjust) || 0);
-  const fxOf = inv => (inv.fx_currency ? { currency: inv.fx_currency, rate: Number(inv.fx_rate) || 0, gross: Number(inv.fx_gross) || 0,
-    tax: taxIn(Number(inv.fx_gross) || 0, inv.tax_rate), net: (Number(inv.fx_gross) || 0) - taxIn(Number(inv.fx_gross) || 0, inv.tax_rate) } : null);
+  const fxOf = inv => {
+    if (!inv.fx_currency) return null;
+    const g = Number(inv.fx_gross) || 0;
+    if (inv.tax_mode === 'ex') {
+      /* the lines carry what was typed in the foreign currency, before tax */
+      let items = []; try { items = JSON.parse(inv.lines || '[]'); } catch (e) { items = []; }
+      const net = items.reduce((a, i) => a + (Number(i.fx) || 0), 0), tax = inv.tax_rate > 0 ? Math.round(net * inv.tax_rate / 100) : 0;
+      return { currency: inv.fx_currency, rate: Number(inv.fx_rate) || 0, gross: g, tax, net, roundOff: g - net - tax };
+    }
+    return { currency: inv.fx_currency, rate: Number(inv.fx_rate) || 0, gross: g, tax: taxIn(g, inv.tax_rate), net: g - taxIn(g, inv.tax_rate), roundOff: 0 };
+  };
   const invShape = inv => {
     const paid = paidOnInvoice(inv);
     let items = []; try { items = JSON.parse(inv.lines || '[]'); } catch (e) { items = []; }
     return { id: inv.id, number: inv.number, kind: inv.kind, party: inv.party, email: inv.email, address: inv.address, taxId: inv.tax_id, studentId: inv.student_id, orderRef: inv.order_ref,
       date: inv.issue_date, due: inv.due_date, currency: inv.currency, items, net: inv.net, tax: inv.tax, gross: inv.gross, taxRate: inv.tax_rate, note: inv.note,
+      taxMode: inv.tax_mode === 'ex' ? 'ex' : 'in', roundOff: Number(inv.round_off) || 0, place: inv.place || '', placeName: placeName(inv.place || ''), customerId: inv.customer_id || null,
+      cancelNote: inv.cancel_note || '', cancelledAt: inv.cancelled_at || '', cancelledBy: inv.cancelled_by || '', updatedAt: inv.updated_at || '', updatedBy: inv.updated_by || '',
       cash: inv.order_ref ? 0 : Number((F.one('SELECT COALESCE(SUM(amount), 0) AS s FROM fin_links WHERE kind = \'cash\' AND invoice_id = ?', inv.id) || {}).s) || 0,
       fx: fxOf(inv), adjust: Number(inv.adjust) || 0,
       /* the rate the money actually came at, once it has: received ÷ invoiced */
@@ -659,7 +786,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
      later never rewrites an invoice already sent. */
   const CUSTOMER_KINDS = ['university', 'company', 'person'];
   const custShape = r => ({ id: r.id, name: r.name, kind: r.kind, contact: r.contact, email: r.email, phone: r.phone, address: r.address, country: r.country,
-    taxId: r.tax_id, currency: r.currency, note: r.note,
+    taxId: r.tax_id, currency: r.currency, note: r.note, place: r.place || '',
     invoices: Number((F.one('SELECT COUNT(*) AS n FROM fin_invoices WHERE customer_id = ?', r.id) || {}).n) || 0 });
   const customers = company => F.all('SELECT * FROM fin_customers WHERE company = ? ORDER BY name COLLATE NOCASE', co(company).code).map(custShape);
   function saveCustomer(company, id, b, who) {
@@ -676,9 +803,12 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     if (cur && !FX_CURRENCIES.includes(cur)) throw bad(422, 'Invoices can be raised in ' + FX_CURRENCIES.join(', ') + '.');
     const v = [name, CUSTOMER_KINDS.includes(b.kind) ? b.kind : 'company', str(b.contact, 120), email, str(b.phone, 40), String(b.address || '').trim().slice(0, 400),
       str(b.country, 60), str(b.taxId, 40).toUpperCase(), cur === c.currency ? '' : cur, String(b.note || '').trim().slice(0, 400)];
+    /* the state the customer is in: as chosen, or read off their GSTIN */
+    const custPlace = c.code === 'IN' ? (cleanPlace(b.place) || stateOfGstin(b.taxId) || (b.place == null && had ? had.place || '' : '')) : '';
     let rowId;
     if (had) { F.run('UPDATE fin_customers SET name = ?, kind = ?, contact = ?, email = ?, phone = ?, address = ?, country = ?, tax_id = ?, currency = ?, note = ?, updated_at = ? WHERE id = ?', ...v, iso(), had.id); rowId = had.id; }
     else rowId = Number(F.run('INSERT INTO fin_customers (company, name, kind, contact, email, phone, address, country, tax_id, currency, note, by_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', c.code, ...v, str(who, 80), iso()).lastInsertRowid);
+    F.run('UPDATE fin_customers SET place = ? WHERE id = ?', custPlace, rowId);
     try { db.log(who, had ? 'changed a customer' : 'added a customer', c.label + ' \u2014 ' + name); } catch (e) { /* saved */ }
     return custShape(F.one('SELECT * FROM fin_customers WHERE id = ?', rowId));
   }
@@ -692,20 +822,48 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     return { removed: true };
   }
 
+  /* Patch 365: the money side of an invoice from what was typed — the lines
+     in the currency they were typed in, the tax, the rounding, and their
+     value in the book's currency. One place for raising and for changing. */
+  const moneyOf = (c, o) => {
+    let items = o.items, fxCur = '', fxRateUsed = 0, fxGross = 0, T;
+    const mode = o.mode === 'ex' ? 'ex' : 'in', round = mode === 'ex' && !!o.round;
+    const wantCur = String(o.currency || '').toUpperCase().trim();
+    const sum = items.reduce((a, i) => a + i.amount, 0);
+    if (wantCur && wantCur !== c.currency) {
+      if (o.orderRef) throw bad(422, 'An order\u2019s invoice is in the order\u2019s own currency.');
+      if (!FX_CURRENCIES.includes(wantCur)) throw bad(422, 'Invoices can be raised in ' + c.currency + ', ' + FX_CURRENCIES.filter(x => x !== c.currency).join(', ') + '.');
+      let r = Number(o.fxRate);
+      if (!(r > 0)) { try { r = Number(typeof fxRate === 'function' ? fxRate(wantCur, c.currency) : 0); } catch (e) { r = 0; } }
+      if (!(r > 0) || r > 100000) throw bad(422, 'Give the rate: how many ' + c.currency + ' one ' + wantCur + ' is worth today.');
+      fxCur = wantCur; fxRateUsed = Math.round(r * 10000) / 10000;
+      const fxT = totalsOf(sum, o.rate, mode, round);
+      fxGross = fxT.gross;
+      items = items.map(i => Object.assign({}, i, { amount: Math.round(i.amount * fxRateUsed), fx: i.amount }, i.rate != null ? { rate: Math.round(i.rate * fxRateUsed), fxUnit: i.rate } : {}));
+      T = totalsOf(items.reduce((a, i) => a + i.amount, 0), o.rate, mode, false);
+      if (fxT.roundOff) { T.roundOff = Math.round(fxT.roundOff * fxRateUsed); T.gross += T.roundOff; }
+    } else T = totalsOf(sum, o.rate, mode, round);
+    if (T.gross > MAX_AMOUNT) throw bad(422, 'The total is too large to be right.');
+    if (!(T.gross > 0)) throw bad(422, 'The invoice comes to nothing.');
+    return { items, fxCur, fxRateUsed, fxGross, T, mode };
+  };
+  const truthy = v => v === true || v === 1 || v === '1' || v === 'true' || v === 'on';
+  const placeFor = (c, b, taxId, fallback) => (c.code !== 'IN' ? '' : b.place != null && b.place !== '' ? cleanPlace(b.place) : (fallback || stateOfGstin(taxId) || ''));
+
   function createInvoice(company, b, who) {
     const c = co(company);
     const kind = ['student', 'partner', 'manual'].includes(b.kind) ? b.kind : 'manual';
     let party = str(b.party, 160), email = str(b.email, 160), address = String(b.address || '').slice(0, 400), taxId = str(b.taxId, 40);
     /* Patch 322: raised to a saved customer — whatever was not typed on the
        invoice is taken from their record, the currency included. */
-    let customerId = null;
+    let customerId = null, custPlace = '';
     if (b.customerId != null && b.customerId !== '') {
       const cu = F.one('SELECT * FROM fin_customers WHERE id = ? AND company = ?', Number(b.customerId), c.code);
       if (!cu) throw bad(404, 'That customer is not in the list any more.');
-      customerId = cu.id; party = party || cu.name; email = email || cu.email; address = address || cu.address; taxId = taxId || cu.tax_id;
+      customerId = cu.id; party = party || cu.name; email = email || cu.email; address = address || cu.address; taxId = taxId || cu.tax_id; custPlace = cu.place || '';
       if ((b.currency == null || b.currency === '') && cu.currency) b = Object.assign({}, b, { currency: cu.currency });
     }
-    let items, rate, studentId = null, orderRef = '';
+    let items, rate, studentId = null, orderRef = '', mode = b.taxMode === 'ex' ? 'ex' : 'in';
     if (kind === 'student' && b.orderRef) {
       const o = db.orderByReference(String(b.orderRef));
       if (!o) throw bad(404, 'No such order.');
@@ -713,7 +871,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
       if (!MONEY.EARNED.has(o.status)) throw bad(409, 'Order ' + o.reference + ' is not an open order.');
       orderRef = o.reference; studentId = o.student_id || null;
       party = party || str(o.name, 160); email = email || str(o.email, 160);
-      rate = rateOfOrder(o);
+      rate = rateOfOrder(o); mode = 'in';   // an order's price has its tax inside it
       /* Part of the order, or all that is left of it: the invoices of one
          order never add up to more than the order. */
       const total = Math.round(Number(o.gross_paise || 0) * unitOf(o));
@@ -724,6 +882,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
       if (amount > room) throw bad(422, 'Only ' + fmt(c, room) + ' of order ' + o.reference + ' is not yet invoiced.');
       const nth = invoicesOfOrder(o.reference).length + 1;
       items = [{ text: str(b.text, 200) || ((str(o.package, 160) || 'Services') + (amount < total ? ' \u2014 part ' + nth : '')), amount }];
+      const sac0 = String(b.sac == null ? '' : b.sac).replace(/[^0-9A-Za-z]/g, '').slice(0, 10); if (sac0) items[0].sac = sac0;
     } else if (kind === 'student') {
       /* Owner, 26 Nov: "there is no option to create invoice" — only a
          student with an order on the site could be invoiced, and most
@@ -734,88 +893,108 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
       studentId = st.id; party = party || str(st.name, 160); email = email || str(st.email, 160);
       rate = b.taxRate == null || b.taxRate === '' ? c.rates[0] : Number(b.taxRate);
       if (!c.rates.includes(rate)) throw bad(422, c.tax + ' is ' + c.rates.join('% or ') + '% here.');
-      const amount = amt(b.amount);
-      items = [{ text: str(b.text, 200) || 'Education consulting services', amount }];
+      /* one amount, as from the student's file; or lines, as from the invoice form */
+      items = Array.isArray(b.items) && b.items.length ? readItems(b.items) : [{ text: str(b.text, 200) || 'Education consulting services', amount: amt(b.amount) }];
+      if (!items.length) throw bad(422, 'At least one line: what it is for, and the amount.');
     } else {
       rate = b.taxRate == null || b.taxRate === '' ? 0 : Number(b.taxRate);
       if (!c.rates.includes(rate)) throw bad(422, c.tax + ' is ' + c.rates.join('% or ') + '% here.');
-      /* every line typed is on the invoice or the invoice is refused: a line
-         quietly dropped is a total nobody agreed to */
-      const typed = (Array.isArray(b.items) ? b.items : []).filter(i => i && (str(i.text, 200) || (i.amount != null && i.amount !== '' && i.amount !== 0)));
-      if (typed.length > 30) throw bad(422, 'An invoice takes up to 30 lines; this one has ' + typed.length + '.');
-      items = typed.map((i, n) => { if (!str(i.text, 200)) throw bad(422, 'Line ' + (n + 1) + ' has an amount and no description.'); return { text: str(i.text, 200), amount: amt(i.amount, 'The amount on line ' + (n + 1)) }; });
+      items = readItems(b.items);
       if (!items.length) throw bad(422, 'At least one line: what it is for, and the amount.');
       if (!party) throw bad(422, 'Who is the invoice to?');
     }
     /* Patch 321: in another currency. The amounts typed are in that currency;
        each line is valued in the book's currency at the rate given (or the
        site's rate for the day), so the lines add up to the total in both. */
-    let fxCur = '', fxRateUsed = 0, fxGross = 0;
-    const wantCur = String(b.currency || '').toUpperCase().trim();
-    if (wantCur && wantCur !== c.currency) {
-      if (orderRef) throw bad(422, 'An order\u2019s invoice is in the order\u2019s own currency.');
-      if (!FX_CURRENCIES.includes(wantCur)) throw bad(422, 'Invoices can be raised in ' + c.currency + ', ' + FX_CURRENCIES.filter(x => x !== c.currency).join(', ') + '.');
-      let r = Number(b.fxRate);
-      if (!(r > 0)) { try { r = Number(typeof fxRate === 'function' ? fxRate(wantCur, c.currency) : 0); } catch (e) { r = 0; } }
-      if (!(r > 0) || r > 100000) throw bad(422, 'Give the rate: how many ' + c.currency + ' one ' + wantCur + ' is worth today.');
-      fxCur = wantCur; fxRateUsed = Math.round(r * 10000) / 10000;
-      items = items.map(i => ({ text: i.text, amount: Math.round(i.amount * fxRateUsed), fx: i.amount }));
-      fxGross = items.reduce((a, i) => a + i.fx, 0);
-    }
-    const gross = items.reduce((a, i) => a + i.amount, 0);
-    const tax = taxIn(gross, rate);
+    const M = moneyOf(c, { items, rate, mode, round: truthy(b.round), currency: b.currency, fxRate: b.fxRate, orderRef });
     const date = dayOr(b.date, 'The invoice date', today());
     if (date > today()) throw bad(422, 'The invoice date cannot be in the future.');
     const due = dayOr(b.due, 'The due date', '');
-    if (gross > MAX_AMOUNT) throw bad(422, 'The total is too large to be right.');
+    const place = placeFor(c, b, taxId, custPlace);
     const all = db.content('finance') || {}, s = settings()[c.code];
     let n = s.next, number;
     do { number = s.series + String(n).padStart(4, '0'); n++; } while (F.one('SELECT 1 AS x FROM fin_invoices WHERE company = ? AND number = ?', c.code, number));
-    const r = F.run(`INSERT INTO fin_invoices (company, number, kind, party, email, address, tax_id, student_id, order_ref, issue_date, due_date, currency, lines, net, tax, gross, tax_rate, status, note, by_name, created_at, fx_currency, fx_rate, fx_gross)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)`, c.code, number, kind, party, email, address, taxId, studentId, orderRef, date,
-      due, c.currency, JSON.stringify(items), gross - tax, tax, gross, rate, str(b.note, 400), str(who, 80), iso(), fxCur, fxRateUsed, fxGross);
+    const r = F.run(`INSERT INTO fin_invoices (company, number, kind, party, email, address, tax_id, student_id, order_ref, issue_date, due_date, currency, lines, net, tax, gross, tax_rate, status, note, by_name, created_at, fx_currency, fx_rate, fx_gross, tax_mode, round_off, place)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.code, number, kind, party, email, address, taxId, studentId, orderRef, date,
+      due, c.currency, JSON.stringify(M.items), M.T.net, M.T.tax, M.T.gross, rate, str(b.note, 400), str(who, 80), iso(), M.fxCur, M.fxRateUsed, M.fxGross, M.mode === 'ex' ? 'ex' : '', M.T.roundOff, place);
     if (customerId) F.run('UPDATE fin_invoices SET customer_id = ? WHERE id = ?', customerId, Number(r.lastInsertRowid));
-    all[c.code] = Object.assign({}, s, { next: n });
+    all[c.code] = Object.assign({}, all[c.code] || {}, { series: s.series, next: n });
     db.setContent('finance', all, who || 'staff');
-    try { db.log(who, 'raised an invoice', c.label + ' — ' + number + ' to ' + party + ', ' + (fxCur ? fxMoney(fxCur, fxGross) + ' (about ' + fmt(c, gross) + ' at ' + fxRateUsed + ')' : fmt(c, gross))); } catch (e) { /* the invoice stands */ }
+    try { db.log(who, 'raised an invoice', c.label + ' — ' + number + ' to ' + party + ', ' + (M.fxCur ? fxMoney(M.fxCur, M.fxGross) + ' (about ' + fmt(c, M.T.gross) + ' at ' + M.fxRateUsed + ')' : fmt(c, M.T.gross))); } catch (e) { /* the invoice stands */ }
     return invShape(F.one('SELECT * FROM fin_invoices WHERE id = ?', Number(r.lastInsertRowid)));
   }
-  /* Owner, 26 Nov: "delete, update, save, edit … proper options". An invoice
-     can be corrected after it is raised: who it is to, what it says, when it
-     is due. Its amount can change only while nothing has been received on
-     it and it is not part of an order (an order's invoice is cancelled and
-     raised again, so the order's total is checked afresh). Its number never
-     changes. */
+  /* Owner, 26 Nov: "delete, update, save, edit … proper options"; and 16 Dec:
+     "invoices which are created cannot be edited … we cannot edit, modify,
+     add, cancel or delete". An invoice is changed after it is raised: who it
+     is to, its lines (added, taken off, re-priced), the tax, the currency,
+     the dates. Its number never changes. Two things hold it: an order's
+     invoices never add up to more than the order, and an invoice cannot come
+     to less than the money already received on it. */
   function updateInvoice(company, id, b, who) {
     const c = co(company), inv = F.one('SELECT * FROM fin_invoices WHERE id = ? AND company = ?', Number(id), c.code);
     if (!inv) throw bad(404, 'No such invoice.');
-    if (inv.status === 'cancelled') throw bad(409, 'Invoice ' + inv.number + ' is cancelled.');
-    let items = []; try { items = JSON.parse(inv.lines || '[]'); } catch (e) { items = []; }
-    let gross = inv.gross, rate = inv.tax_rate;
-    if (b.text != null && items[0] && str(b.text, 200)) items[0].text = str(b.text, 200);
-    if (inv.fx_currency && b.amount != null && b.amount !== '' ) throw bad(409, 'This invoice is in ' + inv.fx_currency + '. To change its amount, cancel it and raise it again.');
-    const newAmount = b.amount != null && b.amount !== '' ? amt(b.amount) : inv.gross;
-    const wantAmount = newAmount !== inv.gross;
+    if (inv.status === 'cancelled') throw bad(409, 'Invoice ' + inv.number + ' is cancelled. Put it back first, then change it.');
+    let stored = []; try { stored = JSON.parse(inv.lines || '[]'); } catch (e) { stored = []; }
+    /* the lines as they were typed: in the invoice's own currency */
+    const asTyped = stored.map(i => { const o = { text: i.text, amount: inv.fx_currency ? Number(i.fx) || 0 : Number(i.amount) || 0 }; if (i.qty != null) { o.qty = i.qty; o.rate = inv.fx_currency ? i.fxUnit : i.rate; } if (i.sac) o.sac = i.sac; return o; });
+    let items = asTyped;
+    if (Array.isArray(b.items)) {
+      items = readItems(b.items);
+      if (!items.length) throw bad(422, 'At least one line: what it is for, and the amount.');
+      if (inv.order_ref && items.length !== 1) throw bad(422, 'An invoice for an order has one line: part of the order, or all that is left of it.');
+    } else {
+      /* the short form: the wording of the one line, and its amount */
+      if (b.text != null && items[0] && str(b.text, 200)) items = [Object.assign({}, items[0], { text: str(b.text, 200) })].concat(items.slice(1));
+      if (b.amount != null && b.amount !== '' && amt(b.amount) !== (inv.fx_currency ? inv.fx_gross : inv.gross)) {
+        if (inv.fx_currency) throw bad(409, 'This invoice is in ' + inv.fx_currency + '. Open it with Edit to change its lines.');
+        if (items.length !== 1) throw bad(409, 'This invoice has several lines. Open it with Edit to change them.');
+        items = [{ text: items[0].text, amount: amt(b.amount) }];
+        if (asTyped[0].sac) items[0].sac = asTyped[0].sac;
+      }
+    }
+    let rate = inv.tax_rate;
+    if (b.taxRate != null && b.taxRate !== '' && Number(b.taxRate) !== inv.tax_rate) {
+      if (inv.order_ref) throw bad(409, 'The ' + c.tax + ' of this invoice is the order\u2019s (' + inv.order_ref + ').');
+      rate = Number(b.taxRate); if (!c.rates.includes(rate)) throw bad(422, c.tax + ' is ' + c.rates.join('% or ') + '% here.');
+    }
+    const mode = inv.order_ref ? 'in' : b.taxMode == null || b.taxMode === '' ? (inv.tax_mode === 'ex' ? 'ex' : 'in') : (b.taxMode === 'ex' ? 'ex' : 'in');
+    const round = b.round == null ? Number(inv.round_off) !== 0 : truthy(b.round);
+    const currency = b.currency == null ? inv.fx_currency : (String(b.currency).toUpperCase().trim() === c.currency ? '' : String(b.currency).toUpperCase().trim());
+    const M = moneyOf(c, { items, rate, mode, round, currency, fxRate: Number(b.fxRate) > 0 ? b.fxRate : (currency && currency === inv.fx_currency ? inv.fx_rate : 0), orderRef: inv.order_ref });
+    const moneyChanged = M.T.gross !== inv.gross || M.T.tax !== inv.tax || M.fxGross !== (Number(inv.fx_gross) || 0) || M.fxCur !== (inv.fx_currency || '') || (M.fxCur && M.fxRateUsed !== Number(inv.fx_rate));
+    if (moneyChanged) {
+      if (inv.order_ref) {
+        const o = db.orderByReference(inv.order_ref);
+        if (!o) throw bad(409, 'The order of this invoice (' + inv.order_ref + ') is no longer there.');
+        const total = Math.round(Number(o.gross_paise || 0) * unitOf(o));
+        const others = invoicesOfOrder(o.reference).filter(x => x.id !== inv.id).reduce((a, x) => a + x.gross, 0);
+        if (M.T.gross > total - others) throw bad(422, 'Only ' + fmt(c, total - others) + ' of order ' + o.reference + ' is open to this invoice: the order is ' + fmt(c, total) + ' and its other invoices come to ' + fmt(c, others) + '.');
+      } else {
+        const paid = paidOnInvoice(inv);
+        if (paid > 0 && (inv.fx_currency || M.fxCur)) throw bad(409, 'Money has been received on invoice ' + inv.number + '. Take that off first (open the invoice to see it), then change the amounts.');
+        if (paid > M.T.gross) throw bad(409, 'Money has been received on invoice ' + inv.number + ': ' + fmt(c, paid) + '. It cannot come to less than that; take the receipt off first to bring it lower.');
+      }
+    }
     const newDate = dayOr(b.date, 'The invoice date', inv.issue_date);
     if (newDate > today()) throw bad(422, 'The invoice date cannot be in the future.');
     const newDue = b.due == null ? inv.due_date : dayOr(b.due, 'The due date', '');
-    const wantRate = b.taxRate != null && b.taxRate !== '' && Number(b.taxRate) !== inv.tax_rate;
-    if (wantAmount || wantRate) {
-      if (inv.order_ref) throw bad(409, 'This invoice is part of order ' + inv.order_ref + '. To change its amount, cancel it and raise it again.');
-      if (paidOnInvoice(inv) > 0) throw bad(409, 'Money has been received on invoice ' + inv.number + '. Take that off first, then change the amount.');
-      if (wantRate) { rate = Number(b.taxRate); if (!c.rates.includes(rate)) throw bad(422, c.tax + ' is ' + c.rates.join('% or ') + '% here.'); }
-      if (wantAmount) {
-        if (items.length !== 1) throw bad(409, 'This invoice has several lines. Cancel it and raise it again to change the amounts.');
-        gross = newAmount;
-        items[0].amount = gross;
-      }
+    const taxId = b.taxId != null ? str(b.taxId, 40) : inv.tax_id;
+    /* a partner's invoice can be re-filed as anyone else's and back; a student's stays a student's */
+    const kind = inv.kind !== 'student' && ['partner', 'manual'].includes(b.kind) ? b.kind : inv.kind;
+    let customerId = inv.customer_id || null;
+    if (b.customerId !== undefined && inv.kind !== 'student') {
+      if (b.customerId == null || b.customerId === '') customerId = null;
+      else { const cu = F.one('SELECT id FROM fin_customers WHERE id = ? AND company = ?', Number(b.customerId), c.code); if (!cu) throw bad(404, 'That customer is not in the list any more.'); customerId = cu.id; }
     }
-    const tax = taxIn(gross, rate);
-    F.run('UPDATE fin_invoices SET issue_date = ?, party = ?, email = ?, address = ?, tax_id = ?, due_date = ?, note = ?, lines = ?, net = ?, tax = ?, gross = ?, tax_rate = ? WHERE id = ?', newDate,
-      b.party != null && str(b.party, 160) ? str(b.party, 160) : inv.party, b.email != null ? str(b.email, 160) : inv.email, b.address != null ? String(b.address).slice(0, 400) : inv.address,
-      b.taxId != null ? str(b.taxId, 40) : inv.tax_id, newDue, b.note != null ? str(b.note, 400) : inv.note,
-      JSON.stringify(items), gross - tax, tax, gross, rate, inv.id);
-    try { db.log(who, 'edited an invoice', c.label + ' \u2014 ' + inv.number + (gross !== inv.gross ? ', ' + fmt(c, inv.gross) + ' \u2192 ' + fmt(c, gross) : '')); } catch (e) { /* saved */ }
+    const place = c.code !== 'IN' ? '' : b.place == null ? (inv.place || '') : cleanPlace(b.place);
+    /* nothing about the money changed: the figures stand exactly as they were raised */
+    const T = moneyChanged ? M.T : { net: inv.net, tax: inv.tax, gross: inv.gross, roundOff: Number(inv.round_off) || 0 };
+    const lines = moneyChanged ? M.items : M.items.map((i, n) => (stored[n] ? Object.assign({}, stored[n], { text: i.text }, i.sac ? { sac: i.sac } : { sac: undefined }) : i));
+    F.run('UPDATE fin_invoices SET issue_date = ?, kind = ?, party = ?, email = ?, address = ?, tax_id = ?, due_date = ?, note = ?, lines = ?, net = ?, tax = ?, gross = ?, tax_rate = ?, tax_mode = ?, round_off = ?, place = ?, fx_currency = ?, fx_rate = ?, fx_gross = ?, customer_id = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+      newDate, kind, b.party != null && str(b.party, 160) ? str(b.party, 160) : inv.party, b.email != null ? str(b.email, 160) : inv.email, b.address != null ? String(b.address).slice(0, 400) : inv.address,
+      taxId, newDue, b.note != null ? str(b.note, 400) : inv.note, JSON.stringify(lines), T.net, T.tax, T.gross, rate, moneyChanged ? (M.mode === 'ex' ? 'ex' : '') : inv.tax_mode, T.roundOff, place,
+      moneyChanged ? M.fxCur : inv.fx_currency, moneyChanged ? M.fxRateUsed : inv.fx_rate, moneyChanged ? M.fxGross : inv.fx_gross, customerId, iso(), str(who, 80), inv.id);
+    try { db.log(who, 'edited an invoice', c.label + ' \u2014 ' + inv.number + (T.gross !== inv.gross ? ', ' + fmt(c, inv.gross) + ' \u2192 ' + fmt(c, T.gross) : '')); } catch (e) { /* saved */ }
     return invShape(F.one('SELECT * FROM fin_invoices WHERE id = ?', inv.id));
   }
   /* Owner, 26 Nov: "I cannot open the invoice in the same screen … we should
@@ -847,14 +1026,50 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
     out.symbol = c.symbol; out.locale = c.locale; out.tax_name = c.tax;
     return out;
   }
-  function cancelInvoice(company, id, who) {
+  function cancelInvoice(company, id, who, b) {
     const c = co(company), inv = F.one('SELECT * FROM fin_invoices WHERE id = ? AND company = ?', Number(id), c.code);
     if (!inv) throw bad(404, 'No such invoice.');
     if (inv.status === 'cancelled') throw bad(409, 'Invoice ' + inv.number + ' is already cancelled.');
     if (!inv.order_ref && paidOnInvoice(inv) > 0) throw bad(409, 'Money has been received on this invoice. Take the bank match or the cash off first (open the invoice to see them).');
-    F.run('UPDATE fin_invoices SET status = \'cancelled\' WHERE id = ?', inv.id);
-    try { db.log(who, 'cancelled an invoice', c.label + ' — ' + inv.number); } catch (e) { /* done */ }
+    const why = str(b && b.reason, 200);
+    F.run('UPDATE fin_invoices SET status = \'cancelled\', cancel_note = ?, cancelled_at = ?, cancelled_by = ? WHERE id = ?', why, iso(), str(who, 80), inv.id);
+    try { db.log(who, 'cancelled an invoice', c.label + ' — ' + inv.number + (why ? ' (' + why + ')' : '')); } catch (e) { /* done */ }
     return invShape(F.one('SELECT * FROM fin_invoices WHERE id = ?', inv.id));
+  }
+  /* Patch 365 ("it cannot be one way"): a cancelled invoice is put back as it
+     was — same number, same lines. An order's invoice only while the order
+     still has room for it. */
+  function reinstateInvoice(company, id, who) {
+    const c = co(company), inv = F.one('SELECT * FROM fin_invoices WHERE id = ? AND company = ?', Number(id), c.code);
+    if (!inv) throw bad(404, 'No such invoice.');
+    if (inv.status !== 'cancelled') throw bad(409, 'Invoice ' + inv.number + ' is not cancelled.');
+    if (inv.order_ref) {
+      const o = db.orderByReference(inv.order_ref);
+      if (!o || !MONEY.EARNED.has(o.status)) throw bad(409, 'Order ' + inv.order_ref + ' is not an open order any more.');
+      const total = Math.round(Number(o.gross_paise || 0) * unitOf(o)), others = invoicesOfOrder(o.reference).reduce((a, x) => a + x.gross, 0);
+      if (inv.gross > total - others) throw bad(409, 'Order ' + o.reference + ' has been invoiced again since: only ' + fmt(c, Math.max(0, total - others)) + ' of it is not invoiced, and this invoice is ' + fmt(c, inv.gross) + '.');
+    }
+    F.run('UPDATE fin_invoices SET status = \'open\', cancel_note = \'\', cancelled_at = \'\', cancelled_by = \'\', updated_at = ?, updated_by = ? WHERE id = ?', iso(), str(who, 80), inv.id);
+    try { db.log(who, 'put a cancelled invoice back', c.label + ' — ' + inv.number); } catch (e) { /* done */ }
+    return invShape(F.one('SELECT * FROM fin_invoices WHERE id = ?', inv.id));
+  }
+  /* Delete: for an invoice raised by mistake. It goes for good, with a line
+     in the activity log. One with money received on it is not deleted until
+     that money is taken off. If it was the last number given out, the number
+     is given back, so the series has no gap; otherwise its number stays
+     unused, which is why Cancel (the invoice stays, struck through) is the
+     usual way for an invoice a customer has already seen. */
+  function deleteInvoice(company, id, who) {
+    const c = co(company), inv = F.one('SELECT * FROM fin_invoices WHERE id = ? AND company = ?', Number(id), c.code);
+    if (!inv) throw bad(404, 'No such invoice.');
+    const held = Number((F.one("SELECT COUNT(*) AS n FROM fin_links WHERE invoice_id = ?", inv.id) || {}).n) || 0;
+    if (held || (!inv.order_ref && inv.status !== 'cancelled' && paidOnInvoice(inv) > 0)) throw bad(409, 'Money has been received on invoice ' + inv.number + '. Take the bank match or the cash off first (open the invoice to see them), then delete it.');
+    F.run('DELETE FROM fin_invoices WHERE id = ?', inv.id);
+    const all = db.content('finance') || {}, s = settings()[c.code];
+    const last = s.next > 1 && inv.number === s.series + String(s.next - 1).padStart(4, '0');
+    if (last) { all[c.code] = Object.assign({}, all[c.code] || {}, { series: s.series, next: s.next - 1 }); db.setContent('finance', all, who || 'staff'); }
+    try { db.log(who, 'deleted an invoice', c.label + ' — ' + inv.number + ' to ' + inv.party + ', ' + fmt(c, inv.gross) + (last ? ' (its number will be used again)' : ' (its number stays unused)')); } catch (e) { /* gone */ }
+    return { deleted: inv.number, numberFree: !!last };
   }
   /* Owner, 25 Nov: "or paid via cash". Cash against an invoice that has no
      order behind it (an order's cash is recorded on the order, as before).
@@ -998,7 +1213,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
         let rate = 0, who = '', what = '';
         if (k.kind === 'invoice' && invs[k.invoice_id]) { rate = invs[k.invoice_id].tax_rate; who = invs[k.invoice_id].party; what = 'Invoice ' + invs[k.invoice_id].number; }
         else if (orders[k.order_ref]) { rate = rateOfOrder(orders[k.order_ref]); who = orders[k.order_ref].name || ''; what = k.order_ref + ' — ' + (orders[k.order_ref].package || ''); }
-        const tax = taxIn(k.amount, rate);
+        const tax = k.kind === 'invoice' && invs[k.invoice_id] ? taxOfReceipt(k.amount, invs[k.invoice_id]) : taxIn(k.amount, rate);
         M.sales += k.amount - tax; M.salesTax += tax;
         sales.push({ date: l.date, who, what, kind: k.kind === 'invoice' ? (invs[k.invoice_id] || {}).kind || 'manual' : 'student', gross: k.amount, tax, net: k.amount - tax, rate, lineId: l.id });
       });
@@ -1037,9 +1252,9 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
        line has claimed, are sales on the day the cash was taken. When that
        cash is later paid into the bank, name the deposit "Cash paid into the
        bank" so it is not counted a second time. */
-    F.all("SELECT k.amount, k.created_at, i.tax_rate, i.party, i.number, i.kind FROM fin_links k JOIN fin_invoices i ON i.id = k.invoice_id WHERE k.kind = 'cash' AND i.company = ? AND i.status != 'cancelled'", c.code).forEach(k => {
+    F.all("SELECT k.amount, k.created_at, i.tax_rate, i.party, i.number, i.kind, i.tax, i.gross, i.tax_mode, i.adjust FROM fin_links k JOIN fin_invoices i ON i.id = k.invoice_id WHERE k.kind = 'cash' AND i.company = ? AND i.status != 'cancelled'", c.code).forEach(k => {
       const d = String(k.created_at).slice(0, 10), M = by[d.slice(0, 7)]; if (!M || d < y.from || d > y.to) return;
-      const tax = taxIn(k.amount, k.tax_rate);
+      const tax = taxOfReceipt(k.amount, k);
       M.sales += k.amount - tax; M.salesTax += tax; M.cashSales = (M.cashSales || 0) + k.amount;
       sales.push({ date: d, who: k.party, what: 'Invoice ' + k.number + ' \u2014 cash', kind: 'cash', gross: k.amount, tax, net: k.amount - tax, rate: k.tax_rate, lineId: null });
     });
@@ -1205,7 +1420,7 @@ function open({ db, MONEY, takePayment, log = console, fxRate }) {
   }
 
   return { ok: () => !!(F && F.ok()), customers, saveCustomer, removeCustomer, settings, saveSettings, importStatement, removeStatement, updateInvoice, invoiceDetail, batchById, addKind, renameKind, removeKind, kindUse, BILL_TYPES, addBill, bills, billRaw, billAny, updateBill, removeBill, cashOnInvoice, undoCash, studentList, batches, accounts, lines, nameLine, match, unmatch, candidates,
-    invoices, createInvoice, cancelInvoice, invoiceById, invoicesOfStudent, companyOfOrderRef, invoiceRaw, openOrders, books, reconciliation, fmt: (company, minor) => fmt(co(company), minor) };
+    invoices, createInvoice, cancelInvoice, reinstateInvoice, deleteInvoice, invoiceById, invoicesOfStudent, companyOfOrderRef, invoiceRaw, openOrders, books, reconciliation, fmt: (company, minor) => fmt(co(company), minor) };
 }
 
 /* An invoice as a page to print or save as PDF. Plain, one sheet, the
@@ -1226,17 +1441,46 @@ const dayWords = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d).s
 
 /* An invoice as a page to print or save as PDF.
  *
- * Patch 323 (owner, 27 Nov: "normal invoice is ok, I will attach it here" —
- * the company's own invoice, INV-91260138): laid out as the office's invoice
- * is. The logo and contact line at the top; "To," with the customer's name
- * and address on the left, the invoice number and date boxed on the right; a
- * table of Sr. No., Particulars and Amount in the invoice's currency; the
- * total; the bank details for payment; "For <company>, Authorised Signatory,
- * Stamp & Sign" with room to sign; the company's name, address, CIN and GSTIN
- * at the foot. Tax lines are printed only when tax is charged. What the
- * office needs and the customer does not — paid or not, the value in the
- * book's currency — is in a strip above the sheet that is never printed.
- * Nothing is fetched from anywhere. */
+ * Patch 365 (owner, 16 Dec, with the office's INV-91260144: "Zoho invoice
+ * sample we are currently using — we need same … only single page invoice"):
+ * laid out as the tax invoice the office issues today. "TAX INVOICE" and the
+ * number at the top right, the logo at the left; the company with its
+ * address, GSTIN and contact; "Bill To" with the customer's GSTIN; invoice
+ * date, terms and due date; the place of supply; a table of item, HSN/SAC,
+ * quantity, rate, the tax and the amount; sub total, IGST or CGST + SGST,
+ * rounding, total and balance due; the total in words; the bank details
+ * under Notes; the company, GSTIN and PAN at the foot. One A4 page.
+ * What the office needs and the customer does not — paid or not, the value
+ * in the book's currency — is in a strip above the sheet that is never
+ * printed. Nothing is fetched from anywhere. */
+const INVOICE_CSS = '.gi{-webkit-print-color-adjust:exact;print-color-adjust:exact;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Arial,sans-serif;color:#222;position:relative}'
+  + '.gi table{width:100%;border-collapse:collapse}.gi .tp{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.gi .tp img{height:76px;display:block}.gi .tp .co{font-weight:700;font-size:22px}'
+  + '.gi .ti{text-align:right}.gi .ti .t{font-size:27px;line-height:1.1;letter-spacing:.01em;color:#111}.gi .ti .n{font-weight:700;font-size:14px;margin-top:2px}'
+  + '.gi .me{margin-top:22px;line-height:1.38}.gi .me b,.gi .bt b{font-size:13.5px;color:#111}'
+  + '.gi .mid{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:22px}.gi .bt{line-height:1.38;max-width:56%}.gi .bt .h{font-size:14px;color:#333}'
+  + '.gi .dt{width:auto}.gi .dt td{padding:5px 0 5px 28px;text-align:right;font-size:13.5px;white-space:nowrap}.gi .dt td:first-child{color:#333}'
+  + '.gi .pos{margin:16px 0 0}'
+  + '.gi .it{margin-top:16px}.gi .it th{background:#3c3d3a;color:#fff;font-weight:400;font-size:13px;padding:9px 8px;text-align:right;white-space:nowrap}.gi .it th.l{text-align:left}'
+  + '.gi .it td{padding:11px 8px;text-align:right;vertical-align:top;border-bottom:1px solid #adadad;white-space:nowrap}.gi .it td.l{text-align:left;white-space:normal}.gi .it td small{display:block;font-size:11px;color:#555}'
+  + '.gi .sum{display:flex;justify-content:flex-end;margin-top:6px}.gi .sum table{width:52%;min-width:300px}.gi .sum td{padding:8px 10px;text-align:right}.gi .sum td:first-child{white-space:nowrap}.gi .sum .g td{font-weight:700}'
+  + '.gi .sum .b td{font-weight:700;background:#f5f4f3;padding:11px 10px}.gi .sum .w td{font-size:12.5px;padding-top:10px}.gi .sum .w i{font-weight:700}'
+  + '.gi .nt{margin-top:26px;font-size:12px;line-height:1.45}.gi .nt .h{font-size:14px;color:#333;margin-bottom:5px}.gi .nt p{margin:0 0 8px}'
+  + '.gi .ft{margin-top:34px;border-top:1px solid #9a9a9a;padding-top:5px;display:flex;justify-content:space-between;gap:12px;font-size:9.5px;color:#8a8a8a}'
+  + '.gi .void{position:absolute;top:34%;left:0;right:0;text-align:center;font:800 78px system-ui,sans-serif;color:rgba(180,0,0,.16);transform:rotate(-24deg);pointer-events:none}'
+  + '@media (max-width:640px){.gi .mid{flex-direction:column;align-items:stretch}.gi .bt{max-width:none}.gi .dt td{padding-left:0;text-align:left}.gi .dt td:last-child{text-align:right}.gi .sum table{width:100%}.gi .scroll{overflow-x:auto}.gi .ti .t{font-size:22px}}'
+  /* many lines: the same sheet set closer, so it is still one page */
+  + '.gi.d1 .it td{padding:7px 8px}.gi.d1 .sum td{padding:5px 10px}.gi.d1 .sum .b td{padding:8px 10px}.gi.d1 .me,.gi.d1 .mid{margin-top:14px}.gi.d1 .nt{margin-top:14px}.gi.d1 .ft{margin-top:18px}.gi.d1 .tp img{height:62px}.gi.d1 .dt td{padding-top:3px;padding-bottom:3px}'
+  + '.gi.d2{font-size:11.5px}.gi.d2 .it td{padding:4px 8px}.gi.d2 .it th{padding:6px 8px;font-size:11.5px}.gi.d2 .it td small{display:inline;margin-left:4px;font-size:10px}.gi.d2 .sum td{padding:3px 10px}.gi.d2 .sum .b td{padding:6px 10px}.gi.d2 .me,.gi.d2 .mid{margin-top:10px}.gi.d2 .nt{margin-top:10px;font-size:11px}.gi.d2 .ft{margin-top:12px}.gi.d2 .tp img{height:54px}.gi.d2 .dt td{padding:2px 0 2px 28px;font-size:12px}.gi.d2 .ti .t{font-size:22px}.gi.d2 .pos{margin-top:10px}'
+  + '@media print{.gi{zoom:var(--fit,1)}.gi .it tr,.gi .sum,.gi .nt{page-break-inside:avoid}}';
+/* "Only single page invoice" (owner, 16 Dec). The sheet is measured as it
+   will stand on A4 and, when it is taller than the page, set closer (d1, then
+   d2) and after that scaled down for print until it fits. Twenty lines with
+   an address and the bank details still print on one page. */
+const INVOICE_FIT = '<script>(function(){var H=1000,W=700;function tall(g,z){g.style.width=Math.round(W/z)+"px";var h=g.scrollHeight*z;g.style.width="";return h}'
+  + 'function fit(){[].forEach.call(document.querySelectorAll(".gi"),function(g){g.classList.remove("d1","d2");g.style.removeProperty("--fit");'
+  + 'if(tall(g,1)>H){g.classList.add("d1")}if(tall(g,1)>H){g.classList.remove("d1");g.classList.add("d2")}'
+  + 'var z=1;for(var i=0;i<6&&tall(g,z)>H&&z>.5;i++){z=Math.max(.5,z*H/tall(g,z)-.005)}if(z<1)g.style.setProperty("--fit",z.toFixed(3))})}'
+  + 'fit();window.addEventListener("load",fit);window.addEventListener("beforeprint",fit)})();</' + 'script>';
 function invoiceHtml(inv, company, me) {
   const c = COMPANIES[company];
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -1244,62 +1488,92 @@ function invoiceHtml(inv, company, me) {
   const nl = v => esc(v).replace(/\n/g, '<br>');
   const X = inv.fx && inv.fx.currency ? inv.fx : null;
   const cur = X ? X.currency : c.currency;
-  const f = n => (X ? fxMoney(X.currency, n) : m(n));
-  const net = X ? X.net : inv.net, tax = X ? X.tax : inv.tax, gross = X ? X.gross : inv.gross;
+  /* on the sheet: plain figures in the lines, the currency's sign on the total, as the office's invoice has it */
+  const num = n => (Math.round(n) / 100).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sym = X ? (FX_SYMBOL[cur] || cur + ' ') : c.symbol;
+  const ex = inv.taxMode === 'ex';
+  const net = X ? X.net : inv.net, tax = X ? X.tax : inv.tax, gross = X ? X.gross : inv.gross, roundOff = X ? (X.roundOff || 0) : (inv.roundOff || 0);
+  const rate = Number(inv.taxRate) || 0;
   const stateWord = { paid: 'Paid', part: 'Part paid', unpaid: 'Unpaid', overdue: 'Overdue', cancelled: 'Cancelled' }[inv.state] || '';
-  const title = inv.status === 'cancelled' ? 'Cancelled invoice' : (c.code === 'IN' && inv.tax > 0 ? 'Tax invoice' : 'Invoice');
-  const taxLabel = inv.taxId ? (c.code === 'IN' ? (isGstin(inv.taxId) ? 'GSTIN ' : 'Tax ID ') : 'VAT ID ') + esc(inv.taxId) : '';
+  const title = c.code === 'IN' && inv.tax > 0 ? 'Tax invoice' : 'Invoice';
   const logo = logoUri();
-  const blank = '<tr class="sp"><td>&nbsp;</td><td></td><td></td></tr>';
+  const day = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) + '/' + String(d).slice(0, 4) : String(d || ''));
+  const gap = inv.due && inv.date ? Math.round((Date.parse(inv.due + 'T00:00:00Z') - Date.parse(inv.date + 'T00:00:00Z')) / 86400000) : 0;
+  const terms = !inv.due || gap === 0 ? 'Due on Receipt' : gap > 0 ? 'Net ' + gap : '';
+  /* the tax, by where the customer is: the same state as the company, CGST and SGST; another state or abroad, IGST */
+  const home = c.code === 'IN' ? stateOfGstin(me.taxId) : '';
+  const place = c.code === 'IN' ? (inv.place || '') : '';
+  const halves = rate > 0 && !!place && !!home && place === home;
+  const one = c.code === 'IN' ? (place && !halves ? 'IGST' : 'GST') : c.tax;
+  const half = v => [Math.round(v / 2), v - Math.round(v / 2)];
+  const pct = r => String(r).replace(/\.0+$/, '');
+  const taxCols = ex && rate > 0 ? (halves ? ['CGST', 'SGST'] : [one]) : [];
+  const sac = c.code === 'IN';
+  const lines = inv.items.map((i, n) => {
+    const amount = X ? Number(i.fx) || 0 : Number(i.amount) || 0, qty = Number(i.qty) > 0 ? Number(i.qty) : 1;
+    const unit = i.qty != null ? (X ? Number(i.fxUnit) || amount / qty : Number(i.rate) || amount / qty) : amount;
+    const lt = ex && rate > 0 ? Math.round(amount * rate / 100) : 0;
+    return '<tr><td class="l">' + (n + 1) + '</td><td class="l">' + esc(i.text) + '</td>' + (sac ? '<td>' + esc(i.sac || '') + '</td>' : '') + '<td>' + qty.toFixed(2) + '</td><td>' + num(unit) + '</td>'
+      + (taxCols.length === 2 ? half(lt).map(v => '<td>' + num(v) + '<small>' + pct(rate / 2) + '%</small></td>').join('') : taxCols.length ? '<td>' + num(lt) + '<small>' + pct(rate) + '%</small></td>' : '')
+      + '<td>' + num(amount) + '</td></tr>';
+  }).join('');
+  const row = (k, v, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td>' + v + '</td></tr>';
+  const taxRows = tax > 0 ? (halves ? half(tax).map((v, n) => row((n ? 'SGST' : 'CGST') + pct(rate / 2) + ' (' + pct(rate / 2) + '%)', num(v))).join('') : row(one + pct(rate) + ' (' + pct(rate) + '%)', num(tax))) : '';
+  /* what is still to pay: in the book's currency it is known to the paisa; a foreign invoice is open in full until the money that closes it comes */
+  const live = inv.status !== 'cancelled';
+  const paidShown = live && !X && inv.paid > 0 ? Math.min(inv.paid, gross) : 0;
+  const balance = !live ? 0 : X ? (inv.state === 'paid' ? 0 : gross) : Math.max(0, gross - paidShown);
+  const spread = v => { const t = String(v || '').trim(); if (/\n/.test(t)) return t.split(/\s*\n\s*/); const out = []; let ln = ''; t.split(/,\s*/).forEach(p => { if (ln && (ln + ', ' + p).length > 46) { out.push(ln); ln = p; } else ln = ln ? ln + ', ' + p : p; }); if (ln) out.push(ln); return out; };
+  const idName = c.code === 'IN' ? 'GSTIN' : 'VAT ID';
+  const pan = c.code === 'IN' && isGstin(me.taxId) ? String(me.taxId).toUpperCase().replace(/\s+/g, '').slice(2, 12) : '';
+  const notes = (inv.note ? '<p>' + nl(inv.note) + '</p>' : '') + (me.bank ? '<p>Bank Details:<br>' + nl(me.bank) + '</p>' : '')
+    + (X && inv.tax > 0 ? '<p>Value in ' + esc(c.currency) + ' at ' + X.rate + ' to 1 ' + esc(X.currency) + ': ' + m(inv.gross) + ', of which ' + c.tax + ' ' + m(inv.tax) + '.</p>' : '');
+  /* how much there is to fit: the lines, and the lines of address, note and bank details */
+  const load = inv.items.length * (taxCols.length ? 1.25 : 1) + (String(inv.address || '').split('\n').length + String(me.bank || '').split('\n').length + String(inv.note || '').split('\n').length) * 0.45 + (roundOff ? 0.8 : 0) + (paidShown ? 0.8 : 0);
+  const sheet = '<div class="gi' + (load > 16 ? ' d2' : load > 7.5 ? ' d1' : '') + '">'
+    + (live ? '' : '<div class="void">CANCELLED</div>')
+    + '<div class="tp"><div>' + (logo && c.code === 'IN' ? '<img src="' + logo + '" alt="' + esc(me.name) + '">' : '<div class="co">' + esc(me.name) + '</div>') + '</div>'
+      + '<div class="ti"><div class="t">' + esc(title.toUpperCase()) + '</div><div class="n"># ' + esc(inv.number) + '</div></div></div>'
+    + '<div class="me"><b>' + esc(me.name) + '</b>' + spread(me.address).map(l => '<br>' + esc(l)).join('') + (me.taxId ? '<br>' + idName + ' ' + esc(me.taxId) : '')
+      + String(me.contact || '').split('|').map(x => x.trim()).filter(Boolean).map(x => '<br>' + esc(x)).join('') + '</div>'
+    + '<div class="mid"><div class="bt"><div class="h">Bill To</div><b>' + esc(inv.party) + '</b>' + (inv.address ? '<br>' + nl(inv.address) : '')
+      + (inv.taxId ? '<br>' + (c.code === 'IN' ? (isGstin(inv.taxId) ? 'GSTIN ' : 'Tax ID ') : 'VAT ID ') + esc(inv.taxId) : '') + (inv.email && !inv.address ? '<br>' + esc(inv.email) : '') + '</div>'
+      + '<table class="dt"><tbody><tr><td>Invoice Date :</td><td>' + esc(day(inv.date)) + '</td></tr>' + (terms ? '<tr><td>Terms :</td><td>' + terms + '</td></tr>' : '')
+      + '<tr><td>Due Date :</td><td>' + esc(day(inv.due || inv.date)) + '</td></tr></tbody></table></div>'
+    + (place ? '<p class="pos">Place Of Supply: ' + esc(placeName(place)) + '</p>' : '')
+    + '<div class="scroll"><table class="it"><thead><tr><th class="l" style="width:22px">#</th><th class="l">Item &amp; Description</th>' + (sac ? '<th>HSN/SAC</th>' : '') + '<th>Qty</th><th>Rate</th>'
+      + taxCols.map(t => '<th>' + t + '</th>').join('') + '<th>Amount</th></tr></thead><tbody>' + lines + '</tbody></table></div>'
+    + '<div class="sum"><table><tbody>'
+      + (ex ? row('Sub Total', num(net)) + taxRows : (tax > 0 ? row('Taxable value', num(net)) + taxRows : ''))
+      + (roundOff ? row('Rounding', num(roundOff)) : '')
+      + row('Total', sym + num(gross), 'g')
+      + (paidShown ? row('Payment Made', '(-) ' + num(paidShown)) : '')
+      + (live ? row('Balance Due', sym + num(balance), 'b') : '')
+      + '<tr class="w"><td>Total In Words:</td><td><i>' + esc(amountWords(cur, gross)) + '</i></td></tr></tbody></table></div>'
+    + (notes ? '<div class="nt"><div class="h">Notes</div>' + notes + '</div>' : '')
+    + '<div class="ft"><span>' + esc(me.name) + '.</span>' + (me.taxId ? '<span>' + idName + ': ' + esc(me.taxId) + '</span>' : '') + (me.register ? '<span>' + (c.code === 'IN' ? 'CIN: ' : '') + esc(me.register) + '</span>' : '')
+      + (pan ? '<span>PAN: ' + esc(pan) + '</span>' : '') + '</div>'
+    + '</div>';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
     + '<meta name="robots" content="noindex, nofollow"><title>Invoice ' + esc(inv.number) + '</title><style>'
-    + 'body{font:15px/1.45 "Times New Roman",Times,Georgia,serif;color:#111;margin:0;background:#eef2f7}'
-    + '.sheet{max-width:780px;margin:18px auto 28px;background:#fff;padding:34px 46px 26px;border-radius:6px;position:relative}'
-    + '.head{text-align:center;border-bottom:1.5px solid #333;padding-bottom:10px;margin-bottom:34px}.head img{height:92px;display:block;margin:0 auto 4px}'
-    + '.head .co{font:700 26px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.02em}.head .ct{font:600 13px system-ui,-apple-system,Segoe UI,sans-serif;color:#222;margin-top:4px}'
-    + 'table{width:100%;border-collapse:collapse}.bx td{border:1px solid #333;padding:9px 10px;vertical-align:top}'
-    + '.to{width:54%;font-weight:700;font-size:17px;line-height:1.4}.k{font-weight:700;font-size:17px;white-space:nowrap}.v{font-size:17px;white-space:nowrap}'
-    + '.it{margin-top:28px}.it th,.it td{border:1px solid #333;padding:6px 10px;font-size:17px}.it th{text-align:left;font-weight:700}.it .n{width:70px}.it .a{width:150px;text-align:right;white-space:nowrap}'
-    + '.it .p{text-align:center}.it .tl{text-align:right;font-weight:700}.it .sp td{height:14px;padding:4px 10px}'
-    + '.pay{border:1px solid #333;border-top:0;padding:26px 12px 16px;font-size:17px;font-weight:700;line-height:1.45}.pay .h{font:700 16px system-ui,-apple-system,Segoe UI,sans-serif;margin-bottom:18px}'
-    + '.sig{margin-top:56px}.sig .for{font:600 12px system-ui,-apple-system,Segoe UI,sans-serif;color:#1f3f8f;text-transform:uppercase}.sig .room{height:74px}.sig .as{font-weight:700}'
-    + '.note{margin:14px 0 0;font-size:14px}.foot{margin-top:26px;border-top:1.5px solid #333;padding-top:8px;text-align:center;font:12px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#222}.foot b{font-size:12.5px}'
-    + '.void{position:absolute;top:38%;left:0;right:0;text-align:center;font:800 78px system-ui,sans-serif;color:rgba(180,0,0,.16);transform:rotate(-24deg);pointer-events:none}'
-    + '.bar{max-width:780px;margin:16px auto 0;display:flex;gap:10px;align-items:center;justify-content:flex-end;font:14px system-ui,-apple-system,Segoe UI,sans-serif}.bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:9px;border:0;background:#0b1e31;color:#fff;cursor:pointer}'
-    + '.office{max-width:780px;margin:10px auto 0;padding:10px 14px;background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;font:13.5px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#3b3214;box-sizing:border-box}'
+    + 'body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;margin:0;background:#eef2f7}'
+    + '.sheet{max-width:794px;margin:14px auto 28px;background:#fff;padding:38px 44px 26px;border-radius:6px;box-sizing:border-box}'
+    + INVOICE_CSS
+    + '.bar{max-width:794px;margin:16px auto 0;display:flex;gap:10px;align-items:center;justify-content:flex-end;font:14px system-ui,-apple-system,Segoe UI,sans-serif}.bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:9px;border:0;background:#0b1e31;color:#fff;cursor:pointer}'
+    + '.office{max-width:794px;margin:10px auto 0;padding:10px 14px;background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;font:13.5px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#3b3214;box-sizing:border-box}'
     + '.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:#0b1e31;color:#fff;font-weight:700;font-size:12px}.mute{color:#5b6b7e}'
-    + '@page{size:A4;margin:12mm}@media print{body{background:#fff}.sheet{margin:0;padding:0;border-radius:0;max-width:none}.bar,.office{display:none}.inv .sheet{page-break-after:always}}'
+    + '@media (max-width:640px){.sheet{padding:22px 16px}.bar,.office{margin-left:10px;margin-right:10px}}'
+    + '@page{size:A4;margin:11mm 12mm}@media print{body{background:#fff}.sheet{margin:0;padding:0;border-radius:0;max-width:none}.bar,.office{display:none}}'
     + '</style></head><body><div class="bar"><button type="button" onclick="window.print()">Print or save as PDF</button></div>'
     /* for the office, never printed */
-    + '<div class="office"><b>For the office — not printed.</b> ' + esc(title) + ' ' + esc(inv.number) + (stateWord ? ' <span class="tag">' + stateWord + '</span>' : '')
+    + '<div class="office"><b>For the office — not printed.</b> ' + esc(live ? title : 'Cancelled invoice') + ' ' + esc(inv.number) + (stateWord ? ' <span class="tag">' + stateWord + '</span>' : '')
       + (inv.due ? ' · due ' + esc(dayWords(inv.due)) : '') + (inv.orderRef ? ' · order ' + esc(inv.orderRef) : '')
+      + (!live && inv.cancelNote ? ' · ' + esc(inv.cancelNote) : '')
       + (inv.paid > 0 ? '<br>Received ' + m(inv.paid) + (inv.outstanding > 0 ? ' · still to pay ' + (X ? 'about ' : '') + m(inv.outstanding) : '') : '')
       + (X ? '<br>Invoiced in ' + esc(X.currency) + '. Value in ' + esc(c.currency) + ' on ' + esc(inv.date) + ' at ' + esc(c.currency) + ' ' + X.rate + ' to 1 ' + esc(X.currency) + ': <b>' + m(inv.gross) + '</b>' + (inv.tax > 0 ? ' (' + c.tax + ' ' + m(inv.tax) + ')' : '') + '.'
         + (inv.adjust ? ' Settled in full by ' + m(inv.gross + inv.adjust) + ' received; exchange difference ' + (inv.adjust > 0 ? '+' : '−') + m(Math.abs(inv.adjust)) + '.' : '') : '')
       + '</div>'
-    + '<div class="sheet">'
-    + (inv.status === 'cancelled' ? '<div class="void">CANCELLED</div>' : '')
-    + '<div class="head">' + (logo && c.code === 'IN' ? '<img src="' + logo + '" alt="' + esc(me.name) + '">' : '<div class="co">' + esc(me.name) + '</div>')
-      + (me.contact ? '<div class="ct">' + esc(me.contact) + '</div>' : '') + '</div>'
-    + '<table class="bx"><tbody><tr><td class="to" rowspan="3">To,<br>' + esc(inv.party) + (inv.address ? '<br>' + nl(inv.address) : '') + (inv.email && !inv.address ? '<br><span style="font-weight:400">' + esc(inv.email) + '</span>' : '')
-      + (taxLabel ? '<br><span style="font-weight:400">' + taxLabel + '</span>' : '') + '</td>'
-      + '<td class="k">' + esc(title === 'Invoice' ? 'Invoice' : title) + ' Number: -</td><td class="v">' + esc(inv.number) + '</td></tr>'
-      + '<tr><td class="k">Invoice Date: -</td><td class="v">' + esc(dayWords(inv.date)) + '</td></tr>'
-      + '<tr><td class="k">' + (inv.due ? 'Due Date: -' : '&nbsp;') + '</td><td class="v">' + (inv.due ? esc(dayWords(inv.due)) : '') + '</td></tr></tbody></table>'
-    + '<table class="it"><thead><tr><th class="n">Sr. No.</th><th>Particulars</th><th class="a">Amount (' + esc(cur) + ')</th></tr></thead><tbody>'
-    + inv.items.map((i, n) => '<tr><td class="n">' + (n + 1) + '</td><td class="p">' + esc(i.text) + '</td><td class="a">' + (X ? f(i.fx) : m(i.amount)) + '</td></tr>').join('')
-    + (inv.items.length < 3 ? blank.repeat(3 - inv.items.length) : '')
-    /* tax is printed when tax is charged, and only then */
-    + (inv.tax > 0 ? '<tr><td class="n"></td><td class="tl">Taxable value</td><td class="a">' + f(net) + '</td></tr><tr><td class="n"></td><td class="tl">' + c.tax + ' ' + inv.taxRate + '%</td><td class="a">' + f(tax) + '</td></tr>' : '')
-    + '<tr><td class="n"></td><td class="tl">Total Amount in ' + esc(cur) + '</td><td class="a"><b>' + f(gross) + '</b></td></tr>'
-    + blank + '</tbody></table>'
-    + '<div class="pay">' + (me.bank ? '<div class="h">Affiliated Bank Details for Payment Transfer:</div>' + nl(me.bank) : '')
-      + (inv.note ? '<div class="note" style="font-weight:400">' + nl(inv.note) + '</div>' : '')
-      + (X && inv.tax > 0 ? '<div class="note" style="font-weight:400">Value in ' + esc(c.currency) + ' at ' + X.rate + ' to 1 ' + esc(X.currency) + ': ' + m(inv.gross) + ', of which ' + c.tax + ' ' + m(inv.tax) + '.</div>' : '')
-      + '<div class="sig"><div class="for">For ' + esc(me.name) + '</div><div class="room"></div><div class="as">Authorised Signatory<br>Stamp &amp; Sign</div></div></div>'
-    + '<div class="foot"><b>' + esc(me.name).toUpperCase() + '</b><br>' + esc(String(me.address || '').replace(/\s*\n\s*/g, ', '))
-      + ((me.register || me.taxId) ? '<br>' + [me.register ? (c.code === 'IN' ? 'CIN: ' : '') + esc(me.register) : '', me.taxId ? (c.code === 'IN' ? 'GSTIN: ' : 'VAT ID: ') + esc(me.taxId) : ''].filter(Boolean).join(' &nbsp;|&nbsp; ') : '') + '</div>'
-    + '</div></body></html>';
+    + '<div class="sheet">' + sheet + '</div>' + INVOICE_FIT + '</body></html>';
 }
 
-module.exports = { open, COMPANIES, KINDS, taxable, taxIn, invoiceHtml, isGstin, FX_CURRENCIES, fxMoney };
+module.exports = { open, COMPANIES, KINDS, taxable, taxIn, invoiceHtml, isGstin, FX_CURRENCIES, fxMoney, IN_STATES, placeName, amountWords, totalsOf, INVOICE_CSS, INVOICE_FIT };

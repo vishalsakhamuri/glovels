@@ -365,6 +365,8 @@ node attendancetest.js | tail -1 | sed 's/^/  attendancetest.js   /' | tee -a "$
 node navstudentstest.js | tail -1 | sed 's/^/  navstudentstest.js  /' | tee -a "$REPORT"
 # patch 309: Finance — statements (PDF), matching, invoices, the year's books, two companies — own server (8311).
 node financetest.js | tail -1 | sed 's/^/  financetest.js      /' | tee -a "$REPORT"
+# patch 365: the invoicing screen — tax invoice as the office issues it, change, cancel, put back, delete, the accountant, one page, phones — own server (8365).
+node financeinvoicetest.js | tail -1 | sed 's/^/  financeinvoicetest.js /' | tee -a "$REPORT"
 
 # patches 334–339: phone Back arrow; Leads date filter and Sort; the SLA switch; notifications in the bell; Students close/reopen/delete.
 run phonebacktest.js    8099

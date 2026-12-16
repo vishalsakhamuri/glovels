@@ -122,6 +122,39 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
 }
 .kpi b{font-size:21px}
 .card .bar .inp{min-width:200px}
+/* Patch 365 — the invoice form and the list of invoices */
+.step{font:800 13px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:20px 0 10px;padding-top:14px;border-top:1px solid var(--rule)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 12px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}.fl>span{font-size:11.5px;font-weight:700;color:var(--mute)}
+.fl .inp,.fl .sel{width:100%;min-width:0!important;border-radius:12px;padding:9px 12px;font-size:13.5px}
+.lhead,.lrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 80px 130px 130px 40px;gap:8px;align-items:center}
+.lhead.noSac,.lrow.noSac{grid-template-columns:minmax(0,1fr) 80px 130px 130px 40px}
+.lhead{font-size:11.5px;font-weight:700;color:var(--mute);padding:0 2px 4px}.lhead .r,.lrow .r{text-align:right}
+.lrow{margin-bottom:8px}.lrow .inp{min-width:0!important;width:100%;border-radius:12px;padding:9px 12px;font-size:13.5px}.lrow b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .btn.sm{padding:6px 0;min-height:36px}
+.tbox{margin:12px 0 0 auto;max-width:360px;background:var(--sky);border-radius:14px;padding:12px 16px}.tbox div{display:flex;justify-content:space-between;gap:14px;padding:3px 0;font-size:13px}.tbox div b{font-weight:700}
+.tbox .g{font-size:17px;border-top:1px solid var(--rule);margin-top:6px;padding-top:8px}.tbox .g b{font:800 19px/1.2 var(--disp)}
+#iEd{border-color:var(--ink);box-shadow:0 10px 30px rgba(11,30,49,.10)}
+#iEd .sel,#iEd .inp,#iq,#ikind{min-height:38px}
+#iEd .btn,#iEd .tabs button,.ilist .btn,#ist button{min-height:36px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+/* the list as cards wherever the table would not fit beside the menu */
+@media (max-width:1340px){
+  .ilist thead{display:none}.ilist table{display:block}.ilist tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+  .ilist tr{display:block;border:1px solid var(--rule);border-radius:14px;padding:10px 12px;min-width:0}.ilist tr#imore{grid-column:1/-1;border-color:var(--ink)}
+  .ilist td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border:0;padding:3px 0;text-align:right;white-space:normal!important;min-width:0!important}
+  .ilist td[data-l]::before{content:attr(data-l);color:var(--mute);font-weight:700;font-size:11.5px;text-align:left;flex:none}
+  .ilist td br{display:none}.ilist td .muted{margin-left:6px}
+  .ilist td.act{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;text-align:left;padding-top:8px}.ilist #imore td.act{display:block;background:none!important}
+  .ilist .btn.sm{padding:8px 13px;font-size:12.5px}
+}
+@media (max-width:760px){
+  .lhead{display:none}
+  .lrow,.lrow.noSac{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);background:#f4f7fb;border-radius:14px;padding:10px}
+  .lrow.noSac{grid-template-columns:72px minmax(0,1fr) 44px}
+  .lrow [data-it="t"]{grid-column:1/-1}.lrow [data-it="x"]{grid-column:1/3;text-align:left}.lrow [data-it="rm"]{justify-self:end;width:44px}
+  .tbox{max-width:none}
+  #ist{width:100%}
+}
 </style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b1e31"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
@@ -216,7 +249,7 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
          "For the accountant", and is told why a change is refused before trying one. */
       if (d.readOnly && !$('#roNote')) {
         var rn = document.createElement('div'); rn.id = 'roNote'; rn.className = 'note';
-        rn.textContent = 'You are signed in as the accountant: you can look at everything here and download it. Changes to the books are made by the office.';
+        rn.textContent = 'You are signed in as the accountant: you raise, change, cancel and delete invoices and keep the customers (Invoices tab), and can look at and download everything else. The bank and the company\u2019s details are changed by the office.';
         var vw = $('#view'); vw.parentNode.insertBefore(rn, vw);
         if (!/\/[a-z]/.test(location.hash || '')) TAB = 'pack';
       }
@@ -485,38 +518,225 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
     if ($('#pClose')) $('#pClose').onclick = function () { OPEN = 0; paintLines(); };
   }
 
-  /* ---------------- invoices ---------------- */
+  /* ---------------- invoices ----------------
+     Patch 365 (owner, 16 Dec: "invoices which are created cannot be edited,
+     we cannot create invoices for universities or others, we cannot edit,
+     modify, add, cancel or delete … invoices cannot be created without
+     student … we need proper invoicing system where invoices can be created
+     by accountant"). The tab is the list of invoices with one button, New
+     invoice. The same form raises an invoice and changes one: who it is to
+     (a student, a university or partner, anyone else), lines that can be
+     added and taken off — description, HSN/SAC, quantity, rate — GST added
+     to the lines or inside them, the place of supply, the currency. Each
+     invoice opens, prints, is changed, copied, cancelled, put back, deleted. */
+  var IF = { q: '', state: 'all', kind: 'all' }, ED = null;
+  var ISTATE = { paid: ['checked', 'Paid'], part: ['stale', 'Part paid'], unpaid: ['pending', 'Unpaid'], overdue: ['flagged', 'Overdue'], cancelled: ['skip', 'Cancelled'] };
+  var IKIND = { student: 'Student', partner: 'University / partner', manual: 'Other' };
+  var remember = function (k, v) { try { if (v === undefined) return localStorage.getItem('glv-fin-' + k) || ''; localStorage.setItem('glv-fin-' + k, v); } catch (e) { /* not kept */ } return ''; };
+  var invById = function (id) { return INVS.filter(function (x) { return String(x.id) === String(id); })[0]; };
+  /* what the lines come to, the way the server works it out */
+  var totalsOf = function (sum, rate, mode, round) {
+    if (mode === 'ex') { var tx = rate > 0 ? Math.round(sum * rate / 100) : 0, ro = round ? Math.round((sum + tx) / 100) * 100 - (sum + tx) : 0; return { net: sum, tax: tx, roundOff: ro, gross: sum + tx + ro }; }
+    var t = rate > 0 ? Math.round(sum - sum / (1 + rate / 100)) : 0; return { net: sum - t, tax: t, roundOff: 0, gross: sum };
+  };
+  var placeOpts = function (val) {
+    return '<option value="">Place of supply\u2026</option>' + Object.keys(B.states || {}).sort(function (a, b) { return B.states[a].localeCompare(B.states[b]); }).map(function (k) { return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(B.states[k]) + ' (' + k + ')</option>'; }).join('') +
+      '<option value="OUT"' + (val === 'OUT' ? ' selected' : '') + '>Outside India</option>';
+  };
+  var homeState = function () { var g = String((B.settings || {}).taxId || '').replace(/\s+/g, ''); return /^[0-9]{2}[A-Za-z]{5}/.test(g) ? g.slice(0, 2) : ''; };
+  var stateOfGstin = function (v) { var g = String(v || '').toUpperCase().replace(/\s+/g, ''); return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g) && (B.states || {})[g.slice(0, 2)] ? g.slice(0, 2) : ''; };
+
   function vInvoices() {
-    var v = $('#view');
-    v.innerHTML = '<div class="card"><h2>Raise an invoice</h2><p class="sub">Amounts are what the customer pays, ' + B.tax + ' inside. The number comes from ' + esc(B.settings.name) + '’s own series (next: <b>' + esc(B.settings.series) + String(B.settings.next).padStart(4, '0') + '</b>) and is never used twice.</p>' +
-      '<div class="bar"><div class="tabs" style="margin:0" id="ik"><button type="button" data-k="student" aria-pressed="true">A student</button><button type="button" data-k="partner" aria-pressed="false">A university or partner</button><button type="button" data-k="manual" aria-pressed="false">Anyone else</button></div></div><div id="iform"></div>' +
-      '<div class="bar" id="iCurBar" style="margin:10px 0 0"><label class="muted" style="font-size:12px">Currency of the invoice <select class="sel" id="iCur"><option value="">' + esc(B.currency || (CO === 'DE' ? 'EUR' : 'INR')) + ' \u2014 the book\u2019s own</option>' +
-        (B.fx || []).map(function (x) { return '<option value="' + x.code + '" data-rate="' + (x.rate || '') + '">' + x.code + '</option>'; }).join('') + '</select></label>' +
-        '<label class="muted" id="iFxWrap" style="font-size:12px;display:none">1 <span id="iFxCode"></span> = <input class="inp" id="iFx" inputmode="decimal" style="min-width:0;width:110px;text-align:right"> ' + esc(B.currency || (CO === 'DE' ? 'EUR' : 'INR')) + ' today</label>' +
-        '<span class="muted" id="iFxNote" style="font-size:12.5px;display:none">Type the amounts in that currency. The value in the book is an estimate at this rate; when the bank line that paid it is matched, what the bank credited becomes the real figure.</span></div></div>' +
-      '<div class="card"><h2>Invoices</h2><div id="ilist"><p class="muted">Loading…</p></div></div>';
-    var KIND = 'student', DATA = null;
+    var v = $('#view'); ED = null;
+    v.innerHTML = '<div class="card"><div class="bar" style="margin:0 0 12px"><div style="min-width:0"><h2>Invoices</h2><p class="sub" style="margin:0">' + esc(B.settings.name) + ' \u2014 the next invoice will be <b>' + esc(B.settings.series) + String(B.settings.next).padStart(4, '0') + '</b>.</p></div><span class="spacer"></span>' +
+        '<button type="button" class="btn pri" id="iNew" style="padding:11px 20px;font-size:14px">+ New invoice</button></div><div class="kpis" id="iKpis" style="margin:0"></div></div>' +
+      '<div class="card" id="iEd" hidden></div>' +
+      '<div class="card"><div class="bar" style="margin:0 0 12px"><input class="inp" id="iq" type="search" placeholder="Search a number or a name" value="' + esc(IF.q) + '" style="min-width:210px">' +
+        '<div class="tabs" id="ist" style="margin:0">' + [['all', 'All'], ['owed', 'Unpaid'], ['paid', 'Paid'], ['overdue', 'Overdue'], ['cancelled', 'Cancelled']].map(function (s) { return '<button type="button" data-ist="' + s[0] + '" aria-pressed="' + (IF.state === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+        '<select class="sel" id="ikind" aria-label="Who the invoices are to"><option value="all">To anyone</option><option value="student">Students</option><option value="partner">Universities and partners</option><option value="manual">Others</option></select></div>' +
+        '<div id="ilist" class="ilist"><p class="muted">Loading\u2026</p></div></div>';
+    $('#ikind').value = IF.kind;
+    $('#iNew').onclick = function () { openEditor({ mode: 'new' }); };
+    $('#iq').oninput = function () { IF.q = this.value; paintInvoices(); };
+    $('#ikind').onchange = function () { IF.kind = this.value; paintInvoices(); };
+    $('#ist').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; IF.state = b.dataset.ist; [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); paintInvoices(); };
+    return api('/api/staff/finance/invoices?company=' + CO).then(function (d) {
+      INVS = d.invoices; IORDERS = (d.orders || []).filter(function (o) { return o.gross > 0; });
+      paintInvoices();
+      api('/api/staff/finance/customers?company=' + CO).then(function (l) { CUSTS = l.customers || []; }).catch(function () { /* the form works without the list */ });
+      students().catch(function () { /* the form says so */ });
+    }).catch(function (e) { $('#ilist').innerHTML = '<div class="note bad">' + esc(e.message) + '</div>'; });
+  }
+  var IORDERS = [];
+  function paintInvoices() {
+    var live = INVS.filter(function (i) { return i.status !== 'cancelled'; });
+    var sum = function (l, k) { return l.reduce(function (a, i) { return a + (i[k] || 0); }, 0); };
+    var over = live.filter(function (i) { return i.state === 'overdue'; });
+    var kpi = function (b, s, c) { return '<div class="kpi"><b' + (c ? ' style="color:' + c + '"' : '') + '>' + b + '</b><span>' + s + '</span></div>'; };
+    if ($('#iKpis')) $('#iKpis').innerHTML = kpi(money(sum(live, 'gross')), live.length + ' invoice' + (live.length === 1 ? '' : 's') + ' raised') + kpi(money(sum(live, 'paid')), 'received on them') +
+      kpi(money(sum(live, 'outstanding')), 'still unpaid', sum(live, 'outstanding') ? 'var(--soon)' : '') + kpi(money(sum(over, 'outstanding')), over.length + ' past the due date', over.length ? 'var(--late)' : '') +
+      (INVS.length - live.length ? kpi(String(INVS.length - live.length), 'cancelled') : '');
+    var q = IF.q.trim().toLowerCase();
+    var rows = INVS.filter(function (i) {
+      if (IF.kind !== 'all' && i.kind !== IF.kind) return false;
+      if (IF.state === 'owed' && !(i.outstanding > 0)) return false;
+      if (IF.state === 'paid' && i.state !== 'paid') return false;
+      if (IF.state === 'overdue' && i.state !== 'overdue') return false;
+      if (IF.state === 'cancelled' && i.status !== 'cancelled') return false;
+      return !q || (i.number + ' ' + i.party + ' ' + (i.orderRef || '') + ' ' + (i.email || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    var el = $('#ilist'); if (!el) return;
+    if (!INVS.length) { el.innerHTML = '<div class="empty"><b>No invoices yet in this company.</b>Press \u201c+ New invoice\u201d to raise the first one \u2014 to a student, a university or partner, or anyone else.</div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div class="empty"><b>No invoice matches.</b>Clear the search, or choose \u201cAll\u201d.</div>'; return; }
+    el.innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>Number</th><th>Date</th><th>To</th><th class="r">Total</th><th class="r">Received</th><th class="r">Unpaid</th><th>Status</th><th></th></tr></thead><tbody>' +
+      rows.map(function (i) {
+        var st = ISTATE[i.state] || ISTATE.unpaid, off = i.status === 'cancelled';
+        return '<tr data-inv="' + i.id + '"' + (off ? ' style="color:var(--mute)"' : '') + '><td data-l="Number" style="white-space:nowrap"><button type="button" data-iview="' + i.id + '" title="Open this invoice" style="border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--ink);text-decoration:underline;cursor:pointer">' + esc(i.number) + '</button></td>' +
+          '<td data-l="Date" style="white-space:nowrap">' + esc(i.date) + '</td><td data-l="To" style="min-width:150px">' + esc(i.party) + '<br><span class="muted" style="font-size:12px">' + (IKIND[i.kind] || '') + (i.orderRef ? ' \u00b7 ' + esc(i.orderRef) : '') + '</span>' + (off && i.cancelNote ? '<br><span class="muted">Cancelled: ' + esc(i.cancelNote) + '</span>' : '') + '</td>' +
+          '<td data-l="Total" class="r">' + (i.fx ? fxm(i.fx.currency, i.fx.gross) + '<br><span class="muted" style="font-weight:400">' + (i.adjust ? 'came as ' + money(i.gross + i.adjust) : 'about ' + money(i.gross)) + '</span>' : money(i.gross) + (i.tax ? '<br><span class="muted" style="font-weight:400;font-size:12px">' + B.tax + ' ' + money(i.tax) + '</span>' : '')) + '</td>' +
+          '<td data-l="Received" class="r">' + money(i.paid) + (i.cash ? '<br><span class="muted">cash ' + money(i.cash) + '</span>' : '') + '</td><td data-l="Unpaid" class="r">' + money(i.outstanding) + '</td>' +
+          '<td data-l="Status"><span class="pill ' + st[0] + '">' + st[1] + '</span></td>' +
+          '<td class="act" style="white-space:nowrap"><button type="button" class="btn sm pri" data-iview="' + i.id + '">Open</button> ' + (off ? '<button type="button" class="btn sm" data-ireinstate="' + i.id + '" data-num="' + esc(i.number) + '">Put back</button> ' : '<button type="button" class="btn sm" data-iedit="' + i.id + '">Edit</button> ') +
+            '<a class="btn sm" href="/api/staff/finance/invoice/' + i.id + '/print" target="_blank" rel="noopener">Print</a> <button type="button" class="btn sm" data-imore="' + i.id + '" aria-expanded="false">More</button></td></tr>';
+      }).join('') + '</tbody></table></div>' + (rows.length < INVS.length ? '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Showing ' + rows.length + ' of ' + INVS.length + '.</p>' : '');
+  }
+  /* The rest of what can be done to one invoice, under its row. */
+  function moreRow(id, btn) {
+    var old = document.getElementById('imore'), was = old && old.dataset.for === String(id); if (old) old.remove();
+    [].forEach.call(document.querySelectorAll('[data-imore]'), function (b) { b.setAttribute('aria-expanded', 'false'); });
+    if (was) return;
+    var i = invById(id); if (!i) return;
+    var off = i.status === 'cancelled', tr = document.createElement('tr'); tr.id = 'imore'; tr.dataset.for = String(id);
+    var lastOne = i.number === B.settings.series + String(B.settings.next - 1).padStart(4, '0');
+    tr.innerHTML = '<td colspan="8" class="act" style="background:var(--sky)"><div class="bar" style="margin:0"><b>' + esc(i.number) + '</b>' +
+      (!off && !i.orderRef && i.outstanding > 0 ? '<button type="button" class="btn sm" data-cash="' + i.id + '" data-owed="' + money(i.outstanding) + '">Paid in cash</button>' : '') +
+      (i.cash ? '<button type="button" class="btn sm" data-uncash="' + i.id + '">Take cash off</button>' : '') +
+      (!i.orderRef ? '<button type="button" class="btn sm" data-icopy="' + i.id + '">Copy to a new invoice</button>' : '') +
+      (off ? '<button type="button" class="btn sm" data-ireinstate="' + i.id + '" data-num="' + esc(i.number) + '">Put back</button>' : '<button type="button" class="btn sm" data-cancel="' + i.id + '" data-num="' + esc(i.number) + '">Cancel invoice</button>') +
+      '<button type="button" class="btn sm" data-idelete="' + i.id + '" data-num="' + esc(i.number) + '" data-last="' + (lastOne ? '1' : '') + '" style="color:var(--late)">Delete</button></div>' +
+      '<p class="muted" style="margin:8px 0 0;font-size:12.5px">Cancel keeps the invoice in the list, struck out, and it can be put back. Delete removes it for good \u2014 for one raised by mistake.' + (i.paid > 0 && !i.orderRef ? ' Money has been received on this one: take that off first (Open shows it).' : '') + '</p></td>';
+    btn.closest('tr').after(tr); btn.setAttribute('aria-expanded', 'true');
+  }
+
+  /* ---- the invoice form: a new invoice, a change to one, a copy of one ---- */
+  function openEditor(seed) {
+    var box = $('#iEd'); if (!box) return;
+    var inv = seed.id ? invById(seed.id) : null;
+    if (seed.id && !inv) { ED = null; box.hidden = true; return; }
+    var edit = seed.mode === 'edit', copy = seed.mode === 'copy';
+    var src = edit || copy ? inv : null;
+    var S = ED = { mode: seed.mode, id: seed.id || 0, kind: src ? src.kind : (seed.kind || remember('kind') || 'partner') };
+    if (['student', 'partner', 'manual'].indexOf(S.kind) < 0) S.kind = 'partner';
+    var order = edit && inv.orderRef ? inv.orderRef : '';
+    var fxCur = src && src.fx ? src.fx.currency : '';
+    var book = B.currency || (CO === 'DE' ? 'EUR' : 'INR');
+    var rows0 = src ? (src.items || []).map(function (x) {
+      var amount = fxCur ? Number(x.fx) || 0 : Number(x.amount) || 0, qty = Number(x.qty) > 0 ? Number(x.qty) : 1;
+      return { text: x.text, sac: x.sac || '', qty: qty, rate: x.qty != null ? (fxCur ? Number(x.fxUnit) || amount / qty : Number(x.rate) || amount / qty) : amount };
+    }) : [{ text: '', sac: B.settings.sac || '', qty: 1, rate: 0 }];
+    var mode0 = src ? src.taxMode : (remember('mode') || 'ex');
+    var rate0 = src ? src.taxRate : (CO === 'DE' ? 0 : B.rates[0]);
+    var curSel = function (id, val) { return '<select class="sel" id="' + id + '"><option value="">' + esc(book) + ' \u2014 the book\u2019s own</option>' + (B.fx || []).map(function (x) { return '<option value="' + x.code + '" data-rate="' + (x.rate || '') + '"' + (x.code === val ? ' selected' : '') + '>' + x.code + '</option>'; }).join('') + '</select>'; };
+    var lab = function (t, inner, extra) { return '<label class="fl"' + (extra || '') + '><span>' + t + '</span>' + inner + '</label>'; };
+    box.hidden = false;
+    box.innerHTML = '<div class="bar" style="margin:0 0 6px"><h2 style="margin:0">' + (edit ? 'Change invoice ' + esc(inv.number) : copy ? 'New invoice, copied from ' + esc(inv.number) : 'New invoice') + '</h2><span class="spacer"></span><button type="button" class="btn sm" id="iClose">Close</button></div>' +
+      '<p class="sub">' + (edit ? 'The number stays ' + esc(inv.number) + '. Everything else can be changed' + (inv.paid > 0 && !order ? '; the total cannot go below the ' + money(inv.paid) + ' already received on it' : '') + (order ? '. It is part of order ' + esc(order) + ', so it has one line and the order\u2019s own ' + B.tax : '') + '.'
+        : 'It will be numbered <b>' + esc(B.settings.series) + String(B.settings.next).padStart(4, '0') + '</b>.') + '</p>' +
+      /* 1 — who it is to */
+      '<h3 class="step">1 \u00b7 Invoice to</h3>' +
+      (edit && inv.kind === 'student' ? '<p style="margin:0 0 10px"><b>' + esc(inv.party) + '</b> <span class="muted">\u2014 student' + (order ? ', order ' + esc(order) : '') + '</span></p>'
+        : '<div class="tabs" id="ik" style="margin:0 0 10px">' + (edit ? '' : '<button type="button" data-k="student">A student</button>') + '<button type="button" data-k="partner">A university or partner</button><button type="button" data-k="manual">Anyone else</button></div>') +
+      '<div id="iform"></div>' +
+      '<div class="fgrid"><div id="iPartyWrap" style="display:contents">' + lab('Name on the invoice', '<input class="inp" id="iParty" value="' + esc(src ? src.party : '') + '">') + '</div>' +
+        lab('Email (optional)', '<input class="inp" id="iEmail" value="' + esc(src ? src.email : '') + '">') +
+        lab('Their ' + (CO === 'IN' ? 'GSTIN' : 'VAT ID') + ' (optional)', '<input class="inp" id="iTax" value="' + esc(src ? src.taxId : '') + '">') +
+        (CO === 'IN' ? lab('Place of supply', '<select class="sel" id="iPlace">' + placeOpts(src ? src.place : '') + '</select>') : '') +
+        lab('Address (optional) \u2014 one line under another', '<textarea class="inp" id="iAddr" rows="2" style="min-height:58px;resize:vertical;border-radius:14px">' + esc(src ? src.address : '') + '</textarea>', ' style="grid-column:1/-1"') + '</div>' +
+      /* 2 — the invoice */
+      '<h3 class="step">2 \u00b7 The invoice</h3><div class="fgrid">' +
+        lab('Invoice date', '<input class="inp" id="iDate" type="date" value="' + esc(edit ? inv.date : '') + '" title="Today if left blank; an earlier date for an invoice of a past month">') +
+        lab('Due date', '<input class="inp" id="iDue" type="date" value="' + esc(edit ? inv.due : '') + '" title="Left blank, the invoice says Due on Receipt">') +
+        (order ? '' : lab('Currency', curSel('iCur', fxCur))) +
+        '<label class="fl" id="iFxWrap" style="display:none"><span>1 <b id="iFxCode"></b> in ' + esc(book) + '</span><input class="inp" id="iFx" inputmode="decimal" value="' + (src && src.fx ? src.fx.rate : '') + '" style="text-align:right"></label>' +
+        lab(B.tax, '<select class="sel" id="iRate"' + (order ? ' disabled' : '') + '>' + B.rates.map(function (r) { return '<option value="' + r + '"' + (r === rate0 ? ' selected' : '') + '>' + (r ? B.tax + ' ' + r + '%' : 'No ' + B.tax + ' (0%)') + '</option>'; }).join('') + '</select>') +
+        lab('The amounts typed are', '<select class="sel" id="iMode"' + (order ? ' disabled' : '') + '><option value="ex"' + (mode0 === 'ex' && !order ? ' selected' : '') + '>before ' + B.tax + ' \u2014 ' + B.tax + ' is added on top</option><option value="in"' + (mode0 !== 'ex' || order ? ' selected' : '') + '>including ' + B.tax + '</option></select>') + '</div>' +
+      '<p class="muted" id="iFxNote" style="display:none;margin:8px 0 0;font-size:12.5px">Type the amounts in that currency. The value in the book is an estimate at this rate; when the bank line that paid it is matched, what the bank credited becomes the real figure.</p>' +
+      /* 3 — the lines */
+      '<h3 class="step">3 \u00b7 What it is for</h3><div class="lhead' + (CO === 'IN' ? '' : ' noSac') + '"><span>Description</span>' + (CO === 'IN' ? '<span>HSN/SAC</span>' : '') + '<span class="r">Qty</span><span class="r">Rate</span><span class="r">Amount</span><span></span></div><div id="iRows"></div>' +
+      '<div class="bar" style="margin:8px 0 0">' + (order ? '' : '<button type="button" class="btn sm" id="iAdd">+ Add a line</button>') + '<label class="sw" id="iRoundWrap"><input type="checkbox" id="iRound"' + (src && src.roundOff ? ' checked' : '') + '> Round the total to a whole ' + (book === 'INR' ? 'rupee' : 'unit') + '</label></div>' +
+      '<div class="tbox" id="iTot"></div>' +
+      lab('Note printed on the invoice (optional)', '<input class="inp" id="iNote" value="' + esc(edit ? inv.note : '') + '">', ' style="margin-top:12px"') +
+      '<div class="bar" style="margin:16px 0 0"><button type="button" class="btn pri" id="iGo" style="padding:11px 22px;font-size:14px">' + (edit ? 'Save changes' : 'Raise invoice') + '</button><button type="button" class="btn" id="iClose2">Close without saving</button></div>';
+
+    var rowHtml = function (r) {
+      return '<div class="lrow' + (CO === 'IN' ? '' : ' noSac') + '"><input class="inp" data-it="t" placeholder="What it is for" aria-label="Description" value="' + esc(r.text) + '">' + (CO === 'IN' ? '<input class="inp" data-it="s" placeholder="HSN/SAC" inputmode="numeric" value="' + esc(r.sac || '') + '">' : '') +
+        '<input class="inp r" data-it="q" inputmode="decimal" placeholder="Qty" aria-label="Quantity" value="' + (order ? '1' : String(r.qty)) + '"' + (order ? ' disabled' : '') + '><input class="inp r" data-it="a" inputmode="decimal" placeholder="Rate" aria-label="Rate" value="' + (r.rate ? major(r.rate) : '') + '">' +
+        '<b class="r" data-it="x"></b>' + (order ? '<span></span>' : '<button type="button" class="btn sm" data-it="rm" title="Take this line off" aria-label="Take this line off">\u2715</button>') + '</div>';
+    };
+    $('#iRows').innerHTML = rows0.map(rowHtml).join('');
+    var show = function (n) { var c = $('#iCur') && $('#iCur').value; return c ? fxm(c, n) : money(n); };
+    var readRows = function () {
+      return [].map.call(document.querySelectorAll('#iRows .lrow'), function (r) {
+        var g = function (k) { var e = r.querySelector('[data-it="' + k + '"]'); return e ? e.value.trim() : ''; };
+        var qty = Number(g('q').replace(/,/g, '')); if (!(qty > 0)) qty = g('q') ? 0 : 1;
+        var rate = toMinor(g('a'));
+        return { el: r, text: g('t'), sac: g('s'), qty: Math.round(qty * 100) / 100, rate: rate, amount: Math.round(qty * rate), typedRate: g('a') };
+      });
+    };
+    var recalc = function () {
+      var rows = readRows(), sum = 0;
+      rows.forEach(function (r) { sum += r.amount; r.el.querySelector('[data-it="x"]').textContent = r.amount ? show(r.amount) : '\u2014'; });
+      var mode = $('#iMode').value, rate = Number($('#iRate').value), ex = mode === 'ex';
+      $('#iRoundWrap').style.display = ex ? '' : 'none';
+      var T = totalsOf(sum, rate, mode, ex && $('#iRound').checked);
+      var place = $('#iPlace') ? $('#iPlace').value : '', home = homeState();
+      var taxName = CO !== 'IN' ? B.tax + ' ' + rate + '%' : (place && place === home ? 'CGST ' + rate / 2 + '% + SGST ' + rate / 2 + '%' : place ? 'IGST ' + rate + '%' : 'GST ' + rate + '%');
+      var line = function (k, val, big) { return '<div' + (big ? ' class="g"' : '') + '><span>' + k + '</span><b>' + val + '</b></div>'; };
+      $('#iTot').innerHTML = (T.tax || ex ? line(ex ? 'Sub total' : 'Taxable value', show(T.net)) + (rate > 0 ? line(taxName, show(T.tax)) : '') : '') + (T.roundOff ? line('Rounding', show(T.roundOff)) : '') + line('Total', show(T.gross), true) +
+        (edit && inv.paid > 0 && !order ? line('Already received', money(inv.paid)) : '');
+      return { rows: rows, T: T };
+    };
+    box.oninput = function (e) { if (e.target.closest('#iRows') || e.target.id === 'iFx') recalc(); if (e.target.id === 'iTax' && $('#iPlace') && !$('#iPlace').dataset.touched) { var st = stateOfGstin(e.target.value); if (st) { $('#iPlace').value = st; recalc(); } } };
+    box.onchange = function (e) {
+      if (e.target.id === 'iPlace') e.target.dataset.touched = '1';
+      if (e.target.id === 'iMode' && !edit) remember('mode', e.target.value);
+      if (['iMode', 'iRate', 'iRound', 'iPlace'].indexOf(e.target.id) >= 0) recalc();
+    };
+    $('#iRows').onclick = function (e) { var b = e.target.closest('[data-it="rm"]'); if (!b) return; if (document.querySelectorAll('#iRows .lrow').length > 1) b.closest('.lrow').remove(); else [].forEach.call(b.closest('.lrow').querySelectorAll('input'), function (i) { i.value = i.dataset.it === 'q' ? '1' : ''; }); recalc(); };
+    if ($('#iAdd')) $('#iAdd').onclick = function () { if (document.querySelectorAll('#iRows .lrow').length >= 30) return toast('An invoice takes up to 30 lines.', true); $('#iRows').insertAdjacentHTML('beforeend', rowHtml({ text: '', sac: B.settings.sac || '', qty: 1, rate: 0 })); var l = $('#iRows').lastElementChild; l.querySelector('input').focus(); recalc(); };
+    if ($('#iCur')) { $('#iCur').onchange = function () { var on = !!this.value, o = this.options[this.selectedIndex]; $('#iFxWrap').style.display = on ? '' : 'none'; $('#iFxNote').style.display = on ? '' : 'none'; $('#iFxCode').textContent = this.value; if (on && !(src && src.fx && src.fx.currency === this.value && $('#iFx').value)) $('#iFx').value = o.dataset.rate || ''; if (!on) $('#iFx').value = ''; recalc(); };
+      if (fxCur) { $('#iFxWrap').style.display = ''; $('#iFxNote').style.display = ''; $('#iFxCode').textContent = fxCur; } }
+    var shut = function () { ED = null; box.hidden = true; box.innerHTML = ''; };
+    $('#iClose').onclick = shut; $('#iClose2').onclick = shut;
+
+    /* who it is to: a student from the list, or a customer (saved, or typed here) */
     var form = function () {
-      var f = $('#iform');
-      if (KIND === 'student') {
-        var os = (DATA.orders || []).filter(function (o) { return o.gross > 0; });
+      var f = $('#iform'); if (!f) return;
+      var ik = $('#ik'); if (ik) [].forEach.call(ik.children, function (x) { x.setAttribute('aria-pressed', String(x.dataset.k === S.kind)); });
+      if (edit && inv.kind === 'student') { f.innerHTML = ''; return; }
+      if (S.kind === 'student') {
         var SL = STUDENTS || [];
         var opts = function (find) { find = (find || '').toLowerCase(); var hit = function (t) { return !find || t.toLowerCase().indexOf(find) >= 0; };
-          var a = os.filter(function (o) { return hit((o.name || '') + ' ' + o.ref); }).map(function (o) { return '<option value="' + esc(o.ref) + '">' + esc(o.name || o.ref) + ' — ' + esc(o.ref) + ' — ' + money(o.gross) + ' (' + money(o.outstanding) + ' owed)</option>'; }).join('');
-          var b = SL.filter(function (x) { return hit(x.name + ' ' + x.email); }).slice(0, 300).map(function (x) { return '<option value="s:' + x.id + '">' + esc(x.name || x.email) + ' — ' + esc(x.email) + '</option>'; }).join('');
-          return '<option value="">Choose the student…</option>' + (a ? '<optgroup label="Their order on the site">' + a + '</optgroup>' : '') + (b ? '<optgroup label="Any student — invoice an amount">' + b + '</optgroup>' : ''); };
-        f.innerHTML = '<div class="bar" style="margin:0"><input class="inp" id="iFind" placeholder="Search a student" style="min-width:170px"><select class="sel" id="iOrder" style="max-width:420px">' + opts('') + '</select>' +
-          '<input class="inp" id="iAmt" inputmode="decimal" placeholder="Amount" style="min-width:0;width:150px;text-align:right"><label class="muted" style="font-size:12px">Invoice date <input class="inp" id="iDate" type="date" title="Invoice date — today if left blank; an earlier date for an invoice of a past month or year" style="min-width:150px"></label><label class="muted" style="font-size:12px">Due <input class="inp" id="iDue" type="date" title="Due date" style="min-width:150px"></label><button type="button" class="btn pri" id="iGo">Raise it</button></div>' +
-          '<div class="bar" id="iLoose" style="margin:10px 0 0;display:none"><input class="inp" id="iText" placeholder="What it is for, e.g. Germany admission services — first instalment" style="flex:1"><select class="sel" id="iSRate">' + B.rates.map(function (r) { return '<option value="' + r + '">' + (r ? B.tax + ' ' + r + '% (inside the amount)' : 'No ' + B.tax + ' (0%) — student abroad') + '</option>'; }).join('') + '</select></div>' +
-          '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Any student can be invoiced, with or without an order on the site, and as many times as there are instalments. For an order, a blank amount means all that is not yet invoiced. Counsellors can also raise these from the student’s file.</p>';
-        $('#iFind').oninput = function () { $('#iOrder').innerHTML = opts(this.value); $('#iLoose').style.display = 'none'; };
-        $('#iOrder').onchange = function () { $('#iLoose').style.display = this.value.indexOf('s:') === 0 ? '' : 'none'; };
-        if (!STUDENTS) students().then(function () { if (KIND === 'student' && $('#iOrder') && !$('#iOrder').value && !$('#iFind').value) form(); }).catch(function () {});
+          var a = IORDERS.filter(function (o) { return hit((o.name || '') + ' ' + o.ref); }).map(function (o) { return '<option value="' + esc(o.ref) + '">' + esc(o.name || o.ref) + ' \u2014 ' + esc(o.ref) + ' \u2014 ' + money(o.gross) + ' (' + money(o.outstanding) + ' owed)</option>'; }).join('');
+          var b = SL.filter(function (x) { return hit(x.name + ' ' + x.email); }).slice(0, 300).map(function (x) { return '<option value="s:' + x.id + '">' + esc(x.name || x.email) + ' \u2014 ' + esc(x.email) + '</option>'; }).join('');
+          return '<option value="">Choose the student\u2026</option>' + (b ? '<optgroup label="Any student \u2014 invoice an amount">' + b + '</optgroup>' : '') + (a ? '<optgroup label="Part of their order on the site">' + a + '</optgroup>' : ''); };
+        f.innerHTML = '<div class="bar" style="margin:0 0 10px"><input class="inp" id="iFind" type="search" placeholder="Search a student" style="min-width:170px"><select class="sel" id="iOrder" style="max-width:100%;min-width:0;flex:1">' + opts('') + '</select></div>' +
+          '<p class="muted" style="margin:-4px 0 10px;font-size:12.5px">Any student can be invoiced, with or without an order on the site, and as many times as there are instalments. The name below is the student\u2019s own unless you type another.</p>';
+        $('#iFind').oninput = function () { $('#iOrder').innerHTML = opts(this.value); };
+        $('#iOrder').onchange = function () {
+          var pick = this.value, isOrder = pick && pick.indexOf('s:') !== 0;
+          var who = isOrder ? IORDERS.filter(function (o) { return o.ref === pick; })[0] : SL.filter(function (x) { return 's:' + x.id === pick; })[0];
+          if (who) { $('#iParty').value = who.name || ''; if (who.email) $('#iEmail').value = who.email; }
+          /* part of an order: one line, the order's own tax inside it, the order's currency */
+          $('#iMode').disabled = !!isOrder; $('#iRate').disabled = !!isOrder; if (isOrder && who && who.taxRate != null) $('#iRate').value = String(who.taxRate); if ($('#iCur')) $('#iCur').disabled = !!isOrder; if ($('#iAdd')) $('#iAdd').style.display = isOrder ? 'none' : '';
+          if (isOrder) { $('#iMode').value = 'in'; if ($('#iCur') && $('#iCur').value) { $('#iCur').value = ''; $('#iCur').onchange(); } var all = document.querySelectorAll('#iRows .lrow'); [].forEach.call(all, function (r, n) { if (n) r.remove(); }); var q1 = $('#iRows [data-it="q"]'); q1.value = '1'; var a1 = $('#iRows [data-it="a"]'); if (!a1.value && who) a1.placeholder = 'All not yet invoiced'; }
+          recalc();
+        };
+        if (!STUDENTS) students().then(function () { if (ED === S && S.kind === 'student' && $('#iOrder') && !$('#iOrder').value && !$('#iFind').value) form(); }).catch(function () {});
       } else {
         /* Patch 322: a saved customer fills the invoice; a new one is made in the block under the list. */
         var kindsOf = { university: 'University', company: 'Company', person: 'Person' };
-        var curSel = function (id, val) { return '<select class="sel" id="' + id + '"><option value="">' + esc(B.currency) + ' \u2014 the book\u2019s own</option>' + (B.fx || []).map(function (x) { return '<option value="' + x.code + '"' + (x.code === val ? ' selected' : '') + '>' + x.code + '</option>'; }).join('') + '</select>'; };
-        f.innerHTML = '<div class="bar"><select class="sel" id="iCust" style="max-width:440px"><option value="">' + (CUSTS.length ? 'Choose a saved customer\u2026 (' + CUSTS.length + ')' : 'No customer saved yet \u2014 add one, or just type below') + '</option>' +
+        f.innerHTML = '<div class="bar" style="margin:0 0 10px"><select class="sel" id="iCust" style="max-width:100%;min-width:0;flex:1"><option value="">' + (CUSTS.length ? 'Choose a saved customer\u2026 (' + CUSTS.length + ')' : 'No customer saved yet \u2014 add one, or just type below') + '</option>' +
             CUSTS.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + (x.country ? ' \u2014 ' + esc(x.country) : '') + (x.currency ? ' \u2014 ' + esc(x.currency) : '') + '</option>'; }).join('') + '</select>' +
             '<button type="button" class="btn sm" id="iCustNew">New customer</button><button type="button" class="btn sm" id="iCustEdit" style="display:none">Change this customer</button></div>' +
           '<div id="iCustBox" style="display:none;background:#f4f7fb;border-radius:12px;padding:14px 16px;margin:0 0 12px">' +
@@ -524,33 +744,32 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
             '<div class="bar" style="margin:10px 0 0"><input class="inp" id="cName" placeholder="Name, as it should stand on the invoice" style="flex:2;min-width:240px"><select class="sel" id="cKind">' + Object.keys(kindsOf).map(function (k) { return '<option value="' + k + '">' + kindsOf[k] + '</option>'; }).join('') + '</select><input class="inp" id="cCountry" placeholder="Country" style="min-width:140px"></div>' +
             '<div class="bar" style="margin:8px 0 0"><textarea class="inp" id="cAddr" rows="4" placeholder="Address \u2014 one line under another, as it should be printed" style="flex:1;min-height:92px;resize:vertical;font:inherit;padding:10px 14px;border-radius:14px"></textarea></div>' +
             '<div class="bar" style="margin:8px 0 0"><input class="inp" id="cContact" placeholder="Contact person (optional)"><input class="inp" id="cEmail" placeholder="Email for invoices (optional)"><input class="inp" id="cPhone" placeholder="Phone (optional)" style="min-width:150px"></div>' +
-            '<div class="bar" style="margin:8px 0 0"><input class="inp" id="cTax" placeholder="Their tax number: GSTIN, VAT ID\u2026 (optional)" style="min-width:230px"><label class="muted" style="font-size:12px">Invoiced in ' + curSel('cCur', '') + '</label><input class="inp" id="cNote" placeholder="Note for the office, not printed (optional)" style="flex:1"></div>' +
-            '<div class="bar" style="margin:10px 0 0"><button type="button" class="btn pri" id="cSave">Save customer</button><button type="button" class="btn" id="cClose">Close</button><span class="spacer"></span><button type="button" class="btn" id="cDel" style="display:none">Remove this customer</button></div></div>' +
-          '<div class="bar"><input class="inp" id="iParty" placeholder="' + (KIND === 'partner' ? 'University or partner name' : 'Name') + '"><input class="inp" id="iEmail" placeholder="Email (optional)"><input class="inp" id="iTax" placeholder="Their ' + (CO === 'IN' ? 'GSTIN' : 'VAT ID') + ' (optional)" style="min-width:180px"></div>' +
-          '<div class="bar"><textarea class="inp" id="iAddr" rows="2" placeholder="Address (optional) \u2014 one line under another" style="flex:1;min-height:58px;resize:vertical;font:inherit;padding:10px 14px;border-radius:14px"></textarea></div>' +
-          '<div id="iRows">' + [0, 1, 2].map(function (i) { return '<div class="bar"><input class="inp" data-it="t" placeholder="' + (i ? 'Another line (optional)' : 'What it is for') + '" style="flex:1"><input class="inp" data-it="a" inputmode="decimal" placeholder="Amount" style="min-width:0;width:140px;text-align:right"></div>'; }).join('') + '</div>' +
-          '<div class="bar" style="margin:0"><select class="sel" id="iRate">' + B.rates.map(function (r) { return '<option value="' + r + '">' + (r ? B.tax + ' ' + r + '% (inside the amount)' : 'No ' + B.tax + ' (0%)') + '</option>'; }).join('') + '</select><label class="muted" style="font-size:12px">Invoice date <input class="inp" id="iDate" type="date" title="Invoice date — today if left blank; an earlier date for an invoice of a past month or year" style="min-width:150px"></label><label class="muted" style="font-size:12px">Due <input class="inp" id="iDue" type="date" title="Due date" style="min-width:150px"></label><input class="inp" id="iNote" placeholder="Note on the invoice (optional)" style="flex:1"><button type="button" class="btn pri" id="iGo">Raise it</button></div>';
-        if (CO === 'DE') $('#iRate').value = '0';
+            '<div class="bar" style="margin:8px 0 0"><input class="inp" id="cTax" placeholder="Their tax number: GSTIN, VAT ID\u2026 (optional)" style="min-width:230px">' + (CO === 'IN' ? '<select class="sel" id="cPlace" title="The state they are in: the place of supply">' + placeOpts('') + '</select>' : '') + '<label class="muted" style="font-size:12px">Invoiced in ' + curSel('cCur', '') + '</label><input class="inp" id="cNote" placeholder="Note for the office, not printed (optional)" style="flex:1"></div>' +
+            '<div class="bar" style="margin:10px 0 0"><button type="button" class="btn pri" id="cSave">Save customer</button><button type="button" class="btn" id="cClose">Close</button><span class="spacer"></span><button type="button" class="btn" id="cDel" style="display:none">Remove this customer</button></div></div>';
         var CEDIT = 0;
         var byId = function (id) { return CUSTS.filter(function (x) { return String(x.id) === String(id); })[0]; };
         var setCur = function (code) { var sel = $('#iCur'); if (!sel) return; sel.value = code || ''; sel.onchange(); };
-        var box = function (cu) {
+        var cbox = function (cu) {
           CEDIT = cu ? cu.id : 0; $('#iCustBox').style.display = ''; $('#cTitle').textContent = cu ? 'Change ' + cu.name : 'New customer'; $('#cDel').style.display = cu ? '' : 'none';
-          $('#cName').value = cu ? cu.name : $('#iParty').value; $('#cKind').value = cu ? cu.kind : (KIND === 'partner' ? 'university' : 'company'); $('#cCountry').value = cu ? cu.country : '';
+          $('#cName').value = cu ? cu.name : $('#iParty').value; $('#cKind').value = cu ? cu.kind : (S.kind === 'partner' ? 'university' : 'company'); $('#cCountry').value = cu ? cu.country : '';
           $('#cAddr').value = cu ? cu.address : $('#iAddr').value; $('#cContact').value = cu ? cu.contact : ''; $('#cEmail').value = cu ? cu.email : $('#iEmail').value; $('#cPhone').value = cu ? cu.phone : '';
-          $('#cTax').value = cu ? cu.taxId : $('#iTax').value; $('#cCur').value = cu ? cu.currency : ($('#iCur') ? $('#iCur').value : ''); $('#cNote').value = cu ? cu.note : ''; $('#cName').focus();
+          $('#cTax').value = cu ? cu.taxId : $('#iTax').value; if ($('#cPlace')) $('#cPlace').value = cu ? cu.place || '' : ($('#iPlace') ? $('#iPlace').value : ''); $('#cCur').value = cu ? cu.currency : ($('#iCur') ? $('#iCur').value : ''); $('#cNote').value = cu ? cu.note : ''; $('#cName').focus();
         };
-        var pickCust = function (id) {
+        var pickCust = function (id, fill) {
           var cu = byId(id); $('#iCust').value = cu ? String(cu.id) : ''; $('#iCustEdit').style.display = cu ? '' : 'none';
-          if (!cu) return;
-          $('#iParty').value = cu.name; $('#iEmail').value = cu.email; $('#iTax').value = cu.taxId; $('#iAddr').value = cu.address + (cu.country && cu.address.toLowerCase().indexOf(cu.country.toLowerCase()) < 0 ? (cu.address ? '\n' : '') + cu.country : ''); setCur(cu.currency);
+          if (!cu || fill === false) return;
+          $('#iParty').value = cu.name; $('#iEmail').value = cu.email; $('#iTax').value = cu.taxId; $('#iAddr').value = cu.address + (cu.country && cu.address.toLowerCase().indexOf(cu.country.toLowerCase()) < 0 ? (cu.address ? '\n' : '') + cu.country : '');
+          if ($('#iPlace')) $('#iPlace').value = cu.place || stateOfGstin(cu.taxId) || '';
+          setCur(cu.currency); recalc();
         };
+        if (src && src.customerId && src.kind !== 'student') pickCust(src.customerId, false);
         $('#iCust').onchange = function () { $('#iCustBox').style.display = 'none'; pickCust(this.value); };
-        $('#iCustNew').onclick = function () { box(null); };
-        $('#iCustEdit').onclick = function () { box(byId($('#iCust').value)); };
+        $('#iCustNew').onclick = function () { cbox(null); };
+        $('#iCustEdit').onclick = function () { cbox(byId($('#iCust').value)); };
         $('#cClose').onclick = function () { $('#iCustBox').style.display = 'none'; };
+        $('#cTax').oninput = function () { var st = stateOfGstin(this.value); if (st && $('#cPlace') && !$('#cPlace').value) $('#cPlace').value = st; };
         $('#cSave').onclick = function () {
-          var b = { company: CO, name: $('#cName').value, kind: $('#cKind').value, country: $('#cCountry').value, address: $('#cAddr').value, contact: $('#cContact').value, email: $('#cEmail').value, phone: $('#cPhone').value, taxId: $('#cTax').value, currency: $('#cCur').value, note: $('#cNote').value };
+          var b = { company: CO, name: $('#cName').value, kind: $('#cKind').value, country: $('#cCountry').value, address: $('#cAddr').value, contact: $('#cContact').value, email: $('#cEmail').value, phone: $('#cPhone').value, taxId: $('#cTax').value, place: $('#cPlace') ? $('#cPlace').value : '', currency: $('#cCur').value, note: $('#cNote').value };
           if (!b.name.trim()) return toast('Type the customer\u2019s name.', true);
           var btn = this; btn.disabled = true;
           api(CEDIT ? '/api/staff/finance/customer/' + CEDIT : '/api/staff/finance/customer', { method: CEDIT ? 'PUT' : 'POST', body: b }).then(function (d) {
@@ -563,41 +782,39 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
           api('/api/staff/finance/customer/' + cu.id + '?company=' + CO, { method: 'DELETE' }).then(function () { toast(cu.name + ' removed from the customers.'); return api('/api/staff/finance/customers?company=' + CO).then(function (l) { CUSTS = l.customers || []; form(); }); }).catch(function (e) { toast(e.message, true); });
         };
       }
-      var go = $('#iGo');
-      if (go) go.onclick = function () {
-        var body = { company: CO, kind: KIND, due: $('#iDue').value }; if ($('#iDate').value) body.date = $('#iDate').value;
-        if (KIND === 'student') {
-          var pick = $('#iOrder').value, a = $('#iAmt').value.trim();
-          if (!pick) return toast('Choose the student.', true);
-          if (a) body.amount = toMinor(a);
-          if (pick.indexOf('s:') === 0) { if (!(body.amount > 0)) return toast('Type the amount of this invoice.', true); body.studentId = Number(pick.slice(2)); body.text = $('#iText').value; body.taxRate = Number($('#iSRate').value); }
-          else body.orderRef = pick;
-        }
-        else {
-          if ($('#iCust') && $('#iCust').value) body.customerId = Number($('#iCust').value);
-          body.party = $('#iParty').value; body.email = $('#iEmail').value; body.taxId = $('#iTax').value; body.address = $('#iAddr').value; body.taxRate = Number($('#iRate').value); body.note = $('#iNote').value; body.items = [];
-          [].forEach.call(document.querySelectorAll('#iRows .bar'), function (r) { var t = r.querySelector('[data-it="t"]').value.trim(), am = toMinor(r.querySelector('[data-it="a"]').value); if (t && am > 0) body.items.push({ text: t, amount: am }); });
-        }
-        if ($('#iCur') && $('#iCur').value) {
-          if (body.orderRef) return toast('An order\u2019s invoice is in the order\u2019s own currency. Choose the student under \u201cAny student\u201d to invoice in ' + $('#iCur').value + '.', true);
-          var fr = Number(String($('#iFx').value).replace(/,/g, ''));
-          if (!(fr > 0)) return toast('Type today\u2019s rate for ' + $('#iCur').value + '.', true);
-          body.currency = $('#iCur').value; body.fxRate = fr;
-        }
-        go.disabled = true;
-        api('/api/staff/finance/invoice', { method: 'POST', body: body }).then(function (d) { toast('Invoice ' + d.invoice.number + ' raised.'); return loadBooks().then(vInvoices); }).catch(function (e) { go.disabled = false; toast(e.message, true); });
-      };
     };
-    $('#iCur').onchange = function () { var on = !!this.value, o = this.options[this.selectedIndex]; $('#iFxWrap').style.display = on ? '' : 'none'; $('#iFxNote').style.display = on ? '' : 'none'; $('#iFxCode').textContent = this.value; $('#iFx').value = on ? (o.dataset.rate || '') : ''; };
-    $('#ik').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; KIND = b.dataset.k; [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); form(); };
-    api('/api/staff/finance/invoices?company=' + CO).then(function (d) {
-      DATA = d; INVS = d.invoices; form();
-      api('/api/staff/finance/customers?company=' + CO).then(function (l) { CUSTS = l.customers || []; if (KIND !== 'student') form(); }).catch(function () { /* the form works without the list */ });
-      var st = { paid: ['checked', 'Paid'], part: ['stale', 'Part paid'], unpaid: ['pending', 'Unpaid'], overdue: ['flagged', 'Overdue'], cancelled: ['skip', 'Cancelled'] };
-      $('#ilist').innerHTML = d.invoices.length ? '<div style="overflow-x:auto"><table><thead><tr><th>Number</th><th>Date</th><th>To</th><th>Kind</th><th class="r">Total</th><th class="r">' + B.tax + '</th><th class="r">Received</th><th class="r">Unpaid</th><th>Status</th><th></th></tr></thead><tbody>' +
-        d.invoices.map(function (i) { return '<tr><td style="white-space:nowrap"><button type="button" data-iview="' + i.id + '" title="Open this invoice" style="border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--ink);text-decoration:underline;cursor:pointer">' + esc(i.number) + '</button></td><td style="white-space:nowrap">' + esc(i.date) + '</td><td>' + esc(i.party) + (i.orderRef ? '<br><span class="muted">' + esc(i.orderRef) + '</span>' : '') + '</td><td>' + ({ student: 'Student', partner: 'Partner', manual: 'Other' }[i.kind] || '') + '</td><td class="r">' + (i.fx ? fxm(i.fx.currency, i.fx.gross) + '<br><span class="muted" style="font-weight:400">' + (i.adjust ? 'came as ' + money(i.gross + i.adjust) : 'about ' + money(i.gross)) + '</span>' : money(i.gross)) + '</td><td class="r">' + money(i.tax) + '</td><td class="r">' + money(i.paid) + (i.cash ? '<br><span class="muted">cash ' + money(i.cash) + '</span>' : '') + '</td><td class="r">' + money(i.outstanding) + '</td><td><span class="pill ' + st[i.state][0] + '">' + st[i.state][1] + '</span></td><td style="min-width:190px;line-height:2.5"><button type="button" class="btn sm pri" data-iview="' + i.id + '">Open</button> <a class="btn sm" href="/api/staff/finance/invoice/' + i.id + '/print" target="_blank" rel="noopener">Print</a>' + (i.status !== 'cancelled' ? ' <button type="button" class="btn sm" data-iedit="' + i.id + '">Edit</button>' : '') + (i.status !== 'cancelled' && !i.orderRef && i.outstanding > 0 ? ' <button type="button" class="btn sm" data-cash="' + i.id + '" data-owed="' + money(i.outstanding) + '">Paid in cash</button>' : '') + (i.cash ? ' <button type="button" class="btn sm" data-uncash="' + i.id + '">Take cash off</button>' : '') + (i.status !== 'cancelled' ? ' <button type="button" class="btn sm" data-cancel="' + i.id + '" data-num="' + esc(i.number) + '">Cancel</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
-        : '<p class="muted">No invoices yet in this company.</p>';
-    }).catch(function (e) { $('#ilist').innerHTML = '<div class="note bad">' + esc(e.message) + '</div>'; });
+    if ($('#ik')) $('#ik').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.kind = b.dataset.k; if (!edit) remember('kind', S.kind); $('#iMode').disabled = false; $('#iRate').disabled = false; if ($('#iCur')) $('#iCur').disabled = false; if ($('#iAdd')) $('#iAdd').style.display = ''; form(); recalc(); };
+    form(); recalc();
+
+    $('#iGo').onclick = function () {
+      var go = this, R = recalc(), rows = R.rows.filter(function (r) { return r.text || r.typedRate || r.sac !== (B.settings.sac || ''); });
+      var pick = $('#iOrder') ? $('#iOrder').value : '', isOrder = !!order || (S.kind === 'student' && !edit && pick && pick.indexOf('s:') !== 0);
+      var body = { company: CO, kind: S.kind, due: $('#iDue').value, note: $('#iNote').value, party: $('#iParty').value, email: $('#iEmail').value, taxId: $('#iTax').value, address: $('#iAddr').value };
+      if ($('#iDate').value) body.date = $('#iDate').value;
+      if ($('#iPlace')) body.place = $('#iPlace').value;
+      if (S.kind === 'student' && !edit) { if (!pick) return toast('Choose the student.', true); if (isOrder) body.orderRef = pick; else body.studentId = Number(pick.slice(2)); }
+      else if (S.kind !== 'student') { if (!body.party.trim()) return toast('Who is the invoice to? Type the name, or choose a saved customer.', true); body.customerId = $('#iCust') && $('#iCust').value ? Number($('#iCust').value) : (edit ? null : undefined); }
+      var badRow = 0; rows.forEach(function (r, n) { if (!badRow && (!r.text || !(r.amount > 0))) badRow = n + 1; });
+      if (isOrder) {
+        var one = R.rows[0];
+        if (one.typedRate && !(one.rate > 0)) return toast('Type the amount as 5000 or 5,000.00.', true);
+        if (edit) { if (!(one.rate > 0) || !one.text) return toast('The line needs its description and its amount.', true); body.items = [{ text: one.text, sac: one.sac, amount: one.rate }]; }
+        else { if (one.rate > 0) body.amount = one.rate; body.text = one.text; body.sac = one.sac; }
+      } else {
+        if (!rows.length) return toast('Add at least one line: what it is for, and the rate.', true);
+        if (badRow) return toast('Line ' + badRow + ' needs both a description and a rate (as 5000 or 5,000.00).', true);
+        body.items = rows.map(function (r) { return { text: r.text, sac: r.sac, qty: r.qty, rate: r.rate }; });
+        body.taxRate = Number($('#iRate').value); body.taxMode = $('#iMode').value; body.round = $('#iMode').value === 'ex' && $('#iRound').checked;
+        if ($('#iCur')) { body.currency = $('#iCur').value || book;
+          if ($('#iCur').value) { var fr = Number(String($('#iFx').value).replace(/,/g, '')); if (!(fr > 0)) return toast('Type today\u2019s rate for ' + $('#iCur').value + '.', true); body.fxRate = fr; } }
+      }
+      go.disabled = true;
+      api(edit ? '/api/staff/finance/invoice/' + inv.id : '/api/staff/finance/invoice', { method: edit ? 'PUT' : 'POST', body: body }).then(function (d) {
+        toast(edit ? 'Invoice ' + d.invoice.number + ' saved.' : 'Invoice ' + d.invoice.number + ' raised.'); ED = null;
+        return loadBooks().then(vInvoices).then(function () { var row = document.querySelector('tr[data-inv="' + d.invoice.id + '"]'); if (row) { row.style.background = '#fdf6e6'; row.scrollIntoView({ block: 'center' }); } });
+      }).catch(function (e) { go.disabled = false; toast(e.message, true); });
+    };
+    if (seed.scroll !== false) { try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { box.scrollIntoView(); } }
   }
 
   /* ---------------- sales, purchases ---------------- */
@@ -654,14 +871,16 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       var how = { bank: ['checked', 'Bank'], cash: ['stale', 'Cash'], other: ['pending', 'Not yet matched to the bank'], refund: ['flagged', 'Refund'] };
       var cap = 'font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em';
       box.innerHTML = '<div class="bar" style="margin:0 0 14px"><h2 style="margin:0">Invoice ' + esc(i.number) + '</h2><span class="pill ' + st[0] + '">' + st[1] + '</span><span class="spacer"></span>' +
+          (i.status !== 'cancelled' ? '<button type="button" class="btn sm" data-iedit="' + i.id + '">Edit</button>' : '') + (!i.orderRef ? '<button type="button" class="btn sm" data-icopy="' + i.id + '">Copy</button>' : '') +
           '<a class="btn sm" href="/api/staff/finance/invoice/' + i.id + '/print" target="_blank" rel="noopener">Print or save as PDF</a><button type="button" class="btn sm pri" data-ovclose="1">Close</button></div>' +
+        (i.status === 'cancelled' ? '<div class="note bad">Cancelled' + (i.cancelledBy ? ' by ' + esc(i.cancelledBy) : '') + (i.cancelledAt ? ' on ' + esc(String(i.cancelledAt).slice(0, 10)) : '') + (i.cancelNote ? ': ' + esc(i.cancelNote) : '') + '. It can be put back from the list.</div>' : '') +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-bottom:14px"><div><div class="muted" style="' + cap + '">From</div><b>' + esc(i.seller.name) + '</b><br><span class="muted">' + nl(i.seller.address) + (i.seller.register ? '<br>' + (CO === 'IN' ? 'CIN ' : '') + esc(i.seller.register) : '') + (i.seller.taxId ? '<br>' + (CO === 'IN' ? 'GSTIN ' : 'VAT ID ') + esc(i.seller.taxId) : '') + '</span></div>' +
           '<div><div class="muted" style="' + cap + '">To</div><b>' + esc(i.party) + '</b><br><span class="muted">' + (i.email ? esc(i.email) + '<br>' : '') + nl(i.address) + (i.taxId ? '<br>' + (CO === 'IN' ? 'GSTIN ' : 'VAT ID ') + esc(i.taxId) : '') + '</span></div>' +
-          '<div><div class="muted" style="' + cap + '">Dates</div>Invoice date <b>' + esc(i.date) + '</b><br>Due <b>' + esc(i.due || 'not set') + '</b>' + (i.orderRef ? '<br>Order <b>' + esc(i.orderRef) + '</b>' : '') + '<br><span class="muted">Raised by ' + esc(i.by || '\u2014') + '</span></div></div>' +
-        '<table><thead><tr><th>What for</th><th class="r">Amount</th></tr></thead><tbody>' + (i.items || []).map(function (x) { return '<tr><td>' + esc(x.text) + '</td><td class="r">' + (i.fx ? fxm(i.fx.currency, x.fx) + ' <span class="muted">\u00b7 ' + money(x.amount) + '</span>' : money(x.amount)) + '</td></tr>'; }).join('') +
+          '<div><div class="muted" style="' + cap + '">Dates</div>Invoice date <b>' + esc(i.date) + '</b><br>Due <b>' + esc(i.due || 'not set') + '</b>' + (i.orderRef ? '<br>Order <b>' + esc(i.orderRef) + '</b>' : '') + (i.placeName ? '<br>Place of supply <b>' + esc(i.placeName) + '</b>' : '') + '<br><span class="muted">Raised by ' + esc(i.by || '\u2014') + (i.updatedBy ? ' \u00b7 last changed by ' + esc(i.updatedBy) + ' on ' + esc(String(i.updatedAt).slice(0, 10)) : '') + '</span></div></div>' +
+        '<div style="overflow-x:auto"><table><thead><tr><th>What for</th><th class="r">Amount' + (i.taxMode === 'ex' ? ', before ' + B.tax : '') + '</th></tr></thead><tbody>' + (i.items || []).map(function (x) { return '<tr><td>' + esc(x.text) + (x.sac || x.qty != null ? '<br><span class="muted" style="font-size:12px">' + (x.sac ? 'HSN/SAC ' + esc(x.sac) : '') + (x.sac && x.qty != null ? ' \u00b7 ' : '') + (x.qty != null ? x.qty + ' \u00d7 ' + (i.fx ? fxm(i.fx.currency, x.fxUnit) : money(x.rate)) : '') + '</span>' : '') + '</td><td class="r">' + (i.fx ? fxm(i.fx.currency, x.fx) + ' <span class="muted">\u00b7 ' + money(x.amount) + '</span>' : money(x.amount)) + '</td></tr>'; }).join('') +
           (i.fx ? '<tr><td class="r"><b>Total invoiced, in ' + esc(i.fx.currency) + '</b></td><td class="r"><b>' + fxm(i.fx.currency, i.fx.gross) + '</b></td></tr><tr><td class="r muted" colspan="2">Valued in the book at ' + i.fx.rate + ' to 1 ' + esc(i.fx.currency) + ' \u2014 an estimate until the money comes' + (i.adjust ? '. It came as <b>' + money(i.gross + i.adjust) + '</b>: exchange difference ' + (i.adjust > 0 ? '+' : '\u2212') + money(Math.abs(i.adjust)) + ', at ' + i.fxRealised + ' to 1 ' + esc(i.fx.currency) : '') + '.</td></tr>' : '') +
-          '<tr><td class="r muted">Before ' + B.tax + '</td><td class="r">' + money(i.net) + '</td></tr><tr><td class="r muted">' + B.tax + ' ' + i.taxRate + '%</td><td class="r">' + money(i.tax) + '</td></tr><tr><td class="r"><b>Total</b></td><td class="r"><b>' + money(i.gross) + '</b></td></tr>' +
-          '<tr><td class="r muted">Received</td><td class="r">' + money(i.paid) + '</td></tr><tr><td class="r"><b>Unpaid</b></td><td class="r"><b' + (i.outstanding ? ' style="color:var(--late)"' : '') + '>' + money(i.outstanding) + '</b></td></tr></tbody></table>' +
+          '<tr><td class="r muted">Before ' + B.tax + '</td><td class="r">' + money(i.net) + '</td></tr><tr><td class="r muted">' + B.tax + ' ' + i.taxRate + '%</td><td class="r">' + money(i.tax) + '</td></tr>' + (i.roundOff ? '<tr><td class="r muted">Rounding</td><td class="r">' + money(i.roundOff) + '</td></tr>' : '') + '<tr><td class="r"><b>Total</b></td><td class="r"><b>' + money(i.gross) + '</b></td></tr>' +
+          '<tr><td class="r muted">Received</td><td class="r">' + money(i.paid) + '</td></tr><tr><td class="r"><b>Unpaid</b></td><td class="r"><b' + (i.outstanding ? ' style="color:var(--late)"' : '') + '>' + money(i.outstanding) + '</b></td></tr></tbody></table></div>' +
         (i.note ? '<p class="muted" style="margin:10px 0 0">Note: ' + esc(i.note) + '</p>' : '') +
         '<h2 style="margin:20px 0 6px;font-size:15px">Receipts against it</h2>' + (i.order ? '<p class="sub" style="margin:0 0 6px">This invoice is part of order ' + esc(i.order.ref) + ' (' + money(i.order.total) + ' in all, ' + money(i.order.received) + ' received). What is received on the order settles its invoices, oldest first; these are the order\u2019s receipts.</p>' : '') +
         (i.receipts.length ? '<table><thead><tr><th>Date</th><th>How</th><th>What the bank says</th><th class="r">Amount</th></tr></thead><tbody>' + i.receipts.map(function (r) { var h = how[r.how] || how.other; return '<tr><td style="white-space:nowrap">' + esc(r.date) + '</td><td><span class="pill ' + h[0] + '">' + h[1] + '</span>' + (r.account ? ' <span class="muted">\u2022\u2022' + esc(String(r.account).slice(-4)) + '</span>' : '') + '</td><td class="muted" style="word-break:break-word">' + esc(r.description) + '</td><td class="r">' + money(r.amount) + '</td></tr>'; }).join('') + '</tbody></table>'
@@ -718,9 +937,10 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       '<div class="bar"><textarea id="sAddr" rows="3" placeholder="Address" style="flex:1;border:1px solid var(--rule);border-radius:12px;padding:9px 12px">' + esc(s.address) + '</textarea></div>' +
       '<div class="bar"><input class="inp" id="sTax" value="' + esc(s.taxId) + '" placeholder="' + (CO === 'IN' ? 'GSTIN' : 'VAT ID (USt-IdNr.)') + '"><input class="inp" id="sSeries" value="' + esc(s.series) + '" placeholder="Invoice number starts with" style="min-width:200px"><input class="inp" id="sNext" inputmode="numeric" value="' + s.next + '" title="Next invoice number" style="min-width:0;width:110px"></div>' +
       (s.register ? '<p class="muted" style="margin:0 0 10px;font-size:12.5px">' + (CO === 'IN' ? 'CIN ' : '') + esc(s.register) + ' is printed too. Name, address, ' + (CO === 'IN' ? 'GSTIN and CIN' : 'VAT ID and register entry') + ' start from the site’s Legal details (Organisation → Legal); what you type here is used on invoices instead.</p>' : '<p class="muted" style="margin:0 0 10px;font-size:12.5px">Blank fields start from the site’s Legal details (Organisation → Legal).</p>') +
+      (CO === 'IN' ? '<div class="bar"><label class="muted" style="font-size:12px">HSN/SAC the office usually puts on a line <input class="inp" id="sSac" inputmode="numeric" value="' + esc(s.sac || '') + '" placeholder="e.g. 998500" style="min-width:0;width:130px"></label></div>' : '') +
       '<div class="bar"><input class="inp" id="sContact" value="' + esc(s.contact || '') + '" placeholder="Line under the logo on the invoice: phone  |  email  |  website" style="flex:1"></div>' +
-      '<div class="bar"><textarea id="sBank" rows="6" placeholder="Bank details printed on the invoice, one line under another:&#10;Account Name: …&#10;Account Address: …&#10;Account Number: …&#10;Bank Name: …&#10;SWIFT / SORT Code: …" style="flex:1;border:1px solid var(--rule);border-radius:12px;padding:9px 12px;font:inherit">' + esc(s.bank) + '</textarea></div>' +
-      '<div class="bar" style="margin:0"><button type="button" class="btn pri" id="sSave">Save</button><span class="muted">The next number can be moved forward, never back.</span></div></div>' +
+      '<div class="bar"><textarea id="sBank" rows="7" placeholder="Bank details printed on the invoice, one line under another:&#10;Account Name: …&#10;Account Address: …&#10;Account Number: …&#10;Bank Name: …&#10;SWIFT / SORT Code: …" style="flex:1;border:1px solid var(--rule);border-radius:12px;padding:9px 12px;font:inherit">' + esc(s.bank) + '</textarea></div>' +
+      '<div class="bar" style="margin:0"><button type="button" class="btn pri" id="sSave">Save</button><span class="muted">The next invoice takes the next number; a number already used is passed over.</span></div></div>' +
       '<div class="card" style="max-width:720px"><h2>Your own names for sales, purchases and expenses</h2><p class="sub">The lists on the Bank tab (“Name it”) start with the usual kinds. Add the names your office uses: they appear in those lists, in the Purchases and Sales tabs and in the profit and loss. Used by both companies.</p>' +
       '<div class="bar"><input class="inp" id="kName" placeholder="Name, e.g. Team lunch, IELTS coaching income, Office furniture" style="flex:1;min-width:220px"><select class="sel" id="kDir"><option value="out">Money going out</option><option value="in">Money coming in</option></select><select class="sel" id="kType"></select><button type="button" class="btn pri" id="kAdd">Add</button></div>' +
       (function () { var own = B.kindList.filter(function (k) { return k.custom; }); var what = function (k) { return k.dir === 'in' ? (k.pl === 'sale' ? 'Sale (' + B.tax + ' taken out)' : k.pl === 'income' ? 'Other income' : 'Not income') : (k.pl === 'cost' ? 'Cost · ' + k.group : 'Not a cost'); };
@@ -729,14 +949,14 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
     $('#kDir').onchange = kTypes; kTypes();
     $('#kAdd').onclick = function () { api('/api/staff/finance/kind', { method: 'POST', body: { label: $('#kName').value, dir: $('#kDir').value, type: $('#kType').value } }).then(function () { toast('Added. It is in the lists on the Bank tab now.'); return loadBooks().then(vSettings); }).catch(function (e) { toast(e.message, true); }); };
     $('#sSave').onclick = function () {
-      api('/api/staff/finance/settings', { method: 'PUT', body: { company: CO, name: $('#sName').value, address: $('#sAddr').value, taxId: $('#sTax').value, series: $('#sSeries').value, next: Number($('#sNext').value), bank: $('#sBank').value, contact: $('#sContact').value } })
+      api('/api/staff/finance/settings', { method: 'PUT', body: { company: CO, name: $('#sName').value, address: $('#sAddr').value, taxId: $('#sTax').value, series: $('#sSeries').value, next: Number($('#sNext').value), bank: $('#sBank').value, contact: $('#sContact').value, sac: $('#sSac') ? $('#sSac').value : undefined } })
         .then(function () { toast('Saved.'); return loadBooks().then(vSettings); }).catch(function (e) { toast(e.message, true); });
     };
   }
 
   /* ---------------- wiring ---------------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-tab],[data-go],[data-f],[data-open],[data-edit],[data-unlink],[data-cancel],[data-jump],[data-year],[data-sf],[data-rmst],[data-cash],[data-uncash],[data-iedit],[data-isave],[data-iclose],[data-dl],[data-rmbill],[data-iview],[data-ovclose],[data-rmkind],[data-renkind]');
+    var t = e.target.closest('[data-tab],[data-go],[data-f],[data-open],[data-edit],[data-unlink],[data-cancel],[data-jump],[data-year],[data-sf],[data-rmst],[data-cash],[data-uncash],[data-iedit],[data-icopy],[data-imore],[data-ireinstate],[data-idelete],[data-dl],[data-rmbill],[data-iview],[data-ovclose],[data-rmkind],[data-renkind]');
     if (!t) return;
     if (t.dataset.sf) { SFILTER = t.dataset.sf; return vOverview(); }
     if (t.dataset.year) { YEAR = t.dataset.year; return reload(); }
@@ -797,26 +1017,24 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
         /* Patch 354: other income with GST inside is taxable too */
         B.months.map(function (m) { var tx = m.sales + (m.taxedIncome || 0); return [monthName(m.month), n2(tx + m.salesTax), n2(tx), n2(m.salesTax), n2(m.costs), n2(m.costsTax), n2(m.salesTax - m.costsTax), n2(m.taxPaid)]; }).concat([['Year ' + B.yearLabel, n2(T.sales + (T.taxedIncome || 0) + T.salesTax), n2(T.sales + (T.taxedIncome || 0)), n2(T.salesTax), n2(T.costs), n2(T.costsTax), n2(T.salesTax - T.costsTax), n2(T.taxPaid)], ['Still to pay', '', '', '', '', '', n2(T.taxOwed), '']]));
     }
-    if (t.dataset.iclose) { var er0 = document.getElementById('iedit'); if (er0) er0.remove(); return; }
-    if (t.dataset.iedit) {
-      var old = document.getElementById('iedit'); if (old) old.remove();
-      var inv = INVS.filter(function (x) { return String(x.id) === t.dataset.iedit; })[0]; if (!inv) return;
-      var fixed = !!inv.orderRef || inv.paid > 0 || (inv.items || []).length !== 1;
-      var tr = document.createElement('tr'); tr.id = 'iedit';
-      tr.innerHTML = '<td colspan="10" style="background:var(--sky)"><div class="bar" style="margin:0 0 8px"><b>Edit ' + esc(inv.number) + '</b><span class="muted">The number does not change.' + (fixed ? ' The amount is fixed: ' + (inv.orderRef ? 'it is part of order ' + esc(inv.orderRef) + ' (cancel and raise again to change it).' : inv.paid > 0 ? 'money has been received on it.' : 'it has several lines.') : '') + '</span></div>' +
-        '<div class="bar" style="margin:0 0 8px"><input class="inp" id="eParty" value="' + esc(inv.party) + '" placeholder="Invoice to"><input class="inp" id="eEmail" value="' + esc(inv.email) + '" placeholder="Email"><input class="inp" id="eTaxId" value="' + esc(inv.taxId) + '" placeholder="Their ' + (CO === 'IN' ? 'GSTIN' : 'VAT ID') + '" style="min-width:160px"></div>' +
-        '<div class="bar" style="margin:0 0 8px"><input class="inp" id="eAddr" value="' + esc(inv.address) + '" placeholder="Address" style="flex:1"></div>' +
-        '<div class="bar" style="margin:0"><input class="inp" id="eText" value="' + esc(((inv.items || [])[0] || {}).text || '') + '" placeholder="What it is for" style="flex:1">' +
-        '<input class="inp" id="eAmt" inputmode="decimal" value="' + major(inv.gross) + '"' + (fixed ? ' disabled' : '') + ' style="min-width:0;width:130px;text-align:right">' +
-        '<select class="sel" id="eRate"' + (fixed ? ' disabled' : '') + '>' + B.rates.map(function (r) { return '<option value="' + r + '"' + (r === inv.taxRate ? ' selected' : '') + '>' + (r ? B.tax + ' ' + r + '%' : 'No ' + B.tax) + '</option>'; }).join('') + '</select>' +
-        '<input class="inp" id="eDue" type="date" value="' + esc(inv.due) + '" title="Due date" style="min-width:150px"><input class="inp" id="eNote" value="' + esc(inv.note) + '" placeholder="Note" style="min-width:140px">' +
-        '<button type="button" class="btn pri" data-isave="' + inv.id + '">Save</button><button type="button" class="btn" data-iclose="1">Close</button></div></td>';
-      t.closest('tr').after(tr); return;
+    /* Patch 365: one invoice changed, copied, put back, deleted */
+    if (t.dataset.iedit || t.dataset.icopy) {
+      var eid = t.dataset.iedit || t.dataset.icopy, emode = t.dataset.iedit ? 'edit' : 'copy';
+      var startEd = function () { $('#ov').hidden = true; $('#ovBox').innerHTML = ''; openEditor({ mode: emode, id: eid }); };
+      if (TAB !== 'invoices' || !$('#iEd')) { TAB = 'invoices'; show(); return void setTimeout(function wait() { if (INVS.length && $('#iEd')) startEd(); else setTimeout(wait, 120); }, 120); }
+      return startEd();
     }
-    if (t.dataset.isave) {
-      var bodyE = { company: CO, party: $('#eParty').value, email: $('#eEmail').value, taxId: $('#eTaxId').value, address: $('#eAddr').value, text: $('#eText').value, due: $('#eDue').value, note: $('#eNote').value };
-      if (!$('#eAmt').disabled) { bodyE.amount = toMinor($('#eAmt').value); bodyE.taxRate = Number($('#eRate').value); }
-      return api('/api/staff/finance/invoice/' + t.dataset.isave, { method: 'PUT', body: bodyE }).then(function () { toast('Saved.'); return loadBooks().then(vInvoices); }).catch(function (er) { toast(er.message, true); });
+    if (t.dataset.imore) return moreRow(t.dataset.imore, t);
+    if (t.dataset.ireinstate) {
+      if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Put ' + t.dataset.num + ' back?'; return; }
+      t.disabled = true;
+      return api('/api/staff/finance/invoice/' + t.dataset.ireinstate + '/reinstate', { method: 'POST', body: { company: CO } }).then(function (d) { toast('Invoice ' + d.invoice.number + ' is back, as it was.'); return loadBooks().then(vInvoices); }).catch(function (er) { t.disabled = false; toast(er.message, true); });
+    }
+    if (t.dataset.idelete) {
+      if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.classList.add('pri'); t.style.color = '#fff'; t.style.background = 'var(--late)'; t.style.borderColor = 'var(--late)';
+        t.textContent = 'Delete ' + t.dataset.num + ' for good' + (t.dataset.last ? ' \u2014 its number will be used again' : ' \u2014 its number stays unused'); return; }
+      t.disabled = true;
+      return api('/api/staff/finance/invoice/' + t.dataset.idelete + '?company=' + CO, { method: 'DELETE' }).then(function (d) { toast('Invoice ' + d.deleted + ' deleted.' + (d.numberFree ? ' The next invoice takes its number.' : '')); return loadBooks().then(vInvoices); }).catch(function (er) { t.disabled = false; toast(er.message, true); });
     }
     if (t.dataset.rmst) {
       if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Remove it with all its lines, and every name and match made on them?'; t.style.borderColor = 'var(--late)'; t.style.color = 'var(--late)'; return; }
@@ -841,8 +1059,15 @@ td textarea{width:100%;min-height:64px;border:1px solid var(--rule);border-radiu
       return api('/api/staff/finance/invoice/' + t.dataset.uncash + '/cash?company=' + CO, { method: 'DELETE' }).then(function () { toast('Cash taken off.'); return loadBooks().then(vInvoices); }).catch(function (er) { toast(er.message, true); });
     }
     if (t.dataset.cancel) {
-      if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Cancel ' + t.dataset.num + '?'; return; }
-      return api('/api/staff/finance/invoice/' + t.dataset.cancel + '/cancel', { method: 'POST', body: { company: CO } }).then(function () { toast('Cancelled. Its number is not reused.'); return loadBooks().then(vInvoices); }).catch(function (er) { toast(er.message, true); });
+      /* why it is cancelled is asked once and kept with the invoice */
+      if (t.dataset.sure !== '1') {
+        t.dataset.sure = '1'; t.textContent = 'Cancel ' + t.dataset.num; t.classList.add('pri');
+        var why = document.createElement('input'); why.className = 'inp'; why.placeholder = 'Why? (optional, e.g. raised twice)'; why.dataset.cancelwhy = t.dataset.cancel; why.style.cssText = 'min-width:200px;margin-right:6px'; why.maxLength = 200;
+        t.before(why); why.focus(); return;
+      }
+      var cw = document.querySelector('[data-cancelwhy="' + t.dataset.cancel + '"]');
+      t.disabled = true;
+      return api('/api/staff/finance/invoice/' + t.dataset.cancel + '/cancel', { method: 'POST', body: { company: CO, reason: cw ? cw.value : '' } }).then(function () { toast('Cancelled. It stays in the list and can be put back.'); return loadBooks().then(vInvoices); }).catch(function (er) { t.disabled = false; toast(er.message, true); });
     }
   });
   document.addEventListener('change', function (e) {

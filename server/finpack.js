@@ -194,6 +194,7 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
       + '.ok{color:#0a7a45;font-weight:700}.no{color:#b3261e;font-weight:700}.warn{color:#8a5a00;font-weight:700}.box{border:1px solid #dfe6ee;border-radius:10px;padding:12px 14px;margin:12px 0}.big{font-size:18px;font-weight:800}'
       + '.bar{max-width:1040px;margin:14px auto 0;display:flex;gap:10px;justify-content:flex-end}.bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:9px;border:0;background:#0b1e31;color:#fff;cursor:pointer}'
       + '.inv{page-break-after:always;border-bottom:2px dashed #dfe6ee;padding-bottom:26px;margin-bottom:26px}.inv:last-child{page-break-after:auto;border:0}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.tot td{border:0;padding:4px 6px}.tot .g td{font-weight:700;font-size:15px;border-top:2px solid #0b1e31}.tag{display:inline-block;padding:2px 9px;border-radius:99px;background:#eef2f7;font-weight:700;font-size:11px}'
+      + (FIN.INVOICE_CSS || '') + '.inv .gi{max-width:720px;margin:0 auto}'
       + '@media print{body{background:#fff}.sheet{margin:0;padding:0;border-radius:0;max-width:none}.bar{display:none}tr{page-break-inside:avoid}}'
       + '</style></head><body><div class="bar"><button type="button" onclick="window.print()">Print or save as PDF</button></div><div class="sheet">'
       + '<div class="top"><div><h1>' + esc(title) + '</h1><div class="mute">' + esc(G.P.label) + ' · ' + esc(G.P.from) + ' to ' + esc(G.P.to) + '</div></div>'
@@ -254,7 +255,7 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
   /* Every invoice of the period on one page, each on its own sheet when printed. */
   function invoicesHtml(company, q) {
     const G = gather(company, q), me = fin.settings()[G.P.company];
-    const one = i => { const html = FIN.invoiceHtml(Object.assign(fin.invoiceRaw(i.id) || i, {}), G.P.company, me); const a = html.indexOf('<div class="sheet">'), b = html.lastIndexOf('</div></body>'); return a >= 0 && b > a ? html.slice(a + 19, b) : ''; };
+    const one = i => { const html = FIN.invoiceHtml(Object.assign(fin.invoiceRaw(i.id) || i, {}), G.P.company, me); const a = html.indexOf('<div class="sheet">'), b = html.lastIndexOf('</div>' + (FIN.INVOICE_FIT || '') + '</body>'); return a >= 0 && b > a ? html.slice(a + 19, b) : ''; };
     return page(G, 'Sales invoices', money => '<p class="mute">' + G.invoices.length + ' invoice' + (G.invoices.length === 1 ? '' : 's') + ' dated in the period, in number order of date. Each prints on its own page.</p>'
       + (G.invoices.length ? G.invoices.map(i => '<div class="inv">' + one(i) + '</div>').join('') : '<p class="mute">No invoice is dated in this period.</p>'), me);
   }
@@ -270,7 +271,7 @@ function open({ fin, FIN, fs, path, billFile, stmtFile }) {
       sales: csvOf(['Date received', 'From', 'For', 'How', 'Received', T, 'Rate %', 'Before ' + T], G.sales.map(x => [x.date, x.who, x.what, howSold(x), major(x.gross), major(x.tax), x.rate, major(x.net)])),
       purchases: csvOf(['Date paid', 'Group', 'Kind', 'Paid to', 'Bank narration', 'Paid', T, 'Rate %', 'Before ' + T, 'Note', 'Bills kept'], G.purchases.map(x => [x.date, x.group, x.label, x.who, x.what, major(x.gross), major(x.tax), x.rate, major(x.net), x.note, (G.billsByLine[x.lineId] || []).map(b => b.filename).join('; ')])),
       /* Patch 321: an invoice in another currency carries that amount, the rate it was valued at, and the exchange difference once the money came. */
-      invoices: csvOf(['Number', 'Date', 'To', 'Their tax number', 'Kind', 'Taxable value', 'Rate %', T, 'Total', 'Received', 'Unpaid', 'Status', 'Due', 'Invoiced in', 'Amount in that currency', 'Rate used', 'Exchange difference'], G.invoices.map(i => [i.number, i.date, i.party, i.taxId || '', i.kind, major(i.net), i.taxRate, major(i.tax), major(i.gross), major(i.paid), major(i.outstanding), i.state, i.due || '', i.fx ? i.fx.currency : '', i.fx ? major(i.fx.gross) : '', i.fx ? i.fx.rate : '', i.adjust ? major(i.adjust) : ''])),
+      invoices: csvOf(['Number', 'Date', 'To', 'Their tax number', 'Kind', 'Taxable value', 'Rate %', T, 'Total', 'Received', 'Unpaid', 'Status', 'Due', 'Invoiced in', 'Amount in that currency', 'Rate used', 'Exchange difference', 'Place of supply', 'Rounding', 'HSN/SAC'], G.invoices.map(i => [i.number, i.date, i.party, i.taxId || '', i.kind, major(i.net), i.taxRate, major(i.tax), major(i.gross), major(i.paid), major(i.outstanding), i.state, i.due || '', i.fx ? i.fx.currency : '', i.fx ? major(i.fx.gross) : '', i.fx ? i.fx.rate : '', i.adjust ? major(i.adjust) : '', i.placeName || '', i.roundOff ? major(i.roundOff) : '', Array.from(new Set((i.items || []).map(l => l.sac).filter(Boolean))).join(' ')])),
     };
   }
 

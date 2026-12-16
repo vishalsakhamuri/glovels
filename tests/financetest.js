@@ -244,7 +244,7 @@ async function sendBill(who, fields, name, buf) {
     check('another student’s order cannot be invoiced from this file', (await req('a', 'POST', '/api/staff/student/' + rohan + '/invoice', { orderRef: oP.reference, amount: 100 })).status === 404);
     const pr = await fetch(BASE + '/api/staff/finance/invoice/' + iv.body.invoice.id + '/print', { headers: { cookie: jars.a } });
     const html = await pr.text();
-    check('the invoice prints: number, name, total, GST line', pr.status === 200 && html.includes('GCPL/26-27/0001') && html.includes('Rohan Verma') && html.includes('12,000.00') && /GST 18%/.test(html), pr.status);
+    check('the invoice prints: number, name, total, GST line', pr.status === 200 && html.includes('GCPL/26-27/0001') && html.includes('Rohan Verma') && html.includes('12,000.00') && /GST18 \(18%\)/.test(html), pr.status);
     check('a counsellor who cannot see the student cannot print it', [403, 404].includes((await fetch(BASE + '/api/staff/finance/invoice/' + iv.body.invoice.id + '/print', { headers: { cookie: jars.c } })).status));
 
     /* ---- an invoice to a university, paid by a bank line ---- */
@@ -326,7 +326,11 @@ async function sendBill(who, fields, name, buf) {
     const dn = await req('a', 'POST', '/api/staff/finance/invoice', { company: 'DE', kind: 'manual', party: 'Global Client Ltd', taxRate: 0, items: [{ text: 'Advisory', amount: 50000 }] });
     check('the next German invoice takes the new series and number, at 0% VAT', dn.status === 200 && dn.body.invoice.number === 'GT-0050' && dn.body.invoice.tax === 0, JSON.stringify(dn.body).slice(0, 160));
     check('India’s numbering is untouched', (await req('a', 'GET', '/api/staff/finance/books?company=IN')).body.settings.next === 6);
-    check('a number is never given out twice: the counter cannot be set back', (await req('a', 'PUT', '/api/staff/finance/settings', { company: 'DE', next: 1 })).body.settings.next === 51);
+    /* Patch 365: the counter can be moved either way (the office carries on a series begun elsewhere); a number already used is passed over */
+    check('a number is never given out twice: set back onto a used number, the counter passes over it', (await req('a', 'PUT', '/api/staff/finance/settings', { company: 'DE', next: 50 })).body.settings.next === 50
+      && await (async () => { const z = await req('a', 'POST', '/api/staff/finance/invoice', { company: 'DE', kind: 'manual', party: 'Counter Check Ltd', taxRate: 0, items: [{ text: 'x', amount: 100 }] });
+        const gone = await req('a', 'DELETE', '/api/staff/finance/invoice/' + z.body.invoice.id + '?company=DE'); return z.body.invoice.number === 'GT-0051' && gone.status === 200 && gone.body.numberFree === true; })()
+      && (await req('a', 'GET', '/api/staff/finance/books?company=DE')).body.settings.next === 51);
 
     /* ---- Patch 311 (owner, 26 Nov): invoice any student, pay an invoice from a bank line or in cash,
             edit, take off, and remove a statement uploaded by mistake ---- */
@@ -636,9 +640,10 @@ async function sendBill(who, fields, name, buf) {
     /* the accountant: looks, downloads, changes nothing; and sees no catalogue */
     const bx = await req('x', 'GET', '/api/staff/finance/books?company=IN');
     check('the accountant\u2019s account is told it is read-only, and reads everything', bx.status === 200 && bx.body.readOnly === true && (await req('a', 'GET', '/api/staff/finance/books?company=IN')).body.readOnly === false);
-    check('the accountant cannot name a line, raise an invoice, add a kind or remove a statement',
+    /* Patch 365 (owner, 16 Dec): "invoices can be created by accountant" — invoices and customers are the accountant's; the bank and the company stay the office's */
+    check('the accountant cannot name a line, add a kind or remove a statement',
       (await req('x', 'PUT', '/api/staff/finance/line/' + lRo.id, { company: 'IN', category: 'sales-direct' })).status === 403
-      && (await req('x', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'manual', party: 'X', taxRate: 0, items: [{ text: 'x', amount: 100 }] })).status === 403
+      && (await req('x', 'PUT', '/api/staff/finance/settings', { company: 'IN', name: 'Mine now' })).status === 403
       && (await req('x', 'POST', '/api/staff/finance/kind', { company: 'IN', label: 'x', dir: 'out', pl: 'office' })).status === 403
       && (await req('x', 'DELETE', '/api/staff/finance/statement/' + upT.body.batchId + '?company=IN')).status === 403);
     check('nor read the universities, which are no part of the books', (await req('x', 'GET', '/api/staff/catalogue')).status === 403 && (await req('x', 'GET', '/api/staff/catalogue/ids')).status === 403 && (await req('a', 'GET', '/api/staff/catalogue')).status === 200 && (await req('c', 'GET', '/api/staff/catalogue')).status === 200);
@@ -656,7 +661,7 @@ async function sendBill(who, fields, name, buf) {
     const G1 = gb.body.invoice || {};
     check('an invoice is raised in pounds: \u00a32,000.00, valued at \u20b92,13,000.00 at 106.5', gb.status === 200 && G1.fx && G1.fx.currency === 'GBP' && G1.fx.gross === 200000 && G1.fx.rate === 106.5 && G1.gross === 21300000 && G1.outstanding === 21300000 && G1.items[0].fx === 150000 && G1.items[0].amount === 15975000, gb.status + ' ' + JSON.stringify(gb.body).slice(0, 260));
     const gp = (await rawGet('a', '/api/staff/finance/invoice/' + G1.id + '/print')).buf.toString();
-    check('it prints in pounds, with its value in rupees and the rate underneath', gp.includes('\u00a31,500.00') && gp.includes('\u00a32,000.00') && /Invoiced in GBP/.test(gp) && gp.includes('106.5') && gp.includes('2,13,000.00'), gp.slice(gp.indexOf('<table'), gp.indexOf('<table') + 200));
+    check('it prints in pounds, with its value in rupees and the rate underneath', gp.includes('>1,500.00<') && gp.includes('\u00a32,000.00') && /British Pound Two Thousand Only/.test(gp) && /Invoiced in GBP/.test(gp) && gp.includes('106.5') && gp.includes('2,13,000.00'), gp.slice(gp.indexOf('<table'), gp.indexOf('<table') + 200));
     check('a currency the tool does not know, or no usable rate, is refused', (await req('a', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'manual', party: 'X', taxRate: 0, currency: 'XXX', fxRate: 2, items: [{ text: 'x', amount: 100 }] })).status === 422
       && (await req('a', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'manual', party: 'X', taxRate: 0, currency: 'GBP', fxRate: -3, items: [{ text: 'x', amount: 100 }] })).status !== 500);
     const upX = await upload('a', 'IN', 'fx.pdf', smart([['20/08/2026', ['NEFT/CITIN1/NORTHFIELD UNIVERSITY/CITI/INV'], 21184500], ['21/08/2026', ['NEFT/CITIN2/NORTHFIELD UNIVERSITY/CITI/second'], 100000]], 0));
@@ -681,7 +686,7 @@ async function sendBill(who, fields, name, buf) {
     check('without saying it settles the invoice, more than is owed is still refused', tooMuch.status === 422, tooMuch.status);
     const inr = await req('a', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'manual', party: 'Plain Rupee Buyer', taxRate: 18, items: [{ text: 'x', amount: 118000 }] });
     check('an invoice in rupees is as before: no foreign amounts', inr.status === 200 && inr.body.invoice.fx === null && inr.body.invoice.adjust === 0 && inr.body.invoice.gross === 118000);
-    check('the screen has the currency choice and the settle tick', /id="iCur"/.test(fh) && /data-settle=/.test(fh) && /settles the/.test(fh));
+    check('the screen has the currency choice and the settle tick', /'iCur'/.test(fh) && /data-settle=/.test(fh) && /settles the/.test(fh));
 
     /* ---- Patch 322: customers, kept once and picked when an invoice is raised ---- */
     const cu1 = await req('a', 'POST', '/api/staff/finance/customer', { company: 'IN', name: 'Kingsbridge University', kind: 'university', country: 'United Kingdom', address: 'Finance Office\n12 College Road\nLeeds LS2 9JT', contact: 'Ms A. Patel', email: 'ap@kingsbridge.example', phone: '+44 113 000 0000', taxId: 'gb123456789', currency: 'GBP', note: 'pays 30 days' });
@@ -698,7 +703,17 @@ async function sendBill(who, fields, name, buf) {
     const CIafter = ((await req('a', 'GET', '/api/staff/finance/invoices?company=IN')).body.invoices || []).find(i => i.id === CI.id);
     check('changing the customer later does not rewrite the invoice already raised', cu2.status === 200 && cu2.body.customer.address.indexOf('New Building') === 0 && cu2.body.customer.invoices === 1 && /12 College Road/.test(CIafter.address));
     check('what is typed on the invoice wins over the record', ((await req('a', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'partner', customerId: C1.id, party: 'Kingsbridge University (Leeds campus)', currency: 'INR', taxRate: 18, items: [{ text: 'Workshop', amount: 118000 }] })).body.invoice || {}).party === 'Kingsbridge University (Leeds campus)');
-    check('the accountant sees the customers and cannot change them; a counsellor without Finance sees none', (await req('x', 'GET', '/api/staff/finance/customers?company=IN')).status === 200 && (await req('x', 'POST', '/api/staff/finance/customer', { company: 'IN', name: 'Nope' })).status === 403 && (await req('x', 'DELETE', '/api/staff/finance/customer/' + C1.id + '?company=IN')).status === 403 && (await req('c', 'GET', '/api/staff/finance/customers?company=IN')).status === 403);
+    {
+      /* Patch 365: the accountant keeps the customers and raises invoices to them; a counsellor without Finance still sees none */
+      const ac = await req('x', 'POST', '/api/staff/finance/customer', { company: 'IN', name: 'Accountant\u2019s Customer Ltd', taxId: '09AACCL8474A2ZG' });
+      const ai = await req('x', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'partner', customerId: (ac.body.customer || {}).id, taxRate: 18, taxMode: 'ex', round: true, items: [{ text: 'Commission', sac: '998500', qty: 1, rate: 294200 }] });
+      const AI = ai.body.invoice || {};
+      check('the accountant adds a customer (the state read off its GSTIN) and raises an invoice to it', ac.status === 200 && ac.body.customer.place === '09' && ai.status === 200 && AI.gross === 347200 && AI.tax === 52956 && AI.roundOff === 44 && AI.place === '09', ac.status + ' ' + ai.status + ' ' + JSON.stringify(ai.body).slice(0, 200));
+      const ae = await req('x', 'PUT', '/api/staff/finance/invoice/' + AI.id, { company: 'IN', note: 'changed by the accountant' });
+      const ad = await req('x', 'DELETE', '/api/staff/finance/invoice/' + AI.id + '?company=IN');
+      check('and changes it, deletes it (its number is given back) and removes the customer', ae.status === 200 && ad.status === 200 && ad.body.numberFree === true && (await req('x', 'DELETE', '/api/staff/finance/customer/' + ac.body.customer.id + '?company=IN')).status === 200, ae.status + ' ' + ad.status + ' ' + JSON.stringify(ad.body));
+      check('a counsellor without Finance sees no customers', (await req('c', 'GET', '/api/staff/finance/customers?company=IN')).status === 403);
+    }
     const cdel = await req('a', 'DELETE', '/api/staff/finance/customer/' + C1.id + '?company=IN');
     check('a customer can be removed; their invoices stay', cdel.status === 200 && !(await req('a', 'GET', '/api/staff/finance/customers?company=IN')).body.customers.some(x => x.id === C1.id) && ((await req('a', 'GET', '/api/staff/finance/invoices?company=IN')).body.invoices || []).some(i => i.id === CI.id && i.party === 'Kingsbridge University'));
     check('an invoice to a customer who is gone is refused, not raised to nobody', (await req('a', 'POST', '/api/staff/finance/invoice', { company: 'IN', kind: 'partner', customerId: C1.id, taxRate: 0, items: [{ text: 'x', amount: 100 }] })).status === 404);
@@ -708,15 +723,16 @@ async function sendBill(who, fields, name, buf) {
     /* ---- Patch 323: the office's own invoice layout; what a line was last time ---- */
     {
     const lay = (await rawGet('a', '/api/staff/finance/invoice/' + CI.id + '/print')).buf.toString();
-    check('the invoice is laid out as the office\u2019s own: To, number and date boxed, Sr. No., Particulars, Amount in the currency, total', /To,<br>Kingsbridge University/.test(lay) && /Invoice Number: -/.test(lay) && /Invoice Date: -/.test(lay) && /Sr\. No\./.test(lay) && /Particulars/.test(lay) && /Amount \(GBP\)/.test(lay) && /Total Amount in GBP/.test(lay) && lay.includes('\u00a33,000.00'));
-    check('with the signatory block, the company at the foot, and the logo carried in the page', /Authorised Signatory<br>Stamp &amp; Sign/.test(lay) && /For Glovels Consultants Private Limited/.test(lay) && /CIN: U85500TS2024PTC185996/.test(lay) && /GSTIN: 36AALCG2793G1ZA/.test(lay) && /<img src="data:image\/png;base64,/.test(lay) && !/https?:\/\//.test(lay.replace(/www\.glovels\.com/g, '')));
-    check('no tax lines when no tax is charged; the date reads 12-Nov-2026 style', !/Taxable value/.test(lay) && /\d{2}-[A-Z][a-z]{2}-\d{4}/.test(lay));
+    /* Patch 365: laid out as the tax invoice the office issues (its INV-91260144) */
+    check('the invoice is laid out as the office\u2019s own: title and number, Bill To, dates and terms, Item & Description, Qty, Rate, Amount, total, balance due, words', /<div class="t">INVOICE<\/div><div class="n"># /.test(lay) && /Bill To<\/div><b>Kingsbridge University/.test(lay) && /Invoice Date :/.test(lay) && /Terms :/.test(lay) && /Due Date :/.test(lay) && /Item &amp; Description/.test(lay) && /<th>Qty<\/th><th>Rate<\/th><th>Amount<\/th>/.test(lay) && /Balance Due/.test(lay) && /British Pound Three Thousand Only/.test(lay) && lay.includes('\u00a33,000.00') && !/: -/.test(lay));
+    check('with the company and its GSTIN under the logo, the company, CIN and PAN at the foot, and the logo carried in the page', /<b>Glovels Consultants Private Limited<\/b>/.test(lay) && /GSTIN 36AALCG2793G1ZA/.test(lay) && /PAN: AALCG2793G/.test(lay) && /CIN: U85500TS2024PTC185996/.test(lay) && /GSTIN: 36AALCG2793G1ZA/.test(lay) && /<img src="data:image\/png;base64,/.test(lay) && !/https?:\/\//.test(lay.replace(/www\.glovels\.com/g, '')));
+    check('no tax lines when no tax is charged; the date reads 14/12/2026 style', !/Taxable value/.test(lay) && !/GST\d/.test(lay) && /<td>\d{2}\/\d{2}\/\d{4}<\/td>/.test(lay));
     check('what only the office needs is in a strip that is not printed', /class="office"/.test(lay) && /\.bar,\.office\{display:none\}/.test(lay) && lay.indexOf('class="office"') < lay.indexOf('<div class="sheet">'));
     const layT = (await rawGet('a', '/api/staff/finance/invoice/' + inr.body.invoice.id + '/print')).buf.toString();
-    check('an invoice with GST prints the taxable value and the GST line, and is headed a tax invoice', /Tax invoice Number: -/.test(layT) && /Taxable value/.test(layT) && /GST 18%/.test(layT) && /Total Amount in INR/.test(layT) && layT.includes('1,180.00') && layT.includes('1,000.00'));
+    check('an invoice with GST prints the taxable value and the GST line, and is headed a tax invoice', /<div class="t">TAX INVOICE<\/div>/.test(layT) && /Taxable value/.test(layT) && /GST18 \(18%\)/.test(layT) && /Indian Rupee One Thousand One Hundred Eighty Only/.test(layT) && layT.includes('\u20b91,180.00') && layT.includes('1,000.00'));
     const setB = await req('a', 'PUT', '/api/staff/finance/settings', { company: 'IN', bank: 'Account Name: Glovels Consultants Private Limited\nBank Name: Test Bank\nSWIFT / SORT Code: TESTINBB', contact: '+91 00000 00000  |  accounts@example.test  |  www.glovels.com' });
     const layB = (await rawGet('a', '/api/staff/finance/invoice/' + CI.id + '/print')).buf.toString();
-    check('the bank details and the contact line come from the Company tab', setB.status === 200 && /Affiliated Bank Details for Payment Transfer:/.test(layB) && /Account Name: Glovels Consultants Private Limited<br>Bank Name: Test Bank<br>SWIFT \/ SORT Code: TESTINBB/.test(layB) && /accounts@example\.test/.test(layB));
+    check('the bank details and the contact line come from the Company tab', setB.status === 200 && /<div class="h">Notes<\/div>/.test(layB) && /Bank Details:<br>Account Name: Glovels Consultants Private Limited<br>Bank Name: Test Bank<br>SWIFT \/ SORT Code: TESTINBB/.test(layB) && /accounts@example\.test/.test(layB));
     const upL = await upload('a', 'IN', 'learn.pdf', smart([
       ['28/09/2026', ['INB/NEFT/AXODH12042380056/R KARTHIK/ICICI BANK LIMITED//////'], -4800000],
       ['29/09/2026', ['EDC/67072-67076-/M037347011950013'], 2000000],

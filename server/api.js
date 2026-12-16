@@ -9625,8 +9625,13 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
        reconcile and inform the accountant it is done." An accountant's
        account (levelOf: Finance and nothing else) may read every Finance
        address and write to none. */
-    if (req.method !== 'GET' && req.method !== 'HEAD' && isAccountant(s))
-      return json(res, 403, { error: 'An accountant\u2019s account can look at the books and download them. Changes are made by the office: an administrator, or a counsellor with Finance.' });
+    /* Patch 365 (owner, 16 Dec: "we need proper invoicing system where
+       invoices can be created by accountant"): the accountant raises,
+       changes, cancels and deletes invoices and keeps the customers they go
+       to. The bank, the matching and the company's details stay the
+       office's. */
+    if (req.method !== 'GET' && req.method !== 'HEAD' && isAccountant(s) && !/^\/api\/staff\/finance\/(invoice|customer)(\/|\?|$)/.test(String(req.url || '')))
+      return json(res, 403, { error: 'An accountant\u2019s account raises and changes invoices and customers, and can look at and download everything else. The bank and the company\u2019s details are changed by the office: an administrator, or a counsellor with Finance.' });
     const q = new URL(req.url, 'http://x').searchParams;
     try { return await handler(req, res, s, m, q); }
     catch (e) {
@@ -9639,7 +9644,7 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   const finCompanies = () => Object.keys(FIN.COMPANIES).map(k => { const c = FIN.COMPANIES[k]; return { code: c.code, label: c.label, currency: c.currency, symbol: c.symbol, locale: c.locale, tax: c.tax, rates: c.rates }; });
 
   route('GET', '/api/staff/finance/books', finAdmin(async (req, res, s, m, q) =>
-    json(res, 200, Object.assign({ ok: true, readOnly: isAccountant(s), fx: (c0 => FIN.FX_CURRENCIES.filter(x => x !== c0).map(x => ({ code: x, rate: finFxRate(x, c0) })))(FIN.COMPANIES[String(q.get('company') || 'IN').toUpperCase() === 'DE' ? 'DE' : 'IN'].currency), companies: finCompanies(), kindList: finKinds(), settings: fin.settings()[String(q.get('company') || 'IN').toUpperCase()] || null },
+    json(res, 200, Object.assign({ ok: true, readOnly: isAccountant(s), canInvoice: true, states: FIN.IN_STATES, fx: (c0 => FIN.FX_CURRENCIES.filter(x => x !== c0).map(x => ({ code: x, rate: finFxRate(x, c0) })))(FIN.COMPANIES[String(q.get('company') || 'IN').toUpperCase() === 'DE' ? 'DE' : 'IN'].currency), companies: finCompanies(), kindList: finKinds(), settings: fin.settings()[String(q.get('company') || 'IN').toUpperCase()] || null },
       fin.books(q.get('company') || 'IN', q.get('year') || '')))));
   route('GET', '/api/staff/finance/lines', finAdmin(async (req, res, s, m, q) =>
     json(res, 200, { ok: true, lines: fin.lines(q.get('company'), { from: q.get('from'), to: q.get('to'), dir: q.get('dir'), state: q.get('state'), account: q.get('account') }), batches: fin.batches(q.get('company')).map(b => Object.assign({}, b, { hasFile: fs.existsSync(stmtFile(b)) })), accounts: fin.accounts(q.get('company')) })));
@@ -9817,8 +9822,15 @@ function makeApi({ leadwatch, guard, turnstile, marketing, db, uploadDir, imageD
   }));
   route('POST', /^\/api\/staff\/finance\/invoice\/(\d+)\/cancel$/, finAdmin(async (req, res, s, m) => {
     const b = await readJson(req);
-    return json(res, 200, { ok: true, invoice: fin.cancelInvoice(b.company, m[1], s.name) });
+    return json(res, 200, { ok: true, invoice: fin.cancelInvoice(b.company, m[1], s.name, b) });
   }));
+  /* Patch 365: a cancelled invoice put back; an invoice deleted. */
+  route('POST', /^\/api\/staff\/finance\/invoice\/(\d+)\/reinstate$/, finAdmin(async (req, res, s, m) => {
+    const b = await readJson(req);
+    return json(res, 200, { ok: true, invoice: fin.reinstateInvoice(b.company, m[1], s.name) });
+  }));
+  route('DELETE', /^\/api\/staff\/finance\/invoice\/(\d+)$/, finAdmin(async (req, res, s, m, q) =>
+    json(res, 200, Object.assign({ ok: true }, fin.deleteInvoice(q.get('company'), m[1], s.name)))));
   route('PUT', '/api/staff/finance/settings', finAdmin(async (req, res, s) => {
     const b = await readJson(req);
     return json(res, 200, { ok: true, settings: fin.saveSettings(b.company, b, s.name) });
