@@ -1960,6 +1960,12 @@ select.assign.none:hover{border-color:#a5342b}
         <p style="margin:10px 0 0;font-size:12.4px;line-height:1.6;color:var(--muted)">Every SOP, motivation letter, LOR and Academic CV is approved by a reviewer before the student sees it. New items get this person as their reviewer, unless they are the one writing it &mdash; then the student&rsquo;s counsellor reviews it. Each item&rsquo;s reviewer can still be changed on the student&rsquo;s file.</p>
       </div>
     </div>
+    <!-- Patch 365: the office's SLA switch and limits (moved here from the
+         Command centre, which no longer shows any times or targets). -->
+    <div class="p-sec" id="slaSet">
+      <div class="p-sec-head"><h2>SLAs</h2></div>
+      <div class="p-card" id="slaCard"><p class="sla-wait">Loading&hellip;</p></div>
+    </div>
     <!-- Patch 344: the one-off move to the seven stages, dry run first. -->
     <div class="p-sec" id="s7Mig">
       <div class="p-sec-head"><h2>New stage list (7 stages)</h2>
@@ -5990,6 +5996,103 @@ if (location.protocol === 'file:') {
 <script src="/staff-menu.js?v=364" defer></script>
 <script src="/staff-attend.js?v=331" defer></script>
 
+<script>
+/* Patch 365: SLAs under Organisation → Settings (admins only). The switch
+   for the whole office, the four response times, the time for each step,
+   the journey's steps and bought services — the same two routes as before:
+   /api/staff/command/sla and /api/staff/task-rules. */
+(function () {
+  var card = document.getElementById('slaCard');
+  if (!card) return;
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var call = function (m, u, b) { return fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not available'); return j; }); }); };
+  var said = function (on) {
+    return on ? 'On — time limits apply and overdue work is flagged.'
+      : 'Off — nothing is shown as late anywhere, and no SLA reminders or escalations are sent.';
+  };
+  var CL = [['counsellor', 'A paying student gets a counsellor'], ['messages', 'A student’s message gets a reply'],
+    ['leads', 'A new lead gets a first call'], ['docs', 'An uploaded document gets checked']];
+  function draw(S, R) {
+    var on = S.on !== false, c = S.clocks || {};
+    card.innerHTML = '<form id="slaForm" class="' + (on ? '' : 'clocks-off') + '">'
+      + '<div class="sla-w"><div><b id="slaWT">SLA clocks</b><small id="slaWS">' + said(on) + '</small></div>'
+      + '<button type="button" class="sla-sw" role="switch" id="slaOnSw" aria-labelledby="slaWT" aria-describedby="slaWS" aria-checked="' + on + '"></button></div>'
+      + '<p class="sla-off" id="slaOffNote"' + (on ? ' hidden' : '') + '>The limits below are kept, and come back into force when the clocks are switched on.</p>'
+      + '<h3>Response times</h3><p class="sla-p">In hours. 48 = two days.</p>'
+      + CL.map(function (x) {
+        return '<label class="sla-r"><span><b>' + x[1] + '</b></span><span class="sla-in"><input type="number" min="1" max="1440" name="c_' + x[0] + '" value="' + esc(c[x[0]]) + '"> hours</span></label>';
+      }).join('')
+      + '<h3>Every step</h3><p class="sla-p">Once a step starts it is due this many hours later. 24 = a day, 120 = five days. 0 uses the per-step days below instead. The university’s offer and the visa decision are not ours to time, so they keep their own dates.</p>'
+      + '<label class="sla-r"><span><b>Time for each step</b><small>hours from when it starts</small></span><span class="sla-in"><input type="number" min="0" max="1440" step="0.5" name="stepHours" value="' + esc(R.stepHours != null ? R.stepHours : 24) + '"> hours</span></label>'
+      + '<h3>Steps of the journey</h3><p class="sla-p">Used when the step time above is 0. Switch off a step the office does not do.</p>'
+      + (R.rules || []).map(function (t) {
+        var isSla = t.due && Object.prototype.hasOwnProperty.call(t.due, 'sla');
+        var n = isSla ? t.due.sla : t.due.before;
+        return '<div class="sla-r' + (t.off ? ' off' : '') + '" data-rule="' + esc(t.key) + '"><span><b>' + esc(t.title) + '</b><small>'
+          + (isSla ? 'days after they start' : 'days before the deadline') + '</small></span>'
+          + '<span class="sla-in"><input type="number" min="-365" max="365" name="r_' + esc(t.key) + '" aria-label="' + esc(t.title) + ', days" data-kind="' + (isSla ? 'sla' : 'before') + '" value="' + esc(n) + '"> days '
+          + '<button type="button" class="sla-sw" role="switch" aria-label="' + esc(t.title) + ' on" aria-checked="' + (!t.off) + '" data-sw="' + esc(t.key) + '"></button></span></div>';
+      }).join('')
+      + '<label class="sla-r"><span><b>Any bought service</b><small>days after it is bought</small></span><span class="sla-in"><input type="number" min="0" max="365" name="svc" value="' + esc(R.serviceSla != null ? R.serviceSla : 14) + '"> days</span></label>'
+      + '<div class="sla-save"><button type="submit" class="btn btn-primary btn-sm">Save SLAs</button><span id="slaMsg" role="status"></span></div></form>';
+  }
+  function load() {
+    Promise.all([call('GET', '/api/staff/command/sla'), call('GET', '/api/staff/task-rules')])
+      .then(function (r) { draw(r[0], r[1]); })
+      .catch(function (e) { card.innerHTML = '<p class="sla-wait">' + esc(e.message) + '</p>'; });
+  }
+  card.addEventListener('click', function (e) {
+    var m = e.target.closest('#slaOnSw');
+    if (m) {
+      var now = m.getAttribute('aria-checked') !== 'true';
+      m.setAttribute('aria-checked', String(now));
+      document.getElementById('slaWS').textContent = said(now);
+      document.getElementById('slaOffNote').hidden = now;
+      document.getElementById('slaForm').classList.toggle('clocks-off', !now);
+      return;
+    }
+    var sw = e.target.closest('[data-sw]');
+    if (sw) { var on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); sw.closest('.sla-r').classList.toggle('off', !on); }
+  });
+  card.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, clocks = {}, rules = {}, msg = document.getElementById('slaMsg'), btn = f.querySelector('[type=submit]');
+    ['counsellor', 'messages', 'leads', 'docs'].forEach(function (k) { clocks[k] = f['c_' + k].value; });
+    clocks.on = document.getElementById('slaOnSw').getAttribute('aria-checked') === 'true';
+    [].forEach.call(f.querySelectorAll('[data-rule]'), function (row) {
+      var k = row.getAttribute('data-rule'), inp = row.querySelector('input'), one = {};
+      one[inp.getAttribute('data-kind')] = inp.value;
+      if (row.querySelector('[data-sw]').getAttribute('aria-checked') !== 'true') one.off = true;
+      rules[k] = one;
+    });
+    btn.disabled = true; msg.textContent = 'Saving…'; msg.style.color = '';
+    call('PUT', '/api/staff/command/sla', clocks)
+      .then(function () { return call('PUT', '/api/staff/task-rules', { rules: rules, serviceSla: f.svc.value, stepHours: f.stepHours.value }); })
+      .then(function () { msg.textContent = clocks.on ? 'Saved. Open work now counts with these.' : 'Saved. The SLA clocks are off for the whole office.'; msg.style.color = '#14603a'; })
+      .catch(function (err) { msg.textContent = err.message; msg.style.color = '#9a2a2f'; })
+      .then(function () { btn.disabled = false; });
+  });
+  load();
+}());
+</script>
+<style>
+#slaSet h3{margin:18px 0 4px;font:800 14px var(--disp,inherit)}
+#slaSet .sla-p,#slaSet .sla-wait{margin:0 0 8px;font-size:12.4px;line-height:1.6;color:var(--muted)}
+#slaSet .sla-w{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fafbfd}
+#slaSet .sla-w b{display:block;font-size:14px}#slaSet .sla-w small{display:block;font-size:12.4px;color:var(--muted);margin-top:2px}
+#slaSet .sla-off{margin:10px 0 0;font-size:12.4px;color:#8a5a00;background:#fff7e6;border-radius:9px;padding:8px 10px}
+#slaSet .sla-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eef1f6;flex-wrap:wrap}
+#slaSet .sla-r b{font-size:13.4px;font-weight:700}#slaSet .sla-r small{display:block;font-size:11.8px;color:var(--muted)}
+#slaSet .sla-r.off>span:first-child{opacity:.5}
+#slaSet .sla-in{display:inline-flex;align-items:center;gap:8px;font-size:12.6px;color:var(--muted)}
+#slaSet .sla-in input{width:84px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;font:inherit;color:inherit}
+#slaSet form.clocks-off h3,#slaSet form.clocks-off .sla-r{opacity:.55}
+#slaSet .sla-sw{position:relative;flex:none;width:46px;height:28px;border-radius:999px;border:0;background:#c9d1dd;cursor:pointer;transition:background .15s}
+#slaSet .sla-sw:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+#slaSet .sla-sw[aria-checked="true"]{background:#14603a}#slaSet .sla-sw[aria-checked="true"]:after{transform:translateX(18px)}
+#slaSet .sla-save{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;font:600 12.4px var(--sans,inherit)}
+@media (max-width:620px){#slaSet .sla-in input{width:72px}#slaSet .sla-r{align-items:flex-start}}
+</style>
 <script>
 /* Patch 356: the default reviewer for Letters & CV (admins only). */
 (function () {
